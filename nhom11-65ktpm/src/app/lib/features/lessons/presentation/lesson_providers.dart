@@ -1,0 +1,108 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../core/contracts/lesson_repository.dart';
+import '../../../core/contracts/models/learning_event.dart';
+import '../../../core/contracts/models/lesson.dart';
+import '../../../core/contracts/models/path.dart';
+
+final lessonsProvider = FutureProvider<List<Lesson>>(
+  (ref) => ref.watch(lessonRepositoryProvider).lessons(),
+);
+
+final lessonDetailProvider = FutureProvider.family<Lesson?, int>(
+  (ref, id) => ref.watch(lessonRepositoryProvider).lessonById(id),
+);
+
+class LessonFilter {
+  final String? level;
+  final String? topic;
+
+  const LessonFilter({this.level = 'HSK1', this.topic});
+}
+
+class LessonFilterController extends Notifier<LessonFilter> {
+  @override
+  LessonFilter build() => const LessonFilter();
+
+  void selectLevel(String? level) => state = LessonFilter(level: level);
+
+  void selectTopic(String? topic) =>
+      state = LessonFilter(level: state.level, topic: topic);
+}
+
+final lessonFilterProvider =
+    NotifierProvider<LessonFilterController, LessonFilter>(
+      LessonFilterController.new,
+    );
+
+final filteredLessonsProvider = FutureProvider<List<Lesson>>((ref) async {
+  final lessons = await ref.watch(lessonsProvider.future);
+  final filter = ref.watch(lessonFilterProvider);
+  return lessons.where((lesson) {
+    if (lesson.level != 'HSK1' && lesson.level != 'HSK2') return false;
+    final matchesLevel = filter.level == null || lesson.level == filter.level;
+    final matchesTopic = filter.topic == null || lesson.topic == filter.topic;
+    return matchesLevel && matchesTopic;
+  }).toList();
+});
+
+class LessonProgress {
+  final double? bestScore;
+  final int stars;
+  final bool unlocked;
+
+  const LessonProgress({
+    required this.bestScore,
+    required this.stars,
+    required this.unlocked,
+  });
+
+  bool get completed => (bestScore ?? 0) >= kPassScore;
+}
+
+Map<String, LessonProgress> buildLessonProgress(
+  List<Lesson> lessons,
+  Iterable<LearningEvent> events,
+) {
+  final bestScores = <String, double>{};
+  for (final event in events) {
+    if (event.type != LearningEventType.lessonCompleted ||
+        event.refId == null ||
+        event.score == null) {
+      continue;
+    }
+    final previous = bestScores[event.refId!];
+    if (previous == null || event.score! > previous) {
+      bestScores[event.refId!] = event.score!;
+    }
+  }
+
+  final ordered =
+      lessons
+          .where((lesson) => lesson.level == 'HSK1' || lesson.level == 'HSK2')
+          .toList()
+        ..sort((a, b) {
+          final levelOrder = _levelOrder(a.level)
+              .compareTo(_levelOrder(b.level));
+          return levelOrder != 0 ? levelOrder : a.order.compareTo(b.order);
+        });
+
+  var previousPassed = true;
+  final progress = <String, LessonProgress>{};
+  for (final lesson in ordered) {
+    final score = bestScores[lesson.code];
+    progress[lesson.code] = LessonProgress(
+      bestScore: score,
+      stars: starsForScore(score),
+      unlocked: previousPassed,
+    );
+    previousPassed = (score ?? 0) >= kPassScore;
+  }
+  return progress;
+}
+
+int _levelOrder(String level) => switch (level) {
+  'HSK1' => 1,
+  'HSK2' => 2,
+  _ => 99,
+};
