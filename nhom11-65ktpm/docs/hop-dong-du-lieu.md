@@ -205,6 +205,8 @@ File `src/app/assets/data/pronunciation_tips.json` (Hoa #22). Màn phản hồi 
 } ] }
 ```
 
+- `sound` phải khớp giá trị `initial`, `finalPart` hoặc `tone<N>` do `splitPinyin()` trả về. Pinyin viết `uan` sau j/q/x/y đại diện vận mẫu üan, nhưng parser trả `uan`, nên khóa tra cứu là `"uan"`; `"ü"` dùng cho các âm tiết mà parser giữ nguyên ü như `nǚ`.
+
 Bộ **test case chấm điểm** (#22 → #16): `nhom11-65ktpm/data/pronunciation/test_cases.json`, mỗi phần tử gồm `{ "id", "reference": {"hanzi","pinyin"}, "spoken_pinyin": "zi4 ji3", "expected": {"min_overall","max_overall","error_syllables":[0]}, "note": "nhầm zh → z" }`.
 
 ---
