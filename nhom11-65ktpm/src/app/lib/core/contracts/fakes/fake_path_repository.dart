@@ -33,6 +33,8 @@ class FakePathRepository with FakeImplementation implements PathRepository {
     return hash == 0 ? 1 : hash;
   }
 
+  // Collision fallback is deterministic, but adding an earlier colliding code
+  // can shift IDs assigned to later codes.
   static Map<String, int> _stableNodeIds(Iterable<String> codes) {
     final usedIds = <int>{};
     final idsByCode = <String, int>{};
@@ -143,7 +145,7 @@ class FakePathRepository with FakeImplementation implements PathRepository {
             break;
           }
           // Resolve old sequential IDs through the current ordered catalog.
-          final match = RegExp(r'^node-(\d+)$').firstMatch(ref);
+          final match = RegExp(r'^(?:node-)?(\d+)$').firstMatch(ref);
           final legacyId = match == null ? null : int.tryParse(match.group(1)!);
           if (legacyId != null) {
             final legacyCode = legacyNodeCodeById[legacyId];

@@ -6,6 +6,9 @@
     python -m scripts.load_content --prune-lessons
     python -m scripts.load_content --remap-word-code hsk1-greetings-01:ni-hao=nihao
     python -m scripts.load_content --remap-lesson-code old-code=new-code
+
+`--remap-lesson-code` updates server-side records only. Events already queued
+offline on a device can retain the old code until the app syncs its history.
 """
 
 from __future__ import annotations
@@ -551,7 +554,10 @@ def main(argv: list[str] | None = None) -> int:
         action="append",
         default=[],
         metavar="OLD=NEW",
-        help="Đổi mã bài nhưng giữ nguyên ID và dữ liệu liên quan.",
+        help=(
+            "Đổi mã bài nhưng giữ nguyên ID và dữ liệu liên quan. Sự kiện đang "
+            "nằm trong hàng đợi offline của app có thể vẫn giữ mã cũ."
+        ),
     )
     parser.add_argument(
         "--remap-word-code",

@@ -127,7 +127,7 @@ def _resolve_node(db: Session, event_type: str, ref_id: str | None) -> PathNode 
         if lesson is not None:
             return db.scalar(select(PathNode).where(PathNode.lesson_id == lesson.id))
         # Keep accepting persisted path-node ids for stage-level quizzes.
-        match = re.search(r"(\d+)$", ref)
+        match = re.fullmatch(r"(?:node-)?(\d+)", ref)
         return db.get(PathNode, int(match.group(1))) if match else None
     # lesson_completed: ref_id là mã bài (Lesson.code), cũng chấp nhận id số.
     lesson = db.scalar(select(Lesson).where(Lesson.code == ref))

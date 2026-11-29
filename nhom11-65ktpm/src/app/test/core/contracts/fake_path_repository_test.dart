@@ -156,6 +156,21 @@ void main() {
     expect(familyNode.status, NodeStatus.completed);
   });
 
+  test('legacy plain numeric quiz node ids map to a lesson code', () async {
+    final path = await FakePathRepository(_Lessons(lessons), [
+      LearningEvent(
+        type: LearningEventType.quizCompleted,
+        refId: '2',
+        score: 96,
+      ),
+    ]).loadPath();
+
+    final familyNode = path.stages.single.nodes.singleWhere(
+      (node) => node.lessonCode == 'hsk1-family-01',
+    );
+    expect(familyNode.status, NodeStatus.completed);
+  });
+
   test('stable node id collisions are resolved deterministically', () async {
     const collidingLessons = [
       Lesson(id: 1, code: 'Aa', level: 'HSK1', order: 1, title: 'A', words: []),
