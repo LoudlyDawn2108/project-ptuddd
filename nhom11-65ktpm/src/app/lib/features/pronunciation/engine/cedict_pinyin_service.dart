@@ -161,10 +161,12 @@ class CedictPinyinService implements PinyinService {
     // 6b. Phép cộng giữa hai số: 3+5 → 3加5. Dấu + còn sót lại (không có số hai bên) bị bỏ
     //     cùng dấu câu, không gửi đi tra pinyin.
     text = text.replaceAll(RegExp(r'(?<=\d)\s*[+＋]\s*(?=\d)'), '加');
+    // Dấu bằng giữa hai số: 3+5=8 → 3加5等于8. Dấu = còn sót bị bỏ cùng dấu câu.
+    text = text.replaceAll(RegExp(r'(?<=\d)\s*[=＝]\s*(?=\d)'), '等于');
 
     // 7. Còn lại: số đếm theo giá trị
     text = text.replaceAllMapped(RegExp(r'\d+'), (m) => readNumber(m[0]!));
-    final punctRegex = RegExp(r"""[，。！？、；：“”‘’（）《》〈〉【】…—.,!?;:()\[\]"'\-+＋]""");
+    final punctRegex = RegExp(r"""[，。！？、；：“”‘’（）《》〈〉【】…—.,!?;:()\[\]"'\-+＋=＝]""");
     return text.replaceAll(punctRegex, '').replaceAll(RegExp(r'\s+'), ' ').trim();
   }
 
@@ -220,7 +222,7 @@ class CedictPinyinService implements PinyinService {
       '天': 'tiān', '年': 'nián', '起': 'qǐ', '看': 'kàn', '个': 'gè', '岁': 'suì',
       '零': 'líng', '两': 'liǎng', '百': 'bǎi', '千': 'qiān', '万': 'wàn',
       '点': 'diǎn', '分': 'fēn', '秒': 'miǎo', '月': 'yuè', '日': 'rì',
-      '加': 'jiā', '比': 'bǐ',
+      '加': 'jiā', '比': 'bǐ', '等于': 'děng yú', '等': 'děng', '于': 'yú',
     };
     fallbackDict.forEach((k, v) {
       dict.putIfAbsent(k, () => v);
