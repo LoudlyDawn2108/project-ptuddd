@@ -296,7 +296,7 @@ void main() {
   });
 
   testWidgets(
-    'does not award XP before a complete server history pull, including retry',
+    'keeps first-pass XP through a retry while server history is incomplete',
     (tester) async {
       tester.view.physicalSize = const Size(800, 1000);
       tester.view.devicePixelRatio = 1;
@@ -316,12 +316,11 @@ void main() {
       }
 
       expect(find.textContaining('Không lưu được kết quả'), findsOneWidget);
-      progress.historyComplete = true;
       await tester.ensureVisible(find.text('Hoàn tất bài học'));
       await tester.tap(find.text('Hoàn tất bài học'));
       await tester.pumpAndSettle();
 
-      expect(progress.recordedEvents.single.xp, 0);
+      expect(progress.recordedEvents.single.xp, 20);
     },
   );
 
@@ -335,7 +334,7 @@ void main() {
     expect(find.text('Chọn nghĩa tiếng Việt'), findsNothing);
   });
 
-  testWidgets('replaying a passed lesson grants no additional XP', (
+  testWidgets('does not show duplicate XP for a locally known passed lesson', (
     tester,
   ) async {
     await progress.record(
@@ -530,7 +529,7 @@ class _RecordingProgressService implements ProgressService {
   }
 
   @override
-  Future<int> pullFromServer({int? days}) async => 0;
+  Future<int> pullFromServer({int? days, String? accountId}) async => 0;
 
   @override
   void clearLocal() {

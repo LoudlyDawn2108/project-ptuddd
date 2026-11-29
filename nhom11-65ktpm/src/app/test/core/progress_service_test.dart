@@ -92,10 +92,71 @@ void main() {
     final outbox = MemoryOutbox(api);
     final service = LocalProgressService(outbox, api);
 
+    final stopwatch = Stopwatch()..start();
     expect(await service.pullFromServer(), 1);
+    stopwatch.stop();
     expect(requests, hasLength(2));
     expect(requests[0].url.query, requests[1].url.query);
+    expect(
+      stopwatch.elapsed,
+      greaterThanOrEqualTo(const Duration(milliseconds: 450)),
+    );
     expect(service.hasCompleteServerHistory, isTrue);
+
+    service.dispose();
+    outbox.dispose();
+  });
+
+  test('uses a per-account server watermark for later history pulls', () async {
+    FlutterSecureStorage.setMockInitialValues({
+      AppConstants.tokenKey: 'access-token',
+    });
+    final requests = <http.Request>[];
+    final firstEvent = _eventJson('first-event');
+    final secondEvent = {
+      ..._eventJson('second-event'),
+      'occurred_at': DateTime.utc(2026, 1, 2).toIso8601String(),
+    };
+    final otherAccountEvent = _eventJson('other-account-event');
+    final api = ApiClient(
+      baseUrl: 'http://example.test/api',
+      storage: SecureStorageService(const FlutterSecureStorage()),
+      client: MockClient((request) async {
+        requests.add(request);
+        final List<Map<String, dynamic>> responseEvents;
+        if (request.url.queryParameters.containsKey('since')) {
+          responseEvents = [firstEvent, secondEvent];
+        } else if (requests.length == 1) {
+          responseEvents = [firstEvent];
+        } else {
+          responseEvents = [otherAccountEvent];
+        }
+        return http.Response(
+          jsonEncode(responseEvents),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }),
+    );
+    final outbox = MemoryOutbox(api);
+    final service = LocalProgressService(outbox, api);
+
+    expect(await service.pullFromServer(accountId: 'user-a'), 1);
+    service.resetServerHistory();
+    expect(await service.pullFromServer(accountId: 'user-a'), 1);
+
+    expect(requests.first.url.queryParameters.containsKey('since'), isFalse);
+    expect(
+      requests.last.url.queryParameters['since'],
+      DateTime.utc(2026, 1, 1).toIso8601String(),
+    );
+
+    expect(await service.pullFromServer(accountId: 'user-b'), 1);
+    expect(
+      requests.last.url.queryParameters.containsKey('since'),
+      isFalse,
+    );
+    expect(service.events, hasLength(3));
 
     service.dispose();
     outbox.dispose();
@@ -202,6 +263,7 @@ void main() {
       await Future<void>.delayed(Duration.zero);
 
       expect(service.pullCount, 1);
+      expect(service.accountIds, ['user-id']);
     },
   );
 }
@@ -233,6 +295,7 @@ class _TrackingProgressService implements ProgressService {
   final List<LearningEvent> _events;
   final _changes = StreamController<List<LearningEvent>>.broadcast();
   int pullCount = 0;
+  final accountIds = <String?>[];
 
   _TrackingProgressService(this._events);
 
@@ -255,8 +318,9 @@ class _TrackingProgressService implements ProgressService {
   }
 
   @override
-  Future<int> pullFromServer({int? days}) async {
+  Future<int> pullFromServer({int? days, String? accountId}) async {
     pullCount++;
+    accountIds.add(accountId);
     return 0;
   }
 

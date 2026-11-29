@@ -49,6 +49,48 @@ def test_resending_same_ids_is_idempotent(client, auth_headers):
     assert again["xp_total"] == 7
 
 
+def test_lesson_completion_xp_is_awarded_once_for_the_first_pass(
+    client, auth_headers
+):
+    lesson_code = "hsk1-greetings-01"
+    failed = _event(
+        "lesson_completed", xp=20, score=69, ref_id=lesson_code
+    )
+    failed_response = client.post(
+        "/api/events", json={"events": [failed]}, headers=auth_headers
+    )
+    assert failed_response.status_code == 200, failed_response.text
+    assert failed_response.json()["xp_total"] == 0
+
+    first_pass = _event(
+        "lesson_completed", xp=0, score=80, ref_id=lesson_code
+    )
+    first_response = client.post(
+        "/api/events", json={"events": [first_pass]}, headers=auth_headers
+    )
+    assert first_response.status_code == 200, first_response.text
+    assert first_response.json()["xp_total"] == 20
+
+    replay = _event(
+        "lesson_completed", xp=20, score=95, ref_id=lesson_code
+    )
+    replay_response = client.post(
+        "/api/events", json={"events": [replay]}, headers=auth_headers
+    )
+    assert replay_response.status_code == 200, replay_response.text
+    assert replay_response.json()["xp_total"] == 20
+
+    stored = client.get(
+        "/api/events",
+        params={"type": "lesson_completed"},
+        headers=auth_headers,
+    ).json()
+    xp_by_id = {event["id"]: event["xp"] for event in stored}
+    assert xp_by_id[failed["id"]] == 0
+    assert xp_by_id[first_pass["id"]] == 20
+    assert xp_by_id[replay["id"]] == 0
+
+
 def test_streak_breaks_after_a_gap(client, auth_headers, db_session):
     events = [_event(days_ago=d, xp=1) for d in (0, 1, 4, 5, 6, 7)]
     body = client.post("/api/events", json={"events": events}, headers=auth_headers).json()

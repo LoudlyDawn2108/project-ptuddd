@@ -316,21 +316,18 @@ class _LessonQuizState extends ConsumerState<_LessonQuiz> {
   }
 
   LearningEvent _createCompletionEvent() {
-    final progress = ref.read(progressServiceProvider);
-    final alreadyPassed = progress.events.any(
-      (event) =>
-          event.type == LearningEventType.lessonCompleted &&
-          event.refId == widget.lesson.code &&
-          (event.score ?? 0) >= kPassScore,
-    );
+    final alreadyPassed = ref
+        .read(progressServiceProvider)
+        .events
+        .any(
+          (event) =>
+              event.type == LearningEventType.lessonCompleted &&
+              event.refId == widget.lesson.code &&
+              (event.score ?? 0) >= kPassScore,
+        );
     return LearningEvent(
       type: LearningEventType.lessonCompleted,
-      xp:
-          _score >= kPassScore &&
-              !alreadyPassed &&
-              progress.hasCompleteServerHistory
-          ? 20
-          : 0,
+      xp: _score >= kPassScore && !alreadyPassed ? 20 : 0,
       durationSec: DateTime.now().difference(_startedAt).inSeconds,
       score: _score,
       refId: widget.lesson.code,

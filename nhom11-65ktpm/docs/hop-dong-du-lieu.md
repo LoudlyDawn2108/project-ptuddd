@@ -151,7 +151,7 @@ Giới hạn: tối đa 200 sự kiện/lô, `xp` 0–500, `duration_sec` ≤ 4 
 
 | `type` | Ai ghi | `ref_id` | `score` | `data` | XP gợi ý |
 |---|---|---|---|---|---|
-| `lesson_completed` | Hoa #19 / Bảo #29 | mã bài | điểm bài | – | 20 |
+| `lesson_completed` | Hoa #19 / Bảo #29 | mã bài | điểm bài | – | lần đạt đầu tiên: 20; server bỏ qua XP của lượt không đạt và lượt đạt lại |
 | `srs_review` | Hoa #20 | `Word.key` | – | `{"quality": 0..5, "card_type": "…"}` | 1 |
 | `pronunciation_scored` | Khánh #15 | câu / từ mẫu (chữ Hán) | `overall` | `{"tones": {"1":…,"4":…}, "source": "online"}` | 2, ≥ 90 điểm: 5 |
 | `character_written` | Đệ #27 | chữ Hán | điểm chữ | `{"mode": "watch/trace/free", "wrong_strokes": n, "hints": n}` | 2 |
@@ -161,6 +161,8 @@ Giới hạn: tối đa 200 sự kiện/lô, `xp` 0–500, `duration_sec` ≤ 4 
 | `study_session` | bất kỳ | – | – | – | 0 (chỉ cộng phút học) |
 
 `duration_sec` cộng vào số phút học trong ngày (mục tiêu học mỗi ngày, biểu đồ cột #33). Cần loại sự kiện mới thì thêm vào `EventType` (server) + `LearningEventType` (app) + bảng này trong cùng một PR.
+
+Với `lesson_completed`, app gửi XP dự kiến 20 khi điểm đạt từ 70 trở lên và máy chưa biết lần đạt trước; server là nguồn quyết định cuối cùng và chỉ cộng 20 XP cho lần đạt đầu tiên theo mã bài của mỗi tài khoản. Vì vậy app có thể ghi sự kiện đạt ngay cả khi offline hoặc chưa tải xong lịch sử.
 
 ---
 
