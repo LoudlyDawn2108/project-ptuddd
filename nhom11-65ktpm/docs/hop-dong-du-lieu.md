@@ -31,7 +31,7 @@ Toàn bộ nằm trong `src/app/lib/core/contracts/`. Chỉ cần `import 'packa
 | `VoiceRecorder` | `voiceRecorderProvider` | `FakeVoiceRecorder` (sóng âm hình sin) | Khanh #11 | Phát âm |
 | `PronunciationScorer` | `pronunciationScorerProvider` | `FakePronunciationScorer` | Khanh #13 #14 | Phát âm |
 | `scoringModeProvider` | (Notifier) | *(thật, chưa lưu xuống máy)* mặc định ưu tiên online | Đệ #24 (màn Cài đặt + lưu) | Khanh #14 |
-| `pronunciationTipsProvider` | (FutureProvider) | file mẫu 3 mẹo | Hoa #22 (dữ liệu) | Phát âm #15 |
+| `pronunciationTipsProvider` | (FutureProvider) | đọc mẹo tĩnh từ JSON | Hoa #22 (dữ liệu) | Phát âm #15 |
 | `HanziRepository` | `hanziRepositoryProvider` | `FakeHanziRepository` (一二三十人大口) | Đệ #26 | Viết chữ, Trang chủ |
 | `Outbox` | `outboxProvider` | `MemoryOutbox` (RAM, chưa retry) | Đệ #23 #25 | ProgressService và mọi dữ liệu cần đồng bộ |
 | `ProgressService` | `progressServiceProvider`, `learningEventsProvider` | *(thật)* `LocalProgressService` | Phúc | Mọi tính năng ghi; Bảo, Hoa (#21), Đệ (#28) đọc |
@@ -206,6 +206,7 @@ File `src/app/assets/data/pronunciation_tips.json` (Hoa #22). Màn phản hồi 
 ```
 
 - `sound` phải khớp chính xác `initial`, `finalPart` hoặc `tone<N>` do `splitPinyin()` trả về. Vì vậy dùng `"uan"` cho `j/q/x/y` có pinyin viết `uan`, `"un"` cho `jūn`/`qún`/`yún`, `"ue"` cho `xué`/`yuè`, `"üe"` cho `lüè`, và `"ü"` cho `nǚ`.
+- Nếu chưa có mẹo cho khóa âm bị sai, màn phản hồi vẫn hiện hướng dẫn chung theo loại lỗi; âm tiết bị bỏ sót có lời nhắc riêng.
 
 Bộ **test case chấm điểm** (#22 → #16): `nhom11-65ktpm/data/pronunciation/test_cases.json`, mỗi phần tử gồm `{ "id", "reference": {"hanzi","pinyin"}, "spoken_pinyin": "zi4 ji3", "expected": {"min_overall","max_overall","error_syllables":[0]}, "note": "nhầm zh → z" }`.
   - `spoken_pinyin`: pinyin người học đọc, thanh điệu bằng số (1–4, 5 = thanh nhẹ), cách nhau bằng dấu cách.

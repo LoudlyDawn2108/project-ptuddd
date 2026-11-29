@@ -390,6 +390,6 @@
     "reference": { "hanzi": "全", "pinyin": "quán" },
     "spoken_pinyin": "quan2",
     "expected": { "min_overall": 95, "max_overall": 100, "error_syllables": [] },
-    "note": "đọc đúng vận mẫu uan sau q, phát âm có tính chất üan"
+    "note": "cả quán và quan2 đều được parser chuẩn hóa thành initial q, final uan; ca này xác nhận khóa parser, không phân biệt hai cách phát âm"
   }
 ]

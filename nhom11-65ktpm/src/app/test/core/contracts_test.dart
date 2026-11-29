@@ -83,12 +83,42 @@ void main() {
               .split(RegExp(r'\s+'))
               .map(splitPinyin)
               .toList();
-          if (expected.length != spoken.length) continue;
-
           final expectedResult = testCase['expected'] as Map<String, dynamic>;
-          for (final index
-              in expectedResult['error_syllables'] as List<dynamic>) {
-            final target = expected[index as int];
+          final errorIndices =
+              (expectedResult['error_syllables'] as List).cast<int>();
+
+          if (testCase['known_gap'] == true) {
+            expect(testCase['id'], 'extra-syllable');
+            expect(spoken.length, greaterThan(expected.length));
+            expect(errorIndices, isEmpty);
+            continue;
+          }
+
+          for (final index in errorIndices) {
+            expect(index, inInclusiveRange(0, expected.length - 1),
+                reason: '${testCase['id']}: error index must refer to a target syllable');
+          }
+          if (errorIndices.isNotEmpty) {
+            expect(
+              expectedResult['max_overall'],
+              lessThan(100),
+              reason: '${testCase['id']}: an erroneous result cannot allow 100',
+            );
+          }
+
+          if (expected.length != spoken.length) {
+            expect(
+              expected.length,
+              greaterThan(spoken.length),
+              reason: '${testCase['id']}: extra syllables must be marked known_gap',
+            );
+            expect(errorIndices, isNotEmpty,
+                reason: '${testCase['id']}: a missing syllable must be recorded as an error');
+            continue;
+          }
+
+          for (final index in errorIndices) {
+            final target = expected[index];
             final actual = spoken[index];
             if (target.initial != actual.initial) {
               expect(
@@ -113,18 +143,16 @@ void main() {
             }
           }
 
-          if ((expectedResult['error_syllables'] as List).isNotEmpty) {
-            expect(
-              expectedResult['max_overall'],
-              lessThan(100),
-              reason: '${testCase['id']}: an erroneous result cannot allow 100',
-            );
-          }
         }
 
         for (final sample in {
           'nǚ': 'ü',
           'lüè': 'üe',
+          'xué': 'ue',
+          'yuè': 'ue',
+          'jūn': 'un',
+          'qún': 'un',
+          'yún': 'un',
           'shuǐ': 'ui',
           'xiǎng': 'iang',
           'guān': 'uan',

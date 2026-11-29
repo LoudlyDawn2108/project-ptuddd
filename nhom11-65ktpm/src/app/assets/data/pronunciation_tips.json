@@ -191,7 +191,23 @@
       "mouthVi": "Giữ lưỡi phía trước như khi phát âm i và chu môi tròn.",
       "tongueVi": "Lướt từ ü sang e trong một âm tiết.",
       "compareVi": "Khác uo ở vị trí lưỡi: üe giữ lưỡi phía trước, không kéo về sau.",
-      "examples": ["略 lüè", "月 yuè", "学 xué"]
+      "examples": ["略 lüè", "虐 nüè"]
+    },
+    {
+      "sound": "ue",
+      "title": "Vận mẫu ue (viết üe sau j, q, x, y)",
+      "mouthVi": "Giữ lưỡi phía trước như khi phát âm i và chu môi tròn.",
+      "tongueVi": "Lướt từ ü sang e trong một âm tiết; sau j, q, x, y, chữ u viết tắt cho ü.",
+      "compareVi": "Dù viết là ue, lưỡi vẫn giữ ở phía trước; không đọc như uo.",
+      "examples": ["学 xué", "月 yuè", "绝 jué"]
+    },
+    {
+      "sound": "un",
+      "title": "Vận mẫu un (viết ün sau j, q, x, y)",
+      "mouthVi": "Chu môi tròn, giữ lưỡi ở phía trước.",
+      "tongueVi": "Phát ü rồi kết thúc bằng n; sau j, q, x, y, chữ u viết tắt cho ü.",
+      "compareVi": "Đừng lùi lưỡi để đọc thành u thường; kết thúc bằng n ở phía trước miệng.",
+      "examples": ["军 jūn", "群 qún", "云 yún"]
     },
     {
       "sound": "ou",
