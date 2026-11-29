@@ -1,17 +1,30 @@
+from contextlib import nullcontext
+
+import pytest
 from sqlalchemy import func, select
 
+import scripts.seed_dev as seed_dev
 from app.models.content import Lesson
-from app.models.path import PathNode, UserPathProgress
+from app.models.path import PathNode, PathStage, UserPathProgress
 from app.models.practice import SrsCard, Streak
 from app.models.progress import LearningEvent
 from app.models.user import User
-from scripts.seed_dev import DEMO_USERS, _lesson_specs, seed_content, seed_path, seed_users
+from scripts.seed_dev import (
+    DEMO_USERS,
+    _lesson_specs,
+    reset_demo_state,
+    seed_content,
+    seed_path,
+    seed_users,
+)
 
 
 def _seed(db, reset=False):
+    if reset:
+        reset_demo_state(db)
     lessons = seed_content(db)
     nodes = seed_path(db, lessons)
-    seed_users(db, lessons, nodes, reset)
+    seed_users(db, lessons, nodes, reset=False)
     db.commit()
 
 
@@ -30,8 +43,112 @@ def test_seed_is_idempotent_and_demo_user_can_log_in(db_session, client):
 
 def test_seed_reset_recreates_learning_data(db_session):
     _seed(db_session)
-    _seed(db_session, reset=True)
+    reset_demo_state(db_session)
+    db_session.flush()
+    lessons = seed_content(db_session)
+    nodes = seed_path(db_session, lessons)
+    seed_users(db_session, lessons, nodes, reset=False)
+    db_session.commit()
     assert db_session.scalar(select(func.count()).select_from(SrsCard)) == 14
+
+
+def test_reset_removes_demo_srs_progress_and_path_before_sync(db_session):
+    _seed(db_session)
+    reset_demo_state(db_session)
+
+    assert db_session.scalar(select(func.count()).select_from(User)) == 0
+    assert db_session.scalar(select(func.count()).select_from(SrsCard)) == 0
+    assert db_session.scalar(select(func.count()).select_from(UserPathProgress)) == 0
+    assert (
+        db_session.scalar(
+            select(func.count())
+            .select_from(PathStage)
+            .where(PathStage.code == "hsk1-stage-1")
+        )
+        == 0
+    )
+
+
+def test_reset_preserves_shared_path_when_another_user_has_progress(db_session):
+    _seed(db_session)
+    node = db_session.scalar(select(PathNode).order_by(PathNode.order_index))
+    other_user = User(
+        email="other@example.test",
+        password_hash="hash",
+        full_name="Other user",
+    )
+    db_session.add(other_user)
+    db_session.flush()
+    db_session.add(
+        UserPathProgress(
+            user_id=other_user.id,
+            node_id=node.id,
+            status="completed",
+            best_score=90,
+            stars=3,
+        )
+    )
+    db_session.commit()
+
+    with pytest.raises(ValueError, match="người dùng khác còn tiến độ"):
+        reset_demo_state(db_session)
+
+    assert db_session.scalar(select(User).where(User.email == "demo@chailish.dev"))
+    assert db_session.scalar(select(User).where(User.email == other_user.email))
+    assert db_session.scalar(select(PathNode).where(PathNode.id == node.id))
+    assert db_session.scalar(select(func.count()).select_from(SrsCard)) > 0
+
+
+def test_main_reports_loader_value_error_without_traceback(
+    db_session, monkeypatch, capsys
+):
+    monkeypatch.setattr(
+        seed_dev,
+        "get_session_factory",
+        lambda: lambda: nullcontext(db_session),
+    )
+    monkeypatch.setattr(
+        seed_dev,
+        "seed_content",
+        lambda *_args, **_kwargs: (_ for _ in ()).throw(
+            ValueError("dữ liệu demo không hợp lệ")
+        ),
+    )
+
+    assert seed_dev.main([]) == 1
+    output = capsys.readouterr()
+    assert "Lỗi nạp dữ liệu mẫu: dữ liệu demo không hợp lệ" in output.err
+    assert "Traceback" not in output.err
+
+
+def test_main_reset_clears_demo_dependents_before_content_sync(
+    db_session, monkeypatch, capsys
+):
+    _seed(db_session)
+    monkeypatch.setattr(
+        seed_dev,
+        "get_session_factory",
+        lambda: lambda: nullcontext(db_session),
+    )
+
+    def fail_after_check(db, *, prune_lessons):
+        assert prune_lessons is False
+        assert db.scalar(select(func.count()).select_from(SrsCard)) == 0
+        assert db.scalar(select(func.count()).select_from(UserPathProgress)) == 0
+        assert (
+            db.scalar(
+                select(func.count())
+                .select_from(PathStage)
+                .where(PathStage.code == "hsk1-stage-1")
+            )
+            == 0
+        )
+        raise ValueError("stop after verifying reset order")
+
+    monkeypatch.setattr(seed_dev, "seed_content", fail_after_check)
+
+    assert seed_dev.main(["--reset"]) == 1
+    assert "stop after verifying reset order" in capsys.readouterr().err
 
 
 def test_seed_keeps_hsk2_level_and_out_of_hsk1_path(db_session):

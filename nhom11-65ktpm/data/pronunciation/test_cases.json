@@ -1,0 +1,395 @@
+[
+  {
+    "id": "ok-ni-hao",
+    "reference": { "hanzi": "你好", "pinyin": "nǐ hǎo" },
+    "spoken_pinyin": "ni3 hao3",
+    "expected": { "min_overall": 95, "max_overall": 100, "error_syllables": [] },
+    "note": "đọc đúng hoàn toàn"
+  },
+  {
+    "id": "ok-xie-xie-neutral",
+    "reference": { "hanzi": "谢谢", "pinyin": "xiè xie" },
+    "spoken_pinyin": "xie4 xie5",
+    "expected": { "min_overall": 95, "max_overall": 100, "error_syllables": [] },
+    "note": "đọc đúng, âm tiết sau là thanh nhẹ (5)"
+  },
+  {
+    "id": "initial-zh-z",
+    "reference": { "hanzi": "中国", "pinyin": "zhōng guó" },
+    "spoken_pinyin": "zong1 guo2",
+    "expected": { "min_overall": 85, "max_overall": 99, "error_syllables": [0] },
+    "note": "nhầm zh → z, không uốn lưỡi"
+  },
+  {
+    "id": "initial-sh-s",
+    "reference": { "hanzi": "是", "pinyin": "shì" },
+    "spoken_pinyin": "si4",
+    "expected": { "min_overall": 85, "max_overall": 99, "error_syllables": [0] },
+    "note": "nhầm sh → s, không uốn lưỡi"
+  },
+  {
+    "id": "initial-n-l",
+    "reference": { "hanzi": "你", "pinyin": "nǐ" },
+    "spoken_pinyin": "li3",
+    "expected": { "min_overall": 85, "max_overall": 99, "error_syllables": [0] },
+    "note": "nhầm n → l"
+  },
+  {
+    "id": "final-an-ang",
+    "reference": { "hanzi": "看", "pinyin": "kàn" },
+    "spoken_pinyin": "kang4",
+    "expected": { "min_overall": 85, "max_overall": 99, "error_syllables": [0] },
+    "note": "nhầm an → ang"
+  },
+  {
+    "id": "final-u-umlaut",
+    "reference": { "hanzi": "女", "pinyin": "nǚ" },
+    "spoken_pinyin": "nu3",
+    "expected": { "min_overall": 85, "max_overall": 99, "error_syllables": [0] },
+    "note": "đọc ü thành u"
+  },
+  {
+    "id": "tone-3-as-2",
+    "reference": { "hanzi": "你", "pinyin": "nǐ" },
+    "spoken_pinyin": "ni2",
+    "expected": { "min_overall": 75, "max_overall": 90, "error_syllables": [0] },
+    "note": "nhầm thanh 3 → thanh 2"
+  },
+  {
+    "id": "tone-3-as-4",
+    "reference": { "hanzi": "好", "pinyin": "hǎo" },
+    "spoken_pinyin": "hao4",
+    "expected": { "min_overall": 65, "max_overall": 80, "error_syllables": [0] },
+    "note": "nhầm thanh 3 → thanh 4"
+  },
+  {
+    "id": "tone-first-syllable",
+    "reference": { "hanzi": "老师", "pinyin": "lǎo shī" },
+    "spoken_pinyin": "lao2 shi1",
+    "expected": { "min_overall": 85, "max_overall": 95, "error_syllables": [0] },
+    "note": "sai thanh ở âm tiết đầu, âm tiết sau đúng"
+  },
+  {
+    "id": "missing-middle",
+    "reference": { "hanzi": "我是学生", "pinyin": "wǒ shì xué sheng" },
+    "spoken_pinyin": "wo3 shi4 sheng5",
+    "expected": { "min_overall": 65, "max_overall": 80, "error_syllables": [2] },
+    "note": "đọc thiếu âm tiết 学 ở giữa câu"
+  },
+  {
+    "id": "missing-last",
+    "reference": { "hanzi": "再见", "pinyin": "zài jiàn" },
+    "spoken_pinyin": "zai4",
+    "expected": { "min_overall": 40, "max_overall": 60, "error_syllables": [1] },
+    "note": "đọc thiếu âm tiết cuối"
+  },
+  {
+    "id": "extra-syllable",
+    "reference": { "hanzi": "你好", "pinyin": "nǐ hǎo" },
+    "spoken_pinyin": "ni3 men5 hao3",
+    "expected": { "min_overall": 95, "max_overall": 100, "error_syllables": [] },
+    "known_gap": true,
+    "note": "đọc thừa âm tiết; engine hiện bỏ qua âm thừa khi căn chỉnh"
+  },
+  {
+    "id": "wrong-initial-and-tone",
+    "reference": { "hanzi": "妈妈", "pinyin": "mā ma" },
+    "spoken_pinyin": "ba4 ba5",
+    "expected": { "min_overall": 60, "max_overall": 80, "error_syllables": [0, 1] },
+    "note": "sai thanh mẫu ở cả hai âm tiết và sai thêm thanh ở âm đầu"
+  },
+  {
+    "id": "ok-wo",
+    "reference": { "hanzi": "我", "pinyin": "wǒ" },
+    "spoken_pinyin": "wo3",
+    "expected": { "min_overall": 95, "max_overall": 100, "error_syllables": [] },
+    "note": "đọc đúng âm tiết có thanh 3"
+  },
+  {
+    "id": "ok-shui",
+    "reference": { "hanzi": "水", "pinyin": "shuǐ" },
+    "spoken_pinyin": "shui3",
+    "expected": { "min_overall": 95, "max_overall": 100, "error_syllables": [] },
+    "note": "đọc đúng âm đầu sh và vận mẫu ui"
+  },
+  {
+    "id": "ok-ri",
+    "reference": { "hanzi": "日", "pinyin": "rì" },
+    "spoken_pinyin": "ri4",
+    "expected": { "min_overall": 95, "max_overall": 100, "error_syllables": [] },
+    "note": "đọc đúng âm đầu r"
+  },
+  {
+    "id": "ok-yu",
+    "reference": { "hanzi": "鱼", "pinyin": "yú" },
+    "spoken_pinyin": "yu2",
+    "expected": { "min_overall": 95, "max_overall": 100, "error_syllables": [] },
+    "note": "đọc đúng âm tiết viết yu"
+  },
+  {
+    "id": "ok-jintian",
+    "reference": { "hanzi": "今天", "pinyin": "jīn tiān" },
+    "spoken_pinyin": "jin1 tian1",
+    "expected": { "min_overall": 95, "max_overall": 100, "error_syllables": [] },
+    "note": "đọc đúng câu ngắn có vận mẫu ian"
+  },
+  {
+    "id": "ok-xuesheng",
+    "reference": { "hanzi": "学生", "pinyin": "xué shēng" },
+    "spoken_pinyin": "xue2 sheng1",
+    "expected": { "min_overall": 95, "max_overall": 100, "error_syllables": [] },
+    "note": "đọc đúng âm đầu x và sh"
+  },
+  {
+    "id": "sandhi-nihao",
+    "reference": { "hanzi": "你好", "pinyin": "ní hǎo" },
+    "spoken_pinyin": "ni2 hao3",
+    "expected": { "min_overall": 95, "max_overall": 100, "error_syllables": [] },
+    "note": "đọc đúng biến điệu 3 + 3 thành 2 + 3"
+  },
+  {
+    "id": "sandhi-yigong",
+    "reference": { "hanzi": "一共", "pinyin": "yí gòng" },
+    "spoken_pinyin": "yi2 gong4",
+    "expected": { "min_overall": 95, "max_overall": 100, "error_syllables": [] },
+    "note": "一 đọc thanh 2 trước âm tiết thanh 4"
+  },
+  {
+    "id": "sandhi-budui",
+    "reference": { "hanzi": "不对", "pinyin": "bú duì" },
+    "spoken_pinyin": "bu2 dui4",
+    "expected": { "min_overall": 95, "max_overall": 100, "error_syllables": [] },
+    "note": "不 đọc thanh 2 trước âm tiết thanh 4"
+  },
+  {
+    "id": "initial-ch-c",
+    "reference": { "hanzi": "茶", "pinyin": "chá" },
+    "spoken_pinyin": "ca2",
+    "expected": { "min_overall": 85, "max_overall": 99, "error_syllables": [0] },
+    "note": "nhầm ch → c, bỏ bật hơi"
+  },
+  {
+    "id": "initial-r-l",
+    "reference": { "hanzi": "人", "pinyin": "rén" },
+    "spoken_pinyin": "len2",
+    "expected": { "min_overall": 85, "max_overall": 99, "error_syllables": [0] },
+    "note": "nhầm r → l"
+  },
+  {
+    "id": "initial-z-zh",
+    "reference": { "hanzi": "走", "pinyin": "zǒu" },
+    "spoken_pinyin": "zhou3",
+    "expected": { "min_overall": 85, "max_overall": 99, "error_syllables": [0] },
+    "note": "nhầm z → zh, thêm quặt lưỡi"
+  },
+  {
+    "id": "initial-c-ch",
+    "reference": { "hanzi": "菜", "pinyin": "cài" },
+    "spoken_pinyin": "chai4",
+    "expected": { "min_overall": 85, "max_overall": 99, "error_syllables": [0] },
+    "note": "nhầm c → ch"
+  },
+  {
+    "id": "initial-s-sh",
+    "reference": { "hanzi": "四", "pinyin": "sì" },
+    "spoken_pinyin": "shi4",
+    "expected": { "min_overall": 85, "max_overall": 99, "error_syllables": [0] },
+    "note": "nhầm s → sh, quặt lưỡi quá mức"
+  },
+  {
+    "id": "initial-j-q",
+    "reference": { "hanzi": "鸡", "pinyin": "jī" },
+    "spoken_pinyin": "qi1",
+    "expected": { "min_overall": 85, "max_overall": 99, "error_syllables": [0] },
+    "note": "nhầm j → q, bật hơi quá mức"
+  },
+  {
+    "id": "initial-q-j",
+    "reference": { "hanzi": "七", "pinyin": "qī" },
+    "spoken_pinyin": "ji1",
+    "expected": { "min_overall": 85, "max_overall": 99, "error_syllables": [0] },
+    "note": "nhầm q → j, thiếu bật hơi"
+  },
+  {
+    "id": "initial-x-sh",
+    "reference": { "hanzi": "西", "pinyin": "xī" },
+    "spoken_pinyin": "shi1",
+    "expected": { "min_overall": 85, "max_overall": 99, "error_syllables": [0] },
+    "note": "nhầm x → sh, đưa lưỡi ra sau"
+  },
+  {
+    "id": "initial-zh-j",
+    "reference": { "hanzi": "知", "pinyin": "zhī" },
+    "spoken_pinyin": "ji1",
+    "expected": { "min_overall": 85, "max_overall": 99, "error_syllables": [0] },
+    "note": "nhầm zh → j, không quặt lưỡi"
+  },
+  {
+    "id": "initial-ch-q",
+    "reference": { "hanzi": "吃", "pinyin": "chī" },
+    "spoken_pinyin": "qi1",
+    "expected": { "min_overall": 85, "max_overall": 99, "error_syllables": [0] },
+    "note": "nhầm ch → q, chuyển từ âm quặt lưỡi sang âm mặt lưỡi"
+  },
+  {
+    "id": "initial-sh-x",
+    "reference": { "hanzi": "书", "pinyin": "shū" },
+    "spoken_pinyin": "xu1",
+    "expected": { "min_overall": 85, "max_overall": 99, "error_syllables": [0] },
+    "note": "nhầm sh → x, đưa lưỡi ra trước"
+  },
+  {
+    "id": "final-ang-an",
+    "reference": { "hanzi": "忙", "pinyin": "máng" },
+    "spoken_pinyin": "man2",
+    "expected": { "min_overall": 85, "max_overall": 99, "error_syllables": [0] },
+    "note": "nhầm ang → an, kết thúc âm mũi quá trước"
+  },
+  {
+    "id": "final-eng-en",
+    "reference": { "hanzi": "冷", "pinyin": "lěng" },
+    "spoken_pinyin": "len3",
+    "expected": { "min_overall": 85, "max_overall": 99, "error_syllables": [0] },
+    "note": "nhầm eng → en"
+  },
+  {
+    "id": "final-en-eng",
+    "reference": { "hanzi": "人", "pinyin": "rén" },
+    "spoken_pinyin": "reng2",
+    "expected": { "min_overall": 85, "max_overall": 99, "error_syllables": [0] },
+    "note": "nhầm en → eng, kéo âm mũi ra sau"
+  },
+  {
+    "id": "final-ian-iang",
+    "reference": { "hanzi": "先", "pinyin": "xiān" },
+    "spoken_pinyin": "xiang1",
+    "expected": { "min_overall": 85, "max_overall": 99, "error_syllables": [0] },
+    "note": "nhầm ian → iang"
+  },
+  {
+    "id": "final-iang-ian",
+    "reference": { "hanzi": "想", "pinyin": "xiǎng" },
+    "spoken_pinyin": "xian3",
+    "expected": { "min_overall": 85, "max_overall": 99, "error_syllables": [0] },
+    "note": "nhầm iang → ian"
+  },
+  {
+    "id": "final-ou-uo",
+    "reference": { "hanzi": "走", "pinyin": "zǒu" },
+    "spoken_pinyin": "zuo3",
+    "expected": { "min_overall": 80, "max_overall": 90, "error_syllables": [0] },
+    "note": "đảo thứ tự chuyển âm ou thành uo"
+  },
+  {
+    "id": "final-uo-ou",
+    "reference": { "hanzi": "多", "pinyin": "duō" },
+    "spoken_pinyin": "dou1",
+    "expected": { "min_overall": 80, "max_overall": 90, "error_syllables": [0] },
+    "note": "đảo thứ tự chuyển âm uo thành ou"
+  },
+  {
+    "id": "tone-1-as-2",
+    "reference": { "hanzi": "妈", "pinyin": "mā" },
+    "spoken_pinyin": "ma2",
+    "expected": { "min_overall": 70, "max_overall": 80, "error_syllables": [0] },
+    "note": "nhầm thanh 1 → thanh 2"
+  },
+  {
+    "id": "tone-1-as-4",
+    "reference": { "hanzi": "他", "pinyin": "tā" },
+    "spoken_pinyin": "ta4",
+    "expected": { "min_overall": 70, "max_overall": 80, "error_syllables": [0] },
+    "note": "nhầm thanh 1 → thanh 4"
+  },
+  {
+    "id": "tone-2-as-4",
+    "reference": { "hanzi": "人", "pinyin": "rén" },
+    "spoken_pinyin": "ren4",
+    "expected": { "min_overall": 70, "max_overall": 80, "error_syllables": [0] },
+    "note": "nhầm thanh 2 → thanh 4"
+  },
+  {
+    "id": "tone-2-as-3",
+    "reference": { "hanzi": "鱼", "pinyin": "yú" },
+    "spoken_pinyin": "yu3",
+    "expected": { "min_overall": 80, "max_overall": 90, "error_syllables": [0] },
+    "note": "nhầm thanh 2 → thanh 3, cặp engine trừ nhẹ"
+  },
+  {
+    "id": "tone-4-as-1",
+    "reference": { "hanzi": "去", "pinyin": "qù" },
+    "spoken_pinyin": "qu1",
+    "expected": { "min_overall": 70, "max_overall": 80, "error_syllables": [0] },
+    "note": "nhầm thanh 4 → thanh 1"
+  },
+  {
+    "id": "tone-4-as-2",
+    "reference": { "hanzi": "大", "pinyin": "dà" },
+    "spoken_pinyin": "da2",
+    "expected": { "min_overall": 70, "max_overall": 80, "error_syllables": [0] },
+    "note": "nhầm thanh 4 → thanh 2"
+  },
+  {
+    "id": "tone-neutral-as-4",
+    "reference": { "hanzi": "们", "pinyin": "men" },
+    "spoken_pinyin": "men4",
+    "expected": { "min_overall": 70, "max_overall": 80, "error_syllables": [0] },
+    "note": "đọc thanh nhẹ thành thanh 4"
+  },
+  {
+    "id": "sandhi-nihao-no-sandhi",
+    "reference": { "hanzi": "你好", "pinyin": "ní hǎo" },
+    "spoken_pinyin": "ni3 hao3",
+    "expected": { "min_overall": 90, "max_overall": 95, "error_syllables": [0] },
+    "note": "không biến điệu âm tiết đầu của chuỗi hai thanh 3"
+  },
+  {
+    "id": "sandhi-yi-wrong",
+    "reference": { "hanzi": "一共", "pinyin": "yí gòng" },
+    "spoken_pinyin": "yi1 gong4",
+    "expected": { "min_overall": 85, "max_overall": 90, "error_syllables": [0] },
+    "note": "đọc 一 thanh 1 thay vì biến thành thanh 2 trước thanh 4"
+  },
+  {
+    "id": "sandhi-bu-wrong",
+    "reference": { "hanzi": "不对", "pinyin": "bú duì" },
+    "spoken_pinyin": "bu4 dui4",
+    "expected": { "min_overall": 85, "max_overall": 90, "error_syllables": [0] },
+    "note": "không biến 不 thành thanh 2 trước thanh 4"
+  },
+  {
+    "id": "missing-first",
+    "reference": { "hanzi": "你好", "pinyin": "nǐ hǎo" },
+    "spoken_pinyin": "hao3",
+    "expected": { "min_overall": 45, "max_overall": 55, "error_syllables": [0] },
+    "note": "bỏ âm tiết đầu, giữ đúng âm tiết cuối"
+  },
+  {
+    "id": "missing-middle2",
+    "reference": { "hanzi": "我喜欢你", "pinyin": "wǒ xǐ huān nǐ" },
+    "spoken_pinyin": "wo3 huan1 ni3",
+    "expected": { "min_overall": 70, "max_overall": 80, "error_syllables": [1] },
+    "note": "bỏ âm tiết 喜 ở giữa câu"
+  },
+  {
+    "id": "initial-j-x",
+    "reference": { "hanzi": "家", "pinyin": "jiā" },
+    "spoken_pinyin": "xia1",
+    "expected": { "min_overall": 85, "max_overall": 99, "error_syllables": [0] },
+    "note": "nhầm j → x"
+  },
+  {
+    "id": "initial-q-ch",
+    "reference": { "hanzi": "去", "pinyin": "qù" },
+    "spoken_pinyin": "chu4",
+    "expected": { "min_overall": 85, "max_overall": 99, "error_syllables": [0] },
+    "note": "nhầm q → ch, đổi vị trí cấu âm"
+  },
+  {
+    "id": "ok-uan-after-q",
+    "reference": { "hanzi": "全", "pinyin": "quán" },
+    "spoken_pinyin": "quan2",
+    "expected": { "min_overall": 95, "max_overall": 100, "error_syllables": [] },
+    "note": "cả quán và quan2 đều được parser chuẩn hóa thành initial q, final uan; ca này xác nhận khóa parser, không phân biệt hai cách phát âm"
+  }
+]

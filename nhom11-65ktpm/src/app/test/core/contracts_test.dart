@@ -53,6 +53,129 @@ void main() {
       final tips = [for (final t in raw['tips'] as List) PronunciationTip.fromJson(t as Map<String, dynamic>)];
       expect(tips.map((t) => t.sound), containsAll(['zh', 'tone3']));
     });
+
+    test(
+      'splitPinyin ánh xạ các lỗi trong bộ test case tới mẹo phù hợp',
+      () async {
+        final tipsRaw = jsonDecode(
+          await rootBundle.loadString('assets/data/pronunciation_tips.json'),
+        ) as Map<String, dynamic>;
+        final tips = {
+          for (final rawTip in tipsRaw['tips'] as List)
+            (rawTip as Map<String, dynamic>)['sound'] as String: true,
+        };
+        final cases = jsonDecode(
+          File('../../data/pronunciation/test_cases.json').readAsStringSync(),
+        ) as List<dynamic>;
+        final extraSyllable = cases.cast<Map<String, dynamic>>().singleWhere(
+          (testCase) => testCase['id'] == 'extra-syllable',
+        );
+        expect(extraSyllable['known_gap'], isTrue);
+
+        for (final rawCase in cases) {
+          final testCase = rawCase as Map<String, dynamic>;
+          final reference = testCase['reference'] as Map<String, dynamic>;
+          final expected = (reference['pinyin'] as String)
+              .split(RegExp(r'\s+'))
+              .map(splitPinyin)
+              .toList();
+          final spoken = (testCase['spoken_pinyin'] as String)
+              .split(RegExp(r'\s+'))
+              .map(splitPinyin)
+              .toList();
+          final expectedResult = testCase['expected'] as Map<String, dynamic>;
+          final errorIndices =
+              (expectedResult['error_syllables'] as List).cast<int>();
+
+          if (testCase['known_gap'] == true) {
+            expect(testCase['id'], 'extra-syllable');
+            expect(spoken.length, greaterThan(expected.length));
+            expect(errorIndices, isEmpty);
+            continue;
+          }
+
+          for (final index in errorIndices) {
+            expect(index, inInclusiveRange(0, expected.length - 1),
+                reason: '${testCase['id']}: error index must refer to a target syllable');
+          }
+          if (errorIndices.isNotEmpty) {
+            expect(
+              expectedResult['max_overall'],
+              lessThan(100),
+              reason: '${testCase['id']}: an erroneous result cannot allow 100',
+            );
+          }
+
+          if (expected.length != spoken.length) {
+            expect(
+              expected.length,
+              greaterThan(spoken.length),
+              reason: '${testCase['id']}: extra syllables must be marked known_gap',
+            );
+            expect(errorIndices, isNotEmpty,
+                reason: '${testCase['id']}: a missing syllable must be recorded as an error');
+            continue;
+          }
+
+          for (final index in errorIndices) {
+            final target = expected[index];
+            final actual = spoken[index];
+            if (target.initial != actual.initial) {
+              expect(
+                tips.containsKey(target.initial),
+                isTrue,
+                reason: '${testCase['id']}: missing ${target.initial} tip',
+              );
+            }
+            if (target.finalPart != actual.finalPart) {
+              expect(
+                tips.containsKey(target.finalPart),
+                isTrue,
+                reason: '${testCase['id']}: missing ${target.finalPart} tip',
+              );
+            }
+            if (target.tone != actual.tone) {
+              expect(
+                tips.containsKey('tone${target.tone}'),
+                isTrue,
+                reason: '${testCase['id']}: missing tone${target.tone} tip',
+              );
+            }
+          }
+
+        }
+
+        for (final sample in {
+          'nǚ': 'ü',
+          'lüè': 'üe',
+          'xué': 'ue',
+          'yuè': 'ue',
+          'jūn': 'un',
+          'qún': 'un',
+          'yún': 'un',
+          'shuǐ': 'ui',
+          'xiǎng': 'iang',
+          'guān': 'uan',
+          'juǎn': 'uan',
+          'nu3': 'u',
+        }.entries) {
+          expect(
+            splitPinyin(sample.key).finalPart,
+            sample.value,
+            reason: sample.key,
+          );
+          expect(
+            tips.containsKey(sample.value),
+            isTrue,
+            reason: 'missing ${sample.value} tip',
+          );
+        }
+        expect(splitPinyin('li3').initial, 'l');
+        expect(tips.containsKey('n'), isTrue);
+        expect(tips.containsKey('l'), isTrue);
+        expect(tips.containsKey('tone5'), isTrue);
+      },
+    );
   });
 
   group('Sự kiện học tập', () {

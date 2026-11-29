@@ -4,7 +4,7 @@ Dùng trên server:
 
     from app.services.progress import NewEvent, record_events
 
-    record_events(db, user, [NewEvent(type=EventType.QUIZ_COMPLETED, xp=50, score=85, ref_id="node-4")])
+    record_events(db, user, [NewEvent(type=EventType.QUIZ_COMPLETED, xp=50, score=85, ref_id="hsk1-greetings-01")])
     db.commit()
 
 Từ app thì gửi `POST /api/events` (xem app/api/routes/events.py).

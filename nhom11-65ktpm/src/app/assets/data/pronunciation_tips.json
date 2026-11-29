@@ -1,30 +1,269 @@
 {
   "schemaVersion": 1,
-  "_note": "Mau 3 meo de dung man phan hoi. Hoa bo sung day du o issue #22 (zh ch sh z c s j q x u, cac thanh dieu).",
   "tips": [
     {
       "sound": "zh",
-      "title": "Âm zh (uốn lưỡi)",
-      "mouthVi": "Môi hơi tròn, răng gần khép.",
-      "tongueVi": "Cong đầu lưỡi lên chạm phần lợi cứng phía sau răng cửa trên, rồi bật nhẹ ra, không bật hơi.",
-      "compareVi": "Gần giống 'tr' trong tiếng Việt nhưng lưỡi cong hơn. Đừng đọc thành 'z' (lưỡi thẳng).",
-      "examples": ["中 zhōng", "这 zhè", "老师 lǎoshī → so sánh 知道 zhīdào"]
+      "title": "Âm zh (tắc-xát quặt lưỡi, không bật hơi)",
+      "mouthVi": "Môi hơi tròn, hàm thả lỏng và răng gần khép.",
+      "tongueVi": "Đầu lưỡi cong nhẹ về phía sau lợi trên; chặn hơi ngắn rồi bật ra, không bật hơi mạnh.",
+      "compareVi": "Có thể lấy âm tr trong một số giọng Việt làm gợi ý, nhưng zh không rung lưỡi và không hoàn toàn giống âm Việt.",
+      "examples": ["中 zhōng", "这 zhè", "知道 zhīdào"]
+    },
+    {
+      "sound": "ch",
+      "title": "Âm ch (tắc-xát quặt lưỡi, bật hơi)",
+      "mouthVi": "Môi hơi tròn, răng gần khép; giữ luồng hơi phía trước miệng.",
+      "tongueVi": "Đầu lưỡi cong nhẹ ra sau lợi trên, chặn hơi rồi bật mạnh kèm luồng hơi rõ.",
+      "compareVi": "Cùng vị trí với zh nhưng có bật hơi; thử đặt bàn tay trước miệng để cảm nhận luồng hơi.",
+      "examples": ["吃 chī", "车 chē", "茶 chá"]
+    },
+    {
+      "sound": "sh",
+      "title": "Âm sh (xát quặt lưỡi)",
+      "mouthVi": "Môi hơi tròn, tạo khe hẹp để hơi thoát liên tục.",
+      "tongueVi": "Cong đầu lưỡi nhẹ về phía sau lợi trên, không chặn kín luồng hơi.",
+      "compareVi": "Gần âm s nhưng lưỡi lùi và cong hơn; không rung lưỡi như một số cách đọc r trong tiếng Việt.",
+      "examples": ["是 shì", "书 shū", "老师 lǎoshī"]
+    },
+    {
+      "sound": "r",
+      "title": "Âm r (xát/quặt lưỡi nhẹ)",
+      "mouthVi": "Môi hơi tròn, giữ hàm và cổ họng thư giãn.",
+      "tongueVi": "Đầu lưỡi cong nhẹ về phía sau; để hơi đi qua khe hẹp, không rung hoặc bật mạnh.",
+      "compareVi": "Không đọc thành r rung. Âm này thường nhẹ và hữu thanh hơn sh; nghe mẫu rồi bắt chước độ rung.",
+      "examples": ["日 rì", "人 rén", "热 rè"]
+    },
+    {
+      "sound": "z",
+      "title": "Âm z (tắc-xát đầu lưỡi, không bật hơi)",
+      "mouthVi": "Môi không tròn, răng gần khép.",
+      "tongueVi": "Đầu lưỡi đặt gần mặt sau răng cửa trên, chặn hơi ngắn rồi nhả ra không bật hơi mạnh.",
+      "compareVi": "Gần tổ hợp ts đọc nhanh nhưng không phải âm z tiếng Việt; giữ lưỡi ở phía trước, không quặt ra sau như zh.",
+      "examples": ["在 zài", "走 zǒu", "字 zì"]
+    },
+    {
+      "sound": "c",
+      "title": "Âm c (tắc-xát đầu lưỡi, bật hơi)",
+      "mouthVi": "Môi không tròn, răng gần khép và luồng hơi thoát rõ.",
+      "tongueVi": "Đặt đầu lưỡi gần mặt sau răng cửa trên; chặn rồi bật hơi mạnh hơn z.",
+      "compareVi": "Cùng vị trí với z nhưng bật hơi; so sánh cì với zì và cảm nhận hơi ở lòng bàn tay.",
+      "examples": ["次 cì", "菜 cài", "从 cóng"]
+    },
+    {
+      "sound": "s",
+      "title": "Âm s (xát đầu lưỡi)",
+      "mouthVi": "Môi kéo nhẹ sang hai bên, răng gần khép.",
+      "tongueVi": "Đầu lưỡi hướng về răng cửa dưới; tạo khe hẹp cho luồng hơi liên tục đi qua.",
+      "compareVi": "Gợi nhớ âm x tiếng Việt ở một số giọng miền Bắc; giữ lưỡi ở phía trước, không cong ra sau như sh.",
+      "examples": ["三 sān", "四 sì", "思念 sīniàn"]
+    },
+    {
+      "sound": "m",
+      "title": "Âm m (mũi môi)",
+      "mouthVi": "Khép nhẹ hai môi, giữ hàm và cổ họng thư giãn.",
+      "tongueVi": "Để hơi thoát qua mũi; không bật môi thành âm b.",
+      "compareVi": "M là âm mũi có thể ngân; b chặn hơi rồi bật ra bằng môi.",
+      "examples": ["妈 mā", "忙 máng", "米 mǐ"]
+    },
+    {
+      "sound": "n",
+      "title": "Âm n (mũi đầu lưỡi)",
+      "mouthVi": "Mở nhẹ miệng, giữ môi tự nhiên.",
+      "tongueVi": "Đặt đầu lưỡi chạm lợi trên và cho hơi thoát qua mũi.",
+      "compareVi": "N kết thúc bằng luồng hơi qua mũi; với l, hơi đi qua hai bên lưỡi.",
+      "examples": ["你 nǐ", "年 nián", "女 nǚ"]
+    },
+    {
+      "sound": "l",
+      "title": "Âm l (bên đầu lưỡi)",
+      "mouthVi": "Mở nhẹ miệng, giữ môi tự nhiên.",
+      "tongueVi": "Đầu lưỡi chạm lợi trên nhưng để hơi đi qua hai bên lưỡi.",
+      "compareVi": "Khác n ở đường hơi: l đi dọc hai bên lưỡi, còn n thoát qua mũi.",
+      "examples": ["来 lái", "老师 lǎoshī", "绿 lǜ"]
+    },
+    {
+      "sound": "j",
+      "title": "Âm j (tắc-xát mặt lưỡi, không bật hơi)",
+      "mouthVi": "Kéo khóe miệng nhẹ sang hai bên; môi không tròn.",
+      "tongueVi": "Đầu lưỡi tì sau răng cửa dưới, phần trước mặt lưỡi nâng sát ngạc cứng; bật ra nhẹ, không bật hơi.",
+      "compareVi": "Âm mảnh và ở phía trước miệng; không quặt lưỡi như zh. Chỉ đi với vận mẫu viết i/u/ü theo quy tắc pinyin.",
+      "examples": ["鸡 jī", "家 jiā", "觉得 juéde"]
+    },
+    {
+      "sound": "q",
+      "title": "Âm q (tắc-xát mặt lưỡi, bật hơi)",
+      "mouthVi": "Kéo khóe miệng nhẹ sang hai bên, răng gần khép.",
+      "tongueVi": "Đầu lưỡi giữ sau răng cửa dưới, mặt lưỡi nâng sát ngạc cứng; bật luồng hơi rõ.",
+      "compareVi": "Cùng vị trí với j nhưng bật hơi; không đọc như q trong tiếng Việt hoặc tiếng Anh.",
+      "examples": ["七 qī", "去 qù", "前面 qiánmiàn"]
     },
     {
       "sound": "x",
-      "title": "Âm x",
-      "mouthVi": "Khoé miệng kéo sang hai bên như đang cười.",
-      "tongueVi": "Mặt lưỡi áp gần ngạc cứng, đầu lưỡi tì sau răng cửa dưới, đẩy hơi ra nhẹ.",
-      "compareVi": "Không phải 'x' tiếng Việt. Gần với 'si' đọc nhẹ, lưỡi bè. Đừng nhầm với 's'.",
-      "examples": ["谢谢 xièxie", "学生 xuésheng"]
+      "title": "Âm x (xát mặt lưỡi)",
+      "mouthVi": "Kéo khóe miệng sang hai bên như cười nhẹ.",
+      "tongueVi": "Đầu lưỡi đặt sau răng cửa dưới, mặt lưỡi nâng gần ngạc cứng; đẩy hơi liên tục và nhẹ.",
+      "compareVi": "Không phải x tiếng Việt. Âm phát ra ở phía trước miệng; không cong lưỡi như sh.",
+      "examples": ["西 xī", "谢谢 xièxie", "学习 xuéxí"]
+    },
+    {
+      "sound": "ü",
+      "title": "Nguyên âm ü (i tròn môi)",
+      "mouthVi": "Giữ môi tròn như phát âm u nhưng không kéo lưỡi lùi về sau.",
+      "tongueVi": "Đặt lưỡi như đang nói i, giữ nguyên vị trí rồi từ từ chu môi tròn.",
+      "compareVi": "Không đọc thành u. Sau j, q, x và y, chữ u trong chính tả pinyin thường đại diện âm ü.",
+      "examples": ["女 nǚ", "绿 lǜ"]
+    },
+    {
+      "sound": "u",
+      "title": "Nguyên âm u",
+      "mouthVi": "Chu môi tròn và giữ hàm thả lỏng.",
+      "tongueVi": "Nâng phần sau lưỡi, giữ âm u liền mạch.",
+      "compareVi": "U thường có lưỡi lùi hơn ü; sau j, q, x, y, chữ u trong pinyin lại đại diện cho ü.",
+      "examples": ["书 shū", "不 bù", "路 lù"]
+    },
+    {
+      "sound": "an",
+      "title": "Vận mẫu an (nguyên âm + n)",
+      "mouthVi": "Mở miệng vừa phải rồi khép về âm n.",
+      "tongueVi": "Phát nguyên âm a trước, sau đó đưa đầu lưỡi chạm lợi trên để kết thúc bằng n.",
+      "compareVi": "Kết thúc ở phía trước miệng; đừng kéo âm cuối về phía sau thành ang.",
+      "examples": ["看 kàn", "三 sān", "安 ān"]
+    },
+    {
+      "sound": "ang",
+      "title": "Vận mẫu ang (nguyên âm + ng)",
+      "mouthVi": "Mở miệng thoải mái, giữ âm vang ở phía sau miệng.",
+      "tongueVi": "Phát a rồi nâng phần sau lưỡi về ngạc mềm để tạo âm ng cuối.",
+      "compareVi": "Âm cuối ở phía sau, khác n của an; đừng thêm một âm g bật riêng.",
+      "examples": ["忙 máng", "上 shàng", "房间 fángjiān"]
+    },
+    {
+      "sound": "en",
+      "title": "Vận mẫu en (nguyên âm giữa + n)",
+      "mouthVi": "Giữ môi thư giãn, kết thúc âm ở phía trước miệng.",
+      "tongueVi": "Phát nguyên âm e ngắn rồi chạm đầu lưỡi vào lợi trên để tạo n.",
+      "compareVi": "Có thể dùng âm ơ làm gợi ý ban đầu nhưng cần nghe mẫu; không chuyển n cuối thành ng.",
+      "examples": ["人 rén", "很 hěn", "本 běn"]
+    },
+    {
+      "sound": "eng",
+      "title": "Vận mẫu eng (nguyên âm giữa + ng)",
+      "mouthVi": "Giữ hàm thả lỏng và cho âm vang về phía sau.",
+      "tongueVi": "Phát nguyên âm e rồi nâng phần sau lưỡi để kết thúc bằng ng.",
+      "compareVi": "Khác en ở vị trí âm cuối: eng kết thúc phía sau, không đặt đầu lưỡi lên lợi.",
+      "examples": ["冷 lěng", "朋 péng", "灯 dēng"]
+    },
+    {
+      "sound": "ian",
+      "title": "Vận mẫu ian",
+      "mouthVi": "Bắt đầu bằng lưỡi cao phía trước, sau đó mở miệng nhẹ.",
+      "tongueVi": "Lướt liền từ i sang an rồi kết thúc bằng n; không tách thành hai âm tiết.",
+      "compareVi": "Nghe và giữ đủ phần chuyển tiếp i-a; tránh rút gọn thành en hoặc kéo đuôi thành iang.",
+      "examples": ["见 jiàn", "天 tiān", "先 xiān"]
+    },
+    {
+      "sound": "iang",
+      "title": "Vận mẫu iang",
+      "mouthVi": "Bắt đầu với lưỡi cao phía trước rồi mở miệng.",
+      "tongueVi": "Lướt từ i qua a, sau đó kết thúc bằng ng ở phía sau miệng.",
+      "compareVi": "Giữ âm cuối ng phía sau; khác ian kết thúc bằng n ở phía trước.",
+      "examples": ["想 xiǎng", "两 liǎng", "向 xiàng"]
+    },
+    {
+      "sound": "uan",
+      "title": "Vận mẫu uan / üan",
+      "mouthVi": "Ở guān, chuán, chu môi cho u; sau j, q, x, y, giữ lưỡi phía trước như ü.",
+      "tongueVi": "Lướt liền sang an rồi kết thúc bằng n; sau j, q, x, y, chữ u viết tắt cho ü.",
+      "compareVi": "Nghe vị trí lưỡi ở đầu vần: guān dùng u thường, còn juǎn dùng üan; cả hai đều viết phần vần là uan.",
+      "examples": ["关 guān", "传 chuán", "卷 juǎn", "全 quán"]
+    },
+    {
+      "sound": "ui",
+      "title": "Vận mẫu ui (u + ei)",
+      "mouthVi": "Chu môi lúc bắt đầu rồi khép nhẹ khi kết thúc.",
+      "tongueVi": "Lướt liền từ u sang i; trong chính tả pinyin, ui là dạng viết tắt của uei.",
+      "compareVi": "Đừng đọc thành u-i tách rời; giữ hai phần chuyển tiếp trong cùng một âm tiết.",
+      "examples": ["水 shuǐ", "对 duì", "回 huí"]
+    },
+    {
+      "sound": "üe",
+      "title": "Vận mẫu üe",
+      "mouthVi": "Giữ lưỡi phía trước như khi phát âm i và chu môi tròn.",
+      "tongueVi": "Lướt từ ü sang e trong một âm tiết.",
+      "compareVi": "Khác uo ở vị trí lưỡi: üe giữ lưỡi phía trước, không kéo về sau.",
+      "examples": ["略 lüè", "虐 nüè"]
+    },
+    {
+      "sound": "ue",
+      "title": "Vận mẫu ue (viết üe sau j, q, x, y)",
+      "mouthVi": "Giữ lưỡi phía trước như khi phát âm i và chu môi tròn.",
+      "tongueVi": "Lướt từ ü sang e trong một âm tiết; sau j, q, x, y, chữ u viết tắt cho ü.",
+      "compareVi": "Dù viết là ue, lưỡi vẫn giữ ở phía trước; không đọc như uo.",
+      "examples": ["学 xué", "月 yuè", "绝 jué"]
+    },
+    {
+      "sound": "un",
+      "title": "Vận mẫu un (viết ün sau j, q, x, y)",
+      "mouthVi": "Chu môi tròn, giữ lưỡi ở phía trước.",
+      "tongueVi": "Phát ü rồi kết thúc bằng n; sau j, q, x, y, chữ u viết tắt cho ü.",
+      "compareVi": "Đừng lùi lưỡi để đọc thành u thường; kết thúc bằng n ở phía trước miệng.",
+      "examples": ["军 jūn", "群 qún", "云 yún"]
+    },
+    {
+      "sound": "ou",
+      "title": "Vận mẫu ou",
+      "mouthVi": "Bắt đầu với miệng hơi mở rồi khép môi dần.",
+      "tongueVi": "Lướt liền từ o sang u, giữ thành một vận mẫu và không thêm âm cuối.",
+      "compareVi": "Trình tự là o rồi u; đừng đảo thành uo.",
+      "examples": ["走 zǒu", "口 kǒu", "后 hòu"]
+    },
+    {
+      "sound": "uo",
+      "title": "Vận mẫu uo",
+      "mouthVi": "Chu môi lúc bắt đầu rồi mở nhẹ trong khi chuyển sang o.",
+      "tongueVi": "Lướt từ u sang o trong cùng một âm tiết.",
+      "compareVi": "Trình tự là u rồi o, ngược với ou; giữ chuyển động miệng liền mạch.",
+      "examples": ["多 duō", "国 guó", "说 shuō"]
+    },
+    {
+      "sound": "tone1",
+      "title": "Thanh 1 (cao và ngang)",
+      "mouthVi": "Giữ hàm ổn định, không nâng hoặc hạ giọng giữa âm tiết.",
+      "tongueVi": "Giữ nguyên khẩu hình của vận mẫu; tập trung vào độ cao giọng đều.",
+      "compareVi": "Không kéo lên như thanh sắc tiếng Việt. Ví dụ mā có cao độ tương đối cao và phẳng.",
+      "examples": ["妈 mā", "天 tiān", "书 shū"]
+    },
+    {
+      "sound": "tone2",
+      "title": "Thanh 2 (đi lên)",
+      "mouthVi": "Thả lỏng hàm, nâng giọng dần về cuối âm tiết.",
+      "tongueVi": "Không đổi khẩu hình để tạo dấu hỏi; chuyển cao độ từ trung bình lên cao.",
+      "compareVi": "Có thể lấy hướng đi lên của thanh sắc làm gợi ý, nhưng tránh bắt đầu quá cao.",
+      "examples": ["人 rén", "忙 máng", "鱼 yú"]
     },
     {
       "sound": "tone3",
-      "title": "Thanh 3",
-      "mouthVi": "Thả lỏng cổ họng.",
-      "tongueVi": "Giọng xuống thấp rồi lên nhẹ (2-1-4). Đứng trước thanh khác thường chỉ đọc nửa đầu (xuống thấp).",
-      "compareVi": "Gần thanh hỏi tiếng Việt. Hai thanh 3 liền nhau thì thanh đầu đọc thành thanh 2: 你好 → ní hǎo.",
-      "examples": ["你好 nǐ hǎo", "我 wǒ"]
+      "title": "Thanh 3 (xuống thấp, đôi khi lên lại)",
+      "mouthVi": "Giữ cổ họng thư giãn và không nhấn mạnh quá mức.",
+      "tongueVi": "Đưa cao độ xuống thấp; chỉ kéo lên rõ khi âm tiết đứng cuối câu hoặc cần nhấn.",
+      "compareVi": "Gần hướng xuống thấp của thanh hỏi nhưng không nhất thiết phải bật lên. Trước thanh 1, 2, 4 thường đọc thấp; hai thanh 3 liền nhau thì thanh đầu đổi thành thanh 2.",
+      "examples": ["好 hǎo", "我 wǒ", "你好 ní hǎo (biến điệu 3 + 3)"]
+    },
+    {
+      "sound": "tone4",
+      "title": "Thanh 4 (rơi nhanh)",
+      "mouthVi": "Bắt đầu giọng cao hơn rồi hạ nhanh, dứt khoát.",
+      "tongueVi": "Giữ nguyên âm và hạ cao độ; không đóng âm bằng cách siết cổ họng.",
+      "compareVi": "Gần hướng rơi của thanh nặng nhưng cần rõ và ngắn. 一 đọc yí trước thanh 4, yì trước thanh 1, 2, 3; 不 đọc bú trước thanh 4.",
+      "examples": ["是 shì", "去 qù", "一天 yì tiān", "一个 yí ge", "不去 bú qù"]
+    },
+    {
+      "sound": "tone5",
+      "title": "Thanh nhẹ (thanh 5)",
+      "mouthVi": "Giữ miệng và hàm thư giãn, phát âm ngắn và nhẹ.",
+      "tongueVi": "Không nhấn mạnh hay kéo dài; cao độ thường phụ thuộc vào âm tiết đứng trước.",
+      "compareVi": "Không có dấu thanh không có nghĩa là bỏ âm; hãy đọc nhẹ hơn các thanh 1–4.",
+      "examples": ["谢谢 xièxie", "妈妈 māma", "我们 wǒmen"]
     }
   ]
 }

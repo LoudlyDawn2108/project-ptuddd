@@ -70,7 +70,7 @@ class PronunciationRequest(CreatedAtMixin, Base):
     reference_text: Mapped[str] = mapped_column(String(255))
     audio_duration_ms: Mapped[int | None] = mapped_column(Integer)
     processing_ms: Mapped[int | None] = mapped_column(Integer)
-    status: Mapped[str] = mapped_column(String(20))  # success | failed | timeout | rejected
+    status: Mapped[str] = mapped_column(String(20))  # success | success_unsaved | failed | timeout | rejected
     error_message: Mapped[str | None] = mapped_column(Text)
     estimated_cost_usd: Mapped[float | None] = mapped_column(Numeric(10, 6))
     raw_result: Mapped[dict | None] = mapped_column(JSONType)

@@ -1,10 +1,12 @@
 import 'dart:async';
+import 'package:chailish/core/contracts/lesson_repository.dart';
 import 'package:chailish/core/contracts/models/learning_event.dart';
 import 'package:chailish/core/contracts/models/pronunciation.dart';
 import 'package:chailish/core/contracts/progress_service.dart';
 import 'package:chailish/core/contracts/pronunciation_scorer.dart';
 import 'package:chailish/core/contracts/speech_services.dart';
 import 'package:chailish/core/theme/app_theme.dart';
+import 'package:chailish/features/pronunciation/presentation/controllers/pronunciation_controller.dart';
 import 'package:chailish/features/pronunciation/presentation/screens/pronunciation_practice_screen.dart';
 import 'package:chailish/features/pronunciation/presentation/screens/pronunciation_screen.dart';
 import 'package:flutter/material.dart';
@@ -57,7 +59,9 @@ class _FakeVoiceRecorder implements VoiceRecorder {
 
 class _FakeSpeechRecognizer implements SpeechRecognizer {
   bool initialized = false;
+  int stopCalls = 0;
   String? resultToEmit;
+  String? errorToEmit;
 
   @override
   Future<bool> initialize() async {
@@ -71,13 +75,19 @@ class _FakeSpeechRecognizer implements SpeechRecognizer {
     void Function(double soundLevel)? onSoundLevel,
     void Function(String error)? onError,
   }) async {
+    if (errorToEmit != null) {
+      onError?.call(errorToEmit!);
+      return;
+    }
     if (resultToEmit != null) {
       onResult(resultToEmit!, true);
     }
   }
 
   @override
-  Future<void> stop() async {}
+  Future<void> stop() async {
+    stopCalls++;
+  }
 
   Future<void> cancel() async {}
 }
@@ -198,6 +208,7 @@ void main() {
   Widget buildTestApp({Widget? child}) {
     return ProviderScope(
       overrides: [
+        lessonRepositoryProvider.overrideWithValue(AssetLessonRepository()),
         voiceRecorderProvider.overrideWithValue(recorder),
         speechRecognizerProvider.overrideWithValue(speech),
         ttsServiceProvider.overrideWithValue(tts),
@@ -247,6 +258,100 @@ void main() {
     // Kiểm tra hiển thị SnackBar thông báo từ chối quyền micro
     expect(find.byType(SnackBar), findsOneWidget);
     expect(find.textContaining('từ chối quyền truy cập Micro'), findsOneWidget);
+  });
+
+  testWidgets('shows install hint and does not score when Chinese speech pack is missing (#11)', (tester) async {
+    speech.errorToEmit = kMissingChineseSpeechPack;
+
+    await tester.pumpWidget(buildTestApp());
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byIcon(Icons.mic));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(SnackBar), findsOneWidget);
+    expect(find.textContaining('gói nhận dạng giọng nói tiếng Trung'), findsOneWidget);
+    // Đã dừng ghi (nút micro hiện lại), không chấm, không ghi sự kiện
+    expect(find.byIcon(Icons.stop), findsNothing);
+    expect(recorder.state, RecorderState.idle);
+    expect(progress.recorded, isEmpty);
+  });
+
+  testWidgets('missing Chinese pack hint shows again on every mic tap, even after auto-dismiss (#11)', (tester) async {
+    speech.errorToEmit = kMissingChineseSpeechPack;
+
+    await tester.pumpWidget(buildTestApp());
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byIcon(Icons.mic));
+    await tester.pumpAndSettle();
+    expect(find.byType(SnackBar), findsOneWidget);
+
+    // Không bấm "Đã hiểu": để snackbar tự tắt sau 8 giây
+    await tester.pump(const Duration(seconds: 9));
+    await tester.pumpAndSettle();
+    expect(find.byType(SnackBar), findsNothing);
+
+    // Bấm micro lần nữa: vẫn phải báo lại, không im lặng dừng ghi
+    await tester.tap(find.byIcon(Icons.mic));
+    await tester.pumpAndSettle();
+    expect(find.byType(SnackBar), findsOneWidget);
+    expect(find.textContaining('gói nhận dạng giọng nói tiếng Trung'), findsOneWidget);
+    expect(recorder.state, RecorderState.idle);
+  });
+
+  testWidgets('tapping mic again while the hint is showing keeps the error in state (re-review #73)', (tester) async {
+    speech.errorToEmit = kMissingChineseSpeechPack;
+    // Màn hình cao như điện thoại thật để snackbar nổi không che nút micro
+    await tester.binding.setSurfaceSize(const Size(800, 1600));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    await tester.pumpWidget(buildTestApp());
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byIcon(Icons.mic));
+    await tester.pumpAndSettle();
+    expect(find.byType(SnackBar), findsOneWidget);
+
+    // Bấm micro lần nữa khi snackbar cũ còn hiện: snackbar cũ bị hide để nhường snackbar mới,
+    // callback closed của nó không được xoá lỗi mà snackbar mới đang hiện.
+    final hitWasFatal = WidgetController.hitTestWarningShouldBeFatal;
+    WidgetController.hitTestWarningShouldBeFatal = true;
+    addTearDown(() => WidgetController.hitTestWarningShouldBeFatal = hitWasFatal);
+    await tester.tap(find.byIcon(Icons.mic));
+    await tester.pumpAndSettle();
+    expect(find.byType(SnackBar), findsOneWidget);
+    final container = ProviderScope.containerOf(tester.element(find.byType(Scaffold).first));
+    expect(container.read(pronunciationControllerProvider).errorMessage, kMissingChineseSpeechPack);
+  });
+
+  testWidgets('missing Chinese pack stops the speech recognizer too (re-review 3 #73)', (tester) async {
+    speech.errorToEmit = kMissingChineseSpeechPack;
+    await tester.pumpWidget(buildTestApp());
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byIcon(Icons.mic));
+    await tester.pumpAndSettle();
+    expect(recorder.state, RecorderState.idle);
+    expect(speech.stopCalls, greaterThan(0));
+  });
+
+  testWidgets('another snackbar covering the hint still clears the error (re-review 3 #73)', (tester) async {
+    speech.errorToEmit = kMissingChineseSpeechPack;
+    await tester.pumpWidget(buildTestApp());
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byIcon(Icons.mic));
+    await tester.pumpAndSettle();
+    final container = ProviderScope.containerOf(tester.element(find.byType(Scaffold).first));
+    expect(container.read(pronunciationControllerProvider).errorMessage, kMissingChineseSpeechPack);
+
+    // Snackbar khác (không phải snackbar lỗi của màn này) đè lên bằng hideCurrentSnackBar()
+    final messenger = ScaffoldMessenger.of(tester.element(find.byType(Scaffold).first));
+    messenger.hideCurrentSnackBar();
+    messenger.showSnackBar(const SnackBar(content: Text('Thông báo khác')));
+    await tester.pumpAndSettle();
+    expect(container.read(pronunciationControllerProvider).errorMessage, isNull);
   });
 
   testWidgets('assesses pronunciation and records pronunciation_scored learning event (#15)', (tester) async {
