@@ -81,21 +81,25 @@ class AssetLessonRepository extends LessonRepository with FakeImplementation {
 class ApiLessonRepository extends LessonRepository {
   static const _levelOrder = ['PINYIN', 'HSK1', 'HSK2'];
   static const _snapshotTtl = Duration(minutes: 5);
+  static const _fallbackSnapshotTtl = Duration(seconds: 30);
 
   final ApiClient _api;
-  final LessonRepository? _fallback;
+  final LessonRepository? fallback;
+  final DateTime Function() _clock;
   final Map<String, Lesson> _cache = {};
   bool _hasCompleteSnapshot = false;
   bool _usingFallbackSnapshot = false;
   DateTime? _snapshotLoadedAt;
   Future<List<Lesson>>? _snapshotRequest;
 
-  ApiLessonRepository(this._api, {this._fallback});
+  ApiLessonRepository(this._api, {this.fallback, DateTime Function()? clock})
+    : _clock = clock ?? DateTime.now;
 
   bool get _hasFreshSnapshot {
     final loadedAt = _snapshotLoadedAt;
     return loadedAt != null &&
-        DateTime.now().difference(loadedAt) < _snapshotTtl;
+        _clock().difference(loadedAt) <
+            (_usingFallbackSnapshot ? _fallbackSnapshotTtl : _snapshotTtl);
   }
 
   void invalidateCache() {
@@ -119,20 +123,26 @@ class ApiLessonRepository extends LessonRepository {
   }
 
   Lesson _parseLesson(dynamic raw) {
-    if (raw is! Map<String, dynamic>) {
-      throw const FormatException('Bản ghi bài học từ API không hợp lệ.');
+    try {
+      if (raw is! Map<String, dynamic>) {
+        throw const FormatException('Bản ghi bài học từ API không hợp lệ.');
+      }
+      final serverId = raw['serverId'];
+      if (serverId is! int) {
+        throw const FormatException('Bài học từ API thiếu serverId hợp lệ.');
+      }
+      return Lesson.fromJson(raw, id: serverId);
+    } on FormatException {
+      rethrow;
+    } catch (error) {
+      throw FormatException('Bản ghi bài học từ API sai kiểu dữ liệu: $error');
     }
-    final serverId = raw['serverId'];
-    if (serverId is! int) {
-      throw const FormatException('Bài học từ API thiếu serverId hợp lệ.');
-    }
-    return Lesson.fromJson(raw, id: serverId);
   }
 
   @override
   Future<List<Lesson>> lessons() {
     if (_hasFreshSnapshot) {
-      if (_usingFallbackSnapshot) return _fallback!.lessons();
+      if (_usingFallbackSnapshot) return fallback!.lessons();
       return Future.value(_sortedCache());
     }
 
@@ -163,17 +173,17 @@ class ApiLessonRepository extends LessonRepository {
         debugPrint(
           'LessonRepository: API trả danh sách rỗng, giữ snapshot bài học đã cache.',
         );
-        _snapshotLoadedAt = DateTime.now();
+        _snapshotLoadedAt = _clock();
         return _sortedCache();
       }
 
-      if (snapshot.isEmpty && !_hasCompleteSnapshot && _fallback != null) {
+      if (snapshot.isEmpty && !_hasCompleteSnapshot && fallback != null) {
         debugPrint(
           'LessonRepository: API chưa có dữ liệu bài học, dùng dữ liệu cục bộ.',
         );
-        final fallbackLessons = await _fallback.lessons();
+        final fallbackLessons = await fallback!.lessons();
         _usingFallbackSnapshot = true;
-        _snapshotLoadedAt = DateTime.now();
+        _snapshotLoadedAt = _clock();
         return fallbackLessons;
       }
 
@@ -182,7 +192,7 @@ class ApiLessonRepository extends LessonRepository {
         ..addAll(snapshot);
       _hasCompleteSnapshot = true;
       _usingFallbackSnapshot = false;
-      _snapshotLoadedAt = DateTime.now();
+      _snapshotLoadedAt = _clock();
       return _sortedCache();
     } on NetworkException catch (error) {
       return await _offlineLessonsOrRethrow(error);
@@ -197,16 +207,16 @@ class ApiLessonRepository extends LessonRepository {
 
   Future<List<Lesson>> _offlineLessonsOrRethrow(Object error) async {
     if (_hasCompleteSnapshot) {
-      _snapshotLoadedAt = DateTime.now();
+      _snapshotLoadedAt = _clock();
       return _sortedCache();
     }
-    if (_fallback != null) {
+    if (fallback != null) {
       debugPrint(
         'LessonRepository: không gọi được API ($error), dùng dữ liệu cục bộ.',
       );
-      final fallbackLessons = await _fallback.lessons();
+      final fallbackLessons = await fallback!.lessons();
       _usingFallbackSnapshot = true;
-      _snapshotLoadedAt = DateTime.now();
+      _snapshotLoadedAt = _clock();
       return fallbackLessons;
     }
     throw error;
@@ -214,7 +224,7 @@ class ApiLessonRepository extends LessonRepository {
 
   @override
   Future<Lesson?> lessonById(int id) async {
-    if (_fallback != null || _hasCompleteSnapshot) {
+    if (fallback != null || _hasCompleteSnapshot) {
       for (final lesson in await lessons()) {
         if (lesson.id == id) return lesson;
       }

@@ -247,6 +247,33 @@ void main() {
     expect(lessons.first.code, 'hsk1-greetings-01');
   });
 
+  test(
+    'uses local fallback when API lesson fields have invalid types',
+    () async {
+      final malformed = _lesson()..['title'] = null;
+      final api = ApiClient(
+        baseUrl: 'http://example.test/api',
+        storage: SecureStorageService(const FlutterSecureStorage()),
+        client: MockClient(
+          (_) async => http.Response.bytes(
+            utf8.encode(jsonEncode([malformed])),
+            200,
+            headers: {'content-type': 'application/json'},
+          ),
+        ),
+      );
+      final repository = ApiLessonRepository(
+        api,
+        fallback: AssetLessonRepository(),
+      );
+
+      final lessons = await repository.lessons();
+
+      expect(lessons, isNotEmpty);
+      expect(lessons.first.code, 'hsk1-greetings-01');
+    },
+  );
+
   test('uses local fallback when the server has not been seeded', () async {
     final api = ApiClient(
       baseUrl: 'http://example.test/api',
@@ -290,6 +317,39 @@ void main() {
       expect(requestCount, 2);
     },
   );
+
+  test('retries API after a short fallback snapshot TTL expires', () async {
+    var now = DateTime(2026, 1, 1);
+    var online = false;
+    var requestCount = 0;
+    final api = ApiClient(
+      baseUrl: 'http://example.test/api',
+      storage: SecureStorageService(const FlutterSecureStorage()),
+      client: MockClient((_) async {
+        requestCount++;
+        if (!online) throw const SocketException('offline');
+        return http.Response(
+          jsonEncode([_lesson(serverId: 99, title: 'API đã hoạt động')]),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }),
+    );
+    final repository = ApiLessonRepository(
+      api,
+      fallback: AssetLessonRepository(),
+      clock: () => now,
+    );
+
+    expect((await repository.lessons()).first.title, isNot('API đã hoạt động'));
+    online = true;
+    now = now.add(const Duration(seconds: 31));
+
+    final refreshed = await repository.lessons();
+
+    expect(requestCount, 2);
+    expect(refreshed.single.title, 'API đã hoạt động');
+  });
 
   test(
     'resolves fallback lesson ids against the fallback after an empty snapshot',

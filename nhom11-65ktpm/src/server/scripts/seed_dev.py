@@ -3,6 +3,8 @@
     cd nhom11-65ktpm/src/server
     python -m scripts.seed_dev            # tạo/cập nhật dữ liệu mẫu (chạy lại nhiều lần vẫn an toàn)
     python -m scripts.seed_dev --reset    # xóa tài khoản demo rồi tạo lại dữ liệu học tập từ đầu
+    python -m scripts.seed_dev --reset --prune-lessons
+        # cho phép xóa bài cũ sau khi kiểm tra phụ thuộc
 
 Dữ liệu tạo ra:
 - Các khóa học và bài học được nạp, kiểm định từ `data/lessons/<cấp>/lesson-*.json`.
@@ -24,7 +26,7 @@ import uuid
 from datetime import date, datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
@@ -52,9 +54,36 @@ def _lesson_specs():
     return read_lesson_files(DATA_DIR)
 
 
-def seed_content(db: Session) -> list[Lesson]:
+def seed_content(db: Session, *, prune_lessons: bool = False) -> list[Lesson]:
     """Dùng chung hàm nạp và kiểm định dữ liệu chính thức từ scripts/load_content.py."""
-    return load_content(db)
+    return load_content(db, prune_lessons=prune_lessons)
+
+
+def reset_demo_state(db: Session) -> None:
+    """Remove demo-owned data and its shared path only when no other user depends on it."""
+    demo_emails = [spec["email"] for spec in DEMO_USERS]
+    stage = db.scalar(select(PathStage).where(PathStage.code == "hsk1-stage-1"))
+    if stage is not None:
+        node_ids = select(PathNode.id).where(PathNode.stage_id == stage.id)
+        has_other_user_progress = db.scalar(
+            select(func.count())
+            .select_from(UserPathProgress)
+            .join(User, UserPathProgress.user_id == User.id)
+            .where(
+                UserPathProgress.node_id.in_(node_ids),
+                User.email.not_in(demo_emails),
+            )
+        )
+        if has_other_user_progress:
+            raise ValueError(
+                "Không thể --reset lộ trình demo vì người dùng khác còn tiến độ trên "
+                "chặng HSK1; không xóa dữ liệu lộ trình dùng chung."
+            )
+
+    db.execute(delete(User).where(User.email.in_(demo_emails)))
+    if stage is not None:
+        db.delete(stage)
+    db.flush()
 
 
 def seed_path(db: Session, lessons: list[Lesson]) -> list[PathNode]:
@@ -193,6 +222,11 @@ def seed_users(db: Session, lessons: list[Lesson], nodes: list[PathNode], reset:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Nạp dữ liệu mẫu cho môi trường dev.")
     parser.add_argument("--reset", action="store_true", help="xóa và tạo lại các tài khoản demo")
+    parser.add_argument(
+        "--prune-lessons",
+        action="store_true",
+        help="Cho phép xóa bài cũ sau khi kiểm tra các dữ liệu phụ thuộc.",
+    )
     args = parser.parse_args(argv)
 
     if settings.ENVIRONMENT == "production":
@@ -207,20 +241,26 @@ def main(argv: list[str] | None = None) -> int:
         )
         return 1
 
-    with get_session_factory()() as db:
-        lessons = seed_content(db)
-        nodes = seed_path(db, lessons)
-        created = seed_users(db, lessons, nodes, args.reset)
-        db.commit()
+    try:
+        with get_session_factory()() as db:
+            if args.reset:
+                reset_demo_state(db)
+            lessons = seed_content(db, prune_lessons=args.prune_lessons)
+            nodes = seed_path(db, lessons)
+            created = seed_users(db, lessons, nodes, reset=False)
+            db.commit()
 
-        print("Đã nạp dữ liệu mẫu:")
-        for lesson in lessons:
-            print(f"  - Bài id={lesson.id} [{lesson.code}] {lesson.title}: {len(lesson.words)} từ")
-        print(f"  - Lộ trình: {len(nodes)} mục trong chặng 'HSK 1 - Khởi động'")
-        print("Tài khoản demo (mật khẩu chung: Demo12345):")
-        for spec in DEMO_USERS:
-            note = "mới tạo" if spec["email"] in created else "đã có, giữ nguyên (dùng --reset để tạo lại)"
-            print(f"  - {spec['email']} ({note})")
+            print("Đã nạp dữ liệu mẫu:")
+            for lesson in lessons:
+                print(f"  - Bài id={lesson.id} [{lesson.code}] {lesson.title}: {len(lesson.words)} từ")
+            print(f"  - Lộ trình: {len(nodes)} mục trong chặng 'HSK 1 - Khởi động'")
+            print("Tài khoản demo (mật khẩu chung: Demo12345):")
+            for spec in DEMO_USERS:
+                note = "mới tạo" if spec["email"] in created else "đã có, giữ nguyên (dùng --reset để tạo lại)"
+                print(f"  - {spec['email']} ({note})")
+    except ValueError as exc:
+        print(f"Lỗi nạp dữ liệu mẫu: {exc}", file=sys.stderr)
+        return 1
     return 0
 
 

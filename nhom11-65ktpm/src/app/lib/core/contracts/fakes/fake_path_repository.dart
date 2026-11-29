@@ -33,6 +33,23 @@ class FakePathRepository with FakeImplementation implements PathRepository {
     return hash == 0 ? 1 : hash;
   }
 
+  static Map<String, int> _stableNodeIds(Iterable<String> codes) {
+    final usedIds = <int>{};
+    final idsByCode = <String, int>{};
+    final sortedCodes = codes.toSet().toList()..sort();
+
+    for (final code in sortedCodes) {
+      var id = _stableNodeId(code);
+      while (!usedIds.add(id)) {
+        id = (id + 1) & 0x7fffffff;
+        if (id == 0) id = 1;
+      }
+      idsByCode[code] = id;
+    }
+
+    return idsByCode;
+  }
+
   @override
   Future<PathMap> loadPath() async {
     final lessons = await _lessons.lessons();
@@ -61,20 +78,16 @@ class FakePathRepository with FakeImplementation implements PathRepository {
 
     final stages = <PathStage>[];
     final nodeIdByLessonCode = <String, int>{};
-    final lessonCodeByNodeId = <int, String>{};
+    final legacyNodeCodeById = <int, String>{};
+    final stableNodeIds = _stableNodeIds(lessons.map((lesson) => lesson.code));
+    var legacyNodeId = 1;
     for (var i = 0; i < levels.length; i++) {
       final level = levels[i];
       final nodes = <PathNode>[];
       for (final lesson in byLevel[level]!) {
-        final nodeId = _stableNodeId(lesson.code);
-        final existingCode = lessonCodeByNodeId[nodeId];
-        if (existingCode != null && existingCode != lesson.code) {
-          throw StateError(
-            'Mã bài học "$existingCode" và "${lesson.code}" tạo trùng node id.',
-          );
-        }
-        lessonCodeByNodeId[nodeId] = lesson.code;
+        final nodeId = stableNodeIds[lesson.code]!;
         nodeIdByLessonCode[lesson.code] = nodeId;
+        legacyNodeCodeById[legacyNodeId++] = lesson.code;
         nodes.add(
           PathNode(
             id: nodeId,
@@ -96,11 +109,17 @@ class FakePathRepository with FakeImplementation implements PathRepository {
       );
     }
 
-    return buildPathMap(stages, _bestScores(nodeIdByLessonCode));
+    return buildPathMap(
+      stages,
+      _bestScores(nodeIdByLessonCode, legacyNodeCodeById),
+    );
   }
 
   /// Tiến độ bài học được nhận diện bằng mã nội dung, không dùng serverId.
-  Map<int, double> _bestScores(Map<String, int> nodeIdByLessonCode) {
+  Map<int, double> _bestScores(
+    Map<String, int> nodeIdByLessonCode,
+    Map<int, String> legacyNodeCodeById,
+  ) {
     final best = <int, double>{};
 
     void keepMax(int nodeId, double score) {
@@ -118,9 +137,23 @@ class FakePathRepository with FakeImplementation implements PathRepository {
           if (id != null) keepMax(id, score);
           break;
         case LearningEventType.quizCompleted:
-          // ref_id là id node (vd. "4" hoặc "node-4").
-          final m = RegExp(r'(\d+)$').firstMatch(ref);
-          if (m != null) keepMax(int.parse(m.group(1)!), score);
+          final nodeId = nodeIdByLessonCode[ref];
+          if (nodeId != null) {
+            keepMax(nodeId, score);
+            break;
+          }
+          // Resolve old sequential IDs through the current ordered catalog.
+          final match = RegExp(r'^node-(\d+)$').firstMatch(ref);
+          final legacyId = match == null ? null : int.tryParse(match.group(1)!);
+          if (legacyId != null) {
+            final legacyCode = legacyNodeCodeById[legacyId];
+            final resolvedId = legacyCode == null
+                ? (nodeIdByLessonCode.values.contains(legacyId)
+                      ? legacyId
+                      : null)
+                : nodeIdByLessonCode[legacyCode];
+            if (resolvedId != null) keepMax(resolvedId, score);
+          }
         default:
           break;
       }

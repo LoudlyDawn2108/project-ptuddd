@@ -125,6 +125,61 @@ void main() {
       expect(familyNode.stars, 3);
     },
   );
+
+  test('quiz progress resolves by lesson code', () async {
+    final path = await FakePathRepository(_Lessons(remoteLessons), [
+      LearningEvent(
+        type: LearningEventType.quizCompleted,
+        refId: 'hsk1-family-01',
+        score: 96,
+      ),
+    ]).loadPath();
+
+    final familyNode = path.stages.single.nodes.singleWhere(
+      (node) => node.lessonCode == 'hsk1-family-01',
+    );
+    expect(familyNode.status, NodeStatus.completed);
+  });
+
+  test('legacy sequential quiz node ids map to a lesson code', () async {
+    final path = await FakePathRepository(_Lessons(lessons), [
+      LearningEvent(
+        type: LearningEventType.quizCompleted,
+        refId: 'node-2',
+        score: 96,
+      ),
+    ]).loadPath();
+
+    final familyNode = path.stages.single.nodes.singleWhere(
+      (node) => node.lessonCode == 'hsk1-family-01',
+    );
+    expect(familyNode.status, NodeStatus.completed);
+  });
+
+  test('stable node id collisions are resolved deterministically', () async {
+    const collidingLessons = [
+      Lesson(id: 1, code: 'Aa', level: 'HSK1', order: 1, title: 'A', words: []),
+      Lesson(id: 2, code: 'BB', level: 'HSK1', order: 2, title: 'B', words: []),
+    ];
+    final first = await FakePathRepository(
+      _Lessons(collidingLessons),
+      const [],
+    ).loadPath();
+    final reordered = await FakePathRepository(
+      _Lessons(collidingLessons.reversed.toList()),
+      const [],
+    ).loadPath();
+    final firstIds = {
+      for (final node in first.stages.single.nodes) node.lessonCode!: node.id,
+    };
+    final reorderedIds = {
+      for (final node in reordered.stages.single.nodes)
+        node.lessonCode!: node.id,
+    };
+
+    expect(firstIds.values.toSet(), hasLength(2));
+    expect(reorderedIds, firstIds);
+  });
 }
 
 class _Lessons implements LessonRepository {
