@@ -29,7 +29,7 @@ abstract class ProgressService {
 
   /// Kéo sự kiện từ server (cần đăng nhập). Mặc định lấy toàn bộ lịch sử.
   /// Có thể truyền [days] để chỉ lấy lịch sử trong khoảng gần đây.
-  /// [accountId] dùng để tiếp tục đồng bộ từ sự kiện server mới nhất của tài khoản.
+  /// [accountId] dùng để tiếp tục đồng bộ từ `synced_at` mới nhất của tài khoản.
   Future<int> pullFromServer({int? days, String? accountId});
 
   /// Chỉ true sau khi đã tải đầy đủ lịch sử server trong phiên hiện tại.
@@ -87,7 +87,7 @@ class LocalProgressService implements ProgressService {
   final Outbox _outbox;
   final ApiClient _api;
   final _byId = <String, LearningEvent>{};
-  final _serverWatermarks = <String, DateTime>{};
+  final _serverSyncedAtWatermarks = <String, DateTime>{};
   final _changes = StreamController<List<LearningEvent>>.broadcast();
   bool _hasCompleteServerHistory = false;
 
@@ -145,22 +145,24 @@ class LocalProgressService implements ProgressService {
     try {
       if ((await _api.storage.getToken()) == null) return 0;
       final watermark = days == null && accountId != null
-          ? _serverWatermarks[accountId]
+          ? _serverSyncedAtWatermarks[accountId]
           : null;
-      final since = days == null
-          ? watermark?.toUtc().toIso8601String()
+      final sinceOccurredAt = days == null
+          ? null
           : DateTime.now()
                 .toUtc()
                 .subtract(Duration(days: days))
                 .toIso8601String();
-      var latestServerEventAt = watermark;
+      final sinceSyncedAt = watermark?.toUtc().toIso8601String();
+      var latestServerSyncedAt = watermark;
       const pageSize = 1000;
       DateTime? beforeOccurredAt;
       String? beforeId;
       while (true) {
         final parameters = <String, String>{
           'limit': '$pageSize',
-          'since': ?since,
+          'since': ?sinceOccurredAt,
+          'since_synced_at': ?sinceSyncedAt,
           'before_occurred_at': ?beforeOccurredAt?.toUtc().toIso8601String(),
           'before_id': ?beforeId,
         };
@@ -185,19 +187,22 @@ class LocalProgressService implements ProgressService {
           }
         }
         for (final event in page) {
-          if (latestServerEventAt == null ||
-              event.occurredAt.isAfter(latestServerEventAt)) {
-            latestServerEventAt = event.occurredAt;
+          final syncedAt = event.syncedAt;
+          if (syncedAt != null &&
+              (latestServerSyncedAt == null ||
+                  syncedAt.isAfter(latestServerSyncedAt))) {
+            latestServerSyncedAt = syncedAt;
           }
-          if (_byId.putIfAbsent(event.id, () => event) == event) added++;
+          if (!_byId.containsKey(event.id)) added++;
+          _byId[event.id] = event;
         }
         if (page.length < pageSize) break;
         beforeOccurredAt = page.last.occurredAt;
         beforeId = page.last.id;
       }
       _hasCompleteServerHistory = days == null;
-      if (days == null && accountId != null && latestServerEventAt != null) {
-        _serverWatermarks[accountId] = latestServerEventAt;
+      if (days == null && accountId != null && latestServerSyncedAt != null) {
+        _serverSyncedAtWatermarks[accountId] = latestServerSyncedAt;
       }
       _emit();
       return added;
@@ -214,7 +219,7 @@ class LocalProgressService implements ProgressService {
   @override
   void clearLocal() {
     _byId.clear();
-    _serverWatermarks.clear();
+    _serverSyncedAtWatermarks.clear();
     _hasCompleteServerHistory = false;
     _emit();
   }

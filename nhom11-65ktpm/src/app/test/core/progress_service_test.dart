@@ -59,7 +59,9 @@ void main() {
     );
     expect(
       requests.every(
-        (request) => !request.url.queryParameters.containsKey('since'),
+        (request) =>
+            !request.url.queryParameters.containsKey('since') &&
+            !request.url.queryParameters.containsKey('since_synced_at'),
       ),
       isTrue,
     );
@@ -116,6 +118,7 @@ void main() {
     final secondEvent = {
       ..._eventJson('second-event'),
       'occurred_at': DateTime.utc(2026, 1, 2).toIso8601String(),
+      'synced_at': DateTime.utc(2026, 1, 2).toIso8601String(),
     };
     final otherAccountEvent = _eventJson('other-account-event');
     final api = ApiClient(
@@ -124,7 +127,7 @@ void main() {
       client: MockClient((request) async {
         requests.add(request);
         final List<Map<String, dynamic>> responseEvents;
-        if (request.url.queryParameters.containsKey('since')) {
+        if (request.url.queryParameters.containsKey('since_synced_at')) {
           responseEvents = [firstEvent, secondEvent];
         } else if (requests.length == 1) {
           responseEvents = [firstEvent];
@@ -147,16 +150,68 @@ void main() {
 
     expect(requests.first.url.queryParameters.containsKey('since'), isFalse);
     expect(
-      requests.last.url.queryParameters['since'],
+      requests.first.url.queryParameters.containsKey('since_synced_at'),
+      isFalse,
+    );
+    expect(
+      requests.last.url.queryParameters['since_synced_at'],
       DateTime.utc(2026, 1, 1).toIso8601String(),
     );
 
-    expect(await service.pullFromServer(accountId: 'user-b'), 1);
+    expect(await service.pullFromServer(accountId: 'user-a'), 0);
     expect(
-      requests.last.url.queryParameters.containsKey('since'),
+      requests.last.url.queryParameters['since_synced_at'],
+      DateTime.utc(2026, 1, 2).toIso8601String(),
+    );
+
+    expect(await service.pullFromServer(accountId: 'user-b'), 1);
+    expect(requests.last.url.queryParameters.containsKey('since'), isFalse);
+    expect(
+      requests.last.url.queryParameters.containsKey('since_synced_at'),
       isFalse,
     );
     expect(service.events, hasLength(3));
+
+    service.dispose();
+    outbox.dispose();
+  });
+
+  test('server history replaces a matching local event', () async {
+    FlutterSecureStorage.setMockInitialValues({
+      AppConstants.tokenKey: 'access-token',
+    });
+    const eventId = 'same-event';
+    final serverEvent = {
+      ..._eventJson(eventId),
+      'xp': 0,
+      'synced_at': DateTime.utc(2026, 2, 1).toIso8601String(),
+    };
+    final api = ApiClient(
+      baseUrl: 'http://example.test/api',
+      storage: SecureStorageService(const FlutterSecureStorage()),
+      client: MockClient(
+        (_) async => http.Response(
+          jsonEncode([serverEvent]),
+          200,
+          headers: {'content-type': 'application/json'},
+        ),
+      ),
+    );
+    final outbox = MemoryOutbox(api);
+    final service = LocalProgressService(outbox, api);
+    await service.addAll([
+      LearningEvent(
+        id: eventId,
+        type: LearningEventType.lessonCompleted,
+        xp: 20,
+        score: 85,
+        refId: 'hsk1-greetings-01',
+      ),
+    ]);
+
+    expect(await service.pullFromServer(accountId: 'user-a'), 0);
+    expect(service.events.single.xp, 0);
+    expect(service.events.single.syncedAt, DateTime.utc(2026, 2, 1).toLocal());
 
     service.dispose();
     outbox.dispose();
@@ -272,6 +327,7 @@ Map<String, dynamic> _eventJson(String id) => {
   'id': id,
   'type': 'lesson_completed',
   'occurred_at': DateTime.utc(2026, 1, 1).toIso8601String(),
+  'synced_at': DateTime.utc(2026, 1, 1).toIso8601String(),
   'xp': 20,
   'duration_sec': 60,
   'score': 85,

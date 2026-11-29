@@ -3,7 +3,7 @@ from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import select
 
-from app.models import DailyStat, Streak, User
+from app.models import DailyStat, LearningEvent, Streak, User
 
 
 def _event(type_="srs_review", days_ago=0, **kw):
@@ -141,6 +141,40 @@ def test_list_events_only_returns_my_events(client, auth_headers, register_user)
     assert len(recent) == 1
     filtered = client.get("/api/events", params={"type": "pronunciation_scored"}, headers=auth_headers).json()
     assert filtered == []
+
+
+def test_list_events_can_filter_by_server_sync_time(
+    client, auth_headers, db_session
+):
+    delayed_event = _event(
+        days_ago=90, xp=1, ref_id="offline-delayed-event"
+    )
+    old_server_event = _event(
+        days_ago=90, xp=1, ref_id="old-server-event"
+    )
+    response = client.post(
+        "/api/events",
+        json={"events": [delayed_event, old_server_event]},
+        headers=auth_headers,
+    )
+    assert response.status_code == 200, response.text
+
+    stored_old_event = db_session.get(
+        LearningEvent, uuid.UUID(old_server_event["id"])
+    )
+    assert stored_old_event is not None
+    stored_old_event.synced_at = datetime.now(UTC) - timedelta(days=2)
+    db_session.commit()
+
+    since_synced_at = datetime.now(UTC) - timedelta(hours=1)
+    events = client.get(
+        "/api/events",
+        params={"since_synced_at": since_synced_at.isoformat()},
+        headers=auth_headers,
+    ).json()
+
+    assert [event["id"] for event in events] == [delayed_event["id"]]
+    assert "synced_at" in events[0]
 
 
 def test_keyset_event_pages_do_not_shift_when_new_events_are_inserted(client, auth_headers):

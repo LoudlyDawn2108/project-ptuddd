@@ -40,6 +40,7 @@ def list_events(
     user: CurrentUser,
     db: DbSession,
     since: datetime | None = None,
+    since_synced_at: datetime | None = None,
     type: list[str] | None = Query(default=None, description="Lọc theo loại, có thể lặp lại"),
     limit: int = Query(default=200, ge=1, le=1000),
     offset: int = Query(default=0, ge=0),
@@ -60,6 +61,8 @@ def list_events(
     query = select(LearningEvent).where(LearningEvent.user_id == user.id)
     if since is not None:
         query = query.where(LearningEvent.occurred_at >= since)
+    if since_synced_at is not None:
+        query = query.where(LearningEvent.synced_at >= since_synced_at)
     if type:
         query = query.where(LearningEvent.type.in_(type))
     if before_occurred_at is not None and before_id is not None:
