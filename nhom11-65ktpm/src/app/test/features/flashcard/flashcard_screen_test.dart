@@ -194,6 +194,9 @@ void main() {
     await tester.tap(find.text(distractor.hanzi));
     await tester.pumpAndSettle();
     await _expectHighRatingsDisabled(tester);
+    await tester.tap(find.text('Khó · 2–3'));
+    await tester.pumpAndSettle();
+    expect(harness.progress.events.single.data?['quality'], 2);
     harness.dispose();
   });
 
@@ -208,6 +211,9 @@ void main() {
     await tester.tap(find.text('Kiểm tra'));
     await tester.pumpAndSettle();
     await _expectHighRatingsDisabled(tester);
+    await tester.tap(find.text('Khó · 2–3'));
+    await tester.pumpAndSettle();
+    expect(harness.progress.events.single.data?['quality'], 2);
     harness.dispose();
   });
 
@@ -352,6 +358,12 @@ class _TestProgress implements ProgressService {
   final _changes = StreamController<List<LearningEvent>>.broadcast();
 
   @override
+  bool get hasCompleteServerHistory => false;
+
+  @override
+  void resetServerHistory() {}
+
+  @override
   List<LearningEvent> get events => List.unmodifiable(_events);
 
   @override
@@ -373,7 +385,7 @@ class _TestProgress implements ProgressService {
   }
 
   @override
-  Future<int> pullFromServer({int days = 90}) async => 0;
+  Future<int> pullFromServer({int? days, String? accountId}) async => 0;
 
   @override
   void clearLocal() {

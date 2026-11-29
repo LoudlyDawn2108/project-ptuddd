@@ -246,6 +246,12 @@ class _RecordingProgress implements ProgressService {
   final _changes = StreamController<List<LearningEvent>>.broadcast();
   bool failRecord = false;
 
+  @override
+  bool get hasCompleteServerHistory => false;
+
+  @override
+  void resetServerHistory() {}
+
   List<LearningEvent> get eventsList => List.unmodifiable(_events);
 
   @override
@@ -271,7 +277,7 @@ class _RecordingProgress implements ProgressService {
   }
 
   @override
-  Future<int> pullFromServer({int days = 90}) async => 0;
+  Future<int> pullFromServer({int? days, String? accountId}) async => 0;
 
   @override
   void clearLocal() {

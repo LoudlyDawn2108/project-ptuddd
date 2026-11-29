@@ -53,10 +53,11 @@ class LocalSrsService implements SrsService {
 
   Future<List<SrsCard>> _dueCards() async {
     final today = _dateOnly(DateTime.now());
-    final due = (await _store.all())
-        .where((card) => !_dateOnly(card.dueAt).isAfter(today))
-        .toList()
-      ..sort((a, b) => a.dueAt.compareTo(b.dueAt));
+    final due =
+        (await _store.all())
+            .where((card) => !_dateOnly(card.dueAt).isAfter(today))
+            .toList()
+          ..sort((a, b) => a.dueAt.compareTo(b.dueAt));
     return due;
   }
 
@@ -107,11 +108,7 @@ class LocalSrsService implements SrsService {
     await _store.put(updated);
     try {
       await _outbox.enqueue(
-        OutboxItem(
-          kind: 'srs_card',
-          id: updated.id,
-          payload: updated.toJson(),
-        ),
+        OutboxItem(kind: 'srs_card', id: updated.id, payload: updated.toJson()),
       );
       await _emitDueCount();
       await _progress.record(
@@ -123,12 +120,15 @@ class LocalSrsService implements SrsService {
         ),
       );
     } catch (error, stackTrace) {
+      // Outbox cannot remove an item already enqueued before this rollback.
       try {
         await _store.put(card);
         await _emitDueCount();
       } catch (rollbackError, rollbackStackTrace) {
         Error.throwWithStackTrace(
-          StateError('Review failed ($error); restoring the card also failed ($rollbackError).'),
+          StateError(
+            'Review failed ($error); restoring the card also failed ($rollbackError).',
+          ),
           rollbackStackTrace,
         );
       }

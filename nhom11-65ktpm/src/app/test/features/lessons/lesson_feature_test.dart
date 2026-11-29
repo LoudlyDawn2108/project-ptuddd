@@ -4,6 +4,7 @@ import 'package:chailish/core/contracts/fakes/fake_path_repository.dart';
 import 'package:chailish/core/contracts/lesson_repository.dart';
 import 'package:chailish/core/contracts/models/learning_event.dart';
 import 'package:chailish/core/contracts/models/lesson.dart';
+import 'package:chailish/core/contracts/models/srs_card.dart';
 import 'package:chailish/core/contracts/models/path.dart';
 import 'package:chailish/core/contracts/progress_service.dart';
 import 'package:chailish/core/contracts/speech_services.dart';
@@ -544,13 +545,25 @@ class _RecordingSrsService implements SrsService {
   final addedWords = <Word>[];
 
   @override
+  Stream<int> get dueCountChanges => const Stream<int>.empty();
+
+  @override
   Future<void> addWords(Iterable<Word> words) async => addedWords.addAll(words);
 
   @override
   Future<int> dueCount() async => 0;
 
   @override
+  Future<List<SrsCard>> dueCards({int limit = 20}) async => const [];
+
+  @override
   Future<List<Word>> dueWords({int limit = 20}) async => const [];
+
+  @override
+  Future<SrsCard> reviewCard({
+    required String cardId,
+    required int quality,
+  }) async => throw UnsupportedError('Review is not used in lesson tests.');
 }
 
 class _RecordingTtsService implements TtsService {

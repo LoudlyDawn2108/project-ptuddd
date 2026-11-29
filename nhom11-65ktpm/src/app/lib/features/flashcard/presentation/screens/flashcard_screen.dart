@@ -411,10 +411,15 @@ class _FlashcardScreenState extends ConsumerState<FlashcardScreen>
           GlassButton(
             label: choice.label,
             icon: choice.icon,
-            onPressed: _isReviewing ||
-                    (_answerCorrect == false && choice.quality > 3)
+            onPressed:
+                _isReviewing || (_answerCorrect == false && choice.quality > 3)
                 ? null
-                : () => _rate(card, choice.quality),
+                : () => _rate(
+                    card,
+                    _answerCorrect == false && choice.quality == 3
+                        ? 2
+                        : choice.quality,
+                  ),
           ),
       ],
     );
