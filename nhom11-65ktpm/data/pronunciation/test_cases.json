@@ -88,6 +88,7 @@
     "reference": { "hanzi": "你好", "pinyin": "nǐ hǎo" },
     "spoken_pinyin": "ni3 men5 hao3",
     "expected": { "min_overall": 95, "max_overall": 100, "error_syllables": [] },
+    "known_gap": true,
     "note": "đọc thừa âm tiết; engine hiện bỏ qua âm thừa khi căn chỉnh"
   },
   {
@@ -164,112 +165,112 @@
     "id": "initial-ch-c",
     "reference": { "hanzi": "茶", "pinyin": "chá" },
     "spoken_pinyin": "ca2",
-    "expected": { "min_overall": 90, "max_overall": 100, "error_syllables": [0] },
+    "expected": { "min_overall": 85, "max_overall": 99, "error_syllables": [0] },
     "note": "nhầm ch → c, bỏ bật hơi"
   },
   {
     "id": "initial-r-l",
     "reference": { "hanzi": "人", "pinyin": "rén" },
     "spoken_pinyin": "len2",
-    "expected": { "min_overall": 90, "max_overall": 100, "error_syllables": [0] },
+    "expected": { "min_overall": 85, "max_overall": 99, "error_syllables": [0] },
     "note": "nhầm r → l"
   },
   {
     "id": "initial-z-zh",
     "reference": { "hanzi": "走", "pinyin": "zǒu" },
     "spoken_pinyin": "zhou3",
-    "expected": { "min_overall": 90, "max_overall": 100, "error_syllables": [0] },
+    "expected": { "min_overall": 85, "max_overall": 99, "error_syllables": [0] },
     "note": "nhầm z → zh, thêm quặt lưỡi"
   },
   {
     "id": "initial-c-ch",
     "reference": { "hanzi": "菜", "pinyin": "cài" },
     "spoken_pinyin": "chai4",
-    "expected": { "min_overall": 90, "max_overall": 100, "error_syllables": [0] },
+    "expected": { "min_overall": 85, "max_overall": 99, "error_syllables": [0] },
     "note": "nhầm c → ch"
   },
   {
     "id": "initial-s-sh",
     "reference": { "hanzi": "四", "pinyin": "sì" },
     "spoken_pinyin": "shi4",
-    "expected": { "min_overall": 90, "max_overall": 100, "error_syllables": [0] },
+    "expected": { "min_overall": 85, "max_overall": 99, "error_syllables": [0] },
     "note": "nhầm s → sh, quặt lưỡi quá mức"
   },
   {
     "id": "initial-j-q",
     "reference": { "hanzi": "鸡", "pinyin": "jī" },
     "spoken_pinyin": "qi1",
-    "expected": { "min_overall": 90, "max_overall": 100, "error_syllables": [0] },
+    "expected": { "min_overall": 85, "max_overall": 99, "error_syllables": [0] },
     "note": "nhầm j → q, bật hơi quá mức"
   },
   {
     "id": "initial-q-j",
     "reference": { "hanzi": "七", "pinyin": "qī" },
     "spoken_pinyin": "ji1",
-    "expected": { "min_overall": 90, "max_overall": 100, "error_syllables": [0] },
+    "expected": { "min_overall": 85, "max_overall": 99, "error_syllables": [0] },
     "note": "nhầm q → j, thiếu bật hơi"
   },
   {
     "id": "initial-x-sh",
     "reference": { "hanzi": "西", "pinyin": "xī" },
     "spoken_pinyin": "shi1",
-    "expected": { "min_overall": 90, "max_overall": 100, "error_syllables": [0] },
+    "expected": { "min_overall": 85, "max_overall": 99, "error_syllables": [0] },
     "note": "nhầm x → sh, đưa lưỡi ra sau"
   },
   {
     "id": "initial-zh-j",
     "reference": { "hanzi": "知", "pinyin": "zhī" },
     "spoken_pinyin": "ji1",
-    "expected": { "min_overall": 90, "max_overall": 100, "error_syllables": [0] },
+    "expected": { "min_overall": 85, "max_overall": 99, "error_syllables": [0] },
     "note": "nhầm zh → j, không quặt lưỡi"
   },
   {
     "id": "initial-ch-q",
     "reference": { "hanzi": "吃", "pinyin": "chī" },
     "spoken_pinyin": "qi1",
-    "expected": { "min_overall": 90, "max_overall": 100, "error_syllables": [0] },
+    "expected": { "min_overall": 85, "max_overall": 99, "error_syllables": [0] },
     "note": "nhầm ch → q, chuyển từ âm quặt lưỡi sang âm mặt lưỡi"
   },
   {
     "id": "initial-sh-x",
     "reference": { "hanzi": "书", "pinyin": "shū" },
     "spoken_pinyin": "xu1",
-    "expected": { "min_overall": 90, "max_overall": 100, "error_syllables": [0] },
+    "expected": { "min_overall": 85, "max_overall": 99, "error_syllables": [0] },
     "note": "nhầm sh → x, đưa lưỡi ra trước"
   },
   {
     "id": "final-ang-an",
     "reference": { "hanzi": "忙", "pinyin": "máng" },
     "spoken_pinyin": "man2",
-    "expected": { "min_overall": 90, "max_overall": 100, "error_syllables": [0] },
+    "expected": { "min_overall": 85, "max_overall": 99, "error_syllables": [0] },
     "note": "nhầm ang → an, kết thúc âm mũi quá trước"
   },
   {
     "id": "final-eng-en",
     "reference": { "hanzi": "冷", "pinyin": "lěng" },
     "spoken_pinyin": "len3",
-    "expected": { "min_overall": 90, "max_overall": 100, "error_syllables": [0] },
+    "expected": { "min_overall": 85, "max_overall": 99, "error_syllables": [0] },
     "note": "nhầm eng → en"
   },
   {
     "id": "final-en-eng",
     "reference": { "hanzi": "人", "pinyin": "rén" },
     "spoken_pinyin": "reng2",
-    "expected": { "min_overall": 90, "max_overall": 100, "error_syllables": [0] },
+    "expected": { "min_overall": 85, "max_overall": 99, "error_syllables": [0] },
     "note": "nhầm en → eng, kéo âm mũi ra sau"
   },
   {
     "id": "final-ian-iang",
     "reference": { "hanzi": "先", "pinyin": "xiān" },
     "spoken_pinyin": "xiang1",
-    "expected": { "min_overall": 90, "max_overall": 100, "error_syllables": [0] },
+    "expected": { "min_overall": 85, "max_overall": 99, "error_syllables": [0] },
     "note": "nhầm ian → iang"
   },
   {
     "id": "final-iang-ian",
     "reference": { "hanzi": "想", "pinyin": "xiǎng" },
     "spoken_pinyin": "xian3",
-    "expected": { "min_overall": 90, "max_overall": 100, "error_syllables": [0] },
+    "expected": { "min_overall": 85, "max_overall": 99, "error_syllables": [0] },
     "note": "nhầm iang → ian"
   },
   {
@@ -374,14 +375,14 @@
     "id": "initial-j-x",
     "reference": { "hanzi": "家", "pinyin": "jiā" },
     "spoken_pinyin": "xia1",
-    "expected": { "min_overall": 90, "max_overall": 100, "error_syllables": [0] },
+    "expected": { "min_overall": 85, "max_overall": 99, "error_syllables": [0] },
     "note": "nhầm j → x"
   },
   {
     "id": "initial-q-ch",
     "reference": { "hanzi": "去", "pinyin": "qù" },
     "spoken_pinyin": "chu4",
-    "expected": { "min_overall": 90, "max_overall": 100, "error_syllables": [0] },
+    "expected": { "min_overall": 85, "max_overall": 99, "error_syllables": [0] },
     "note": "nhầm q → ch, đổi vị trí cấu âm"
   },
   {

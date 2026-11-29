@@ -198,7 +198,7 @@ File `src/app/assets/data/pronunciation_tips.json` (Hoa #22). Màn phản hồi 
 
 ```json
 { "schemaVersion": 1, "tips": [ {
-    "sound": "zh",                 // khoá tra: thanh mẫu, vận mẫu ("ü", "ian"…) hoặc "tone1".."tone4"
+    "sound": "zh",                 // khoá tra: thanh mẫu, vận mẫu ("ü", "ian"…) hoặc "tone1".."tone5"
     "title": "Âm zh (uốn lưỡi)",
     "mouthVi": "…", "tongueVi": "…", "compareVi": "so sánh với âm tiếng Việt…",
     "examples": ["中 zhōng", "这 zhè"]
@@ -207,7 +207,7 @@ File `src/app/assets/data/pronunciation_tips.json` (Hoa #22). Màn phản hồi 
 
 - `sound` phải khớp giá trị `initial`, `finalPart` hoặc `tone<N>` do `splitPinyin()` trả về. Pinyin viết `uan` sau j/q/x/y đại diện vận mẫu üan, nhưng parser trả `uan`, nên khóa tra cứu là `"uan"`; `"ü"` dùng cho các âm tiết mà parser giữ nguyên ü như `nǚ`.
 
-Bộ **test case chấm điểm** (#22 → #16): `nhom11-65ktpm/data/pronunciation/test_cases.json`, mỗi phần tử gồm `{ "id", "reference": {"hanzi","pinyin"}, "spoken_pinyin": "zi4 ji3", "expected": {"min_overall","max_overall","error_syllables":[0]}, "note": "nhầm zh → z" }`.
+Bộ **test case chấm điểm** (#22 → #16): `nhom11-65ktpm/data/pronunciation/test_cases.json`, mỗi phần tử gồm `{ "id", "reference": {"hanzi","pinyin"}, "spoken_pinyin": "zi4 ji3", "expected": {"min_overall","max_overall","error_syllables":[0]}, "note": "nhầm zh → z" }`. Ca có `known_gap: true` mô tả giới hạn đã biết của engine và không dùng để khẳng định engine đã phát hiện lỗi đó.
 
 ---
 
