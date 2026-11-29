@@ -13,7 +13,7 @@ import 'models/lesson.dart';
 /// Nguồn bài học + từ vựng. Chủ sở hữu: **Hoa** (#18 API, #19 màn hình, #23 cache offline).
 ///
 /// Bản giả đọc các bài mẫu trong `assets/dev/lessons/` (bản sao của `data/lessons/`).
-/// Bản thật gọi `GET /api/lessons?since_version=` với cache RAM (sẽ nối SQLite khi #23 xong).
+/// Bản thật lấy snapshot đầy đủ qua `GET /api/lessons`; từng bài vẫn mang contentVersion.
 abstract class LessonRepository {
   /// Mọi bài, sắp theo cấp độ rồi thứ tự.
   Future<List<Lesson>> lessons();
@@ -47,16 +47,26 @@ class AssetLessonRepository extends LessonRepository with FakeImplementation {
   Future<List<Lesson>> lessons() async {
     if (_cache != null) return _cache!;
     final manifest = await AssetManifest.loadFromAssetBundle(_bundle);
-    final files = manifest.listAssets().where((p) => p.startsWith(_dir) && p.endsWith('.json')).toList();
+    final files = manifest
+        .listAssets()
+        .where((p) => p.startsWith(_dir) && p.endsWith('.json'))
+        .toList();
     final raws = <Map<String, dynamic>>[
-      for (final f in files) jsonDecode(await _bundle.loadString(f)) as Map<String, dynamic>,
+      for (final f in files)
+        jsonDecode(await _bundle.loadString(f)) as Map<String, dynamic>,
     ];
     raws.sort((a, b) {
-      final lv = (a['level'] as String? ?? '').compareTo(b['level'] as String? ?? '');
-      return lv != 0 ? lv : (a['order'] as int? ?? 0).compareTo(b['order'] as int? ?? 0);
+      final lv = (a['level'] as String? ?? '').compareTo(
+        b['level'] as String? ?? '',
+      );
+      return lv != 0
+          ? lv
+          : (a['order'] as int? ?? 0).compareTo(b['order'] as int? ?? 0);
     });
     // Id = thứ tự nạp, trùng với id mà seed_dev.py tạo trên CSDL mới.
-    return _cache = [for (var i = 0; i < raws.length; i++) Lesson.fromJson(raws[i], id: i + 1)];
+    return _cache = [
+      for (var i = 0; i < raws.length; i++) Lesson.fromJson(raws[i], id: i + 1),
+    ];
   }
 
   @override
@@ -73,13 +83,10 @@ class ApiLessonRepository extends LessonRepository {
 
   final ApiClient _api;
   final LessonRepository? _fallback;
-  final Map<int, Lesson> _cache = {};
-  int _contentVersion = 0;
+  final Map<String, Lesson> _cache = {};
+  bool _hasCompleteSnapshot = false;
 
-  ApiLessonRepository(ApiClient api, {LessonRepository? fallback})
-    : this._(api, fallback);
-
-  ApiLessonRepository._(this._api, this._fallback);
+  ApiLessonRepository(this._api, {this._fallback});
 
   static int _levelRank(String level) {
     final index = _levelOrder.indexOf(level);
@@ -91,10 +98,8 @@ class ApiLessonRepository extends LessonRepository {
       ..sort((a, b) {
         final rankCmp = _levelRank(a.level).compareTo(_levelRank(b.level));
         if (rankCmp != 0) return rankCmp;
-        final levelCmp = a.level.compareTo(b.level);
-        if (levelCmp != 0) return levelCmp;
         final orderCmp = a.order.compareTo(b.order);
-        return orderCmp != 0 ? orderCmp : a.id.compareTo(b.id);
+        return orderCmp != 0 ? orderCmp : a.code.compareTo(b.code);
       });
     return lessons;
   }
@@ -113,32 +118,46 @@ class ApiLessonRepository extends LessonRepository {
   @override
   Future<List<Lesson>> lessons() async {
     try {
-      final response = await _api.get('/lessons?since_version=$_contentVersion');
+      final response = await _api.get('/lessons');
       if (response is! List) {
         throw const FormatException('API bài học phải trả về một danh sách.');
       }
 
+      final snapshot = <String, Lesson>{};
       for (final item in response) {
         final lesson = _parseLesson(item);
-        _cache[lesson.id] = lesson;
-        if (lesson.contentVersion > _contentVersion) {
-          _contentVersion = lesson.contentVersion;
-        }
+        snapshot[lesson.code] = lesson;
       }
+
+      if (snapshot.isEmpty && !_hasCompleteSnapshot && _fallback != null) {
+        debugPrint(
+          'LessonRepository: API chưa có dữ liệu bài học, dùng dữ liệu cục bộ.',
+        );
+        return await _fallback.lessons();
+      }
+
+      _cache
+        ..clear()
+        ..addAll(snapshot);
+      _hasCompleteSnapshot = true;
       return _sortedCache();
     } on NetworkException catch (error) {
-      return _offlineLessonsOrRethrow(error);
+      return await _offlineLessonsOrRethrow(error);
     } on ApiException catch (error) {
-      return _offlineLessonsOrRethrow(error);
+      return await _offlineLessonsOrRethrow(error);
     } on http.ClientException catch (error) {
-      return _offlineLessonsOrRethrow(error);
+      return await _offlineLessonsOrRethrow(error);
+    } on FormatException catch (error) {
+      return await _offlineLessonsOrRethrow(error);
     }
   }
 
   Future<List<Lesson>> _offlineLessonsOrRethrow(Object error) async {
-    if (_cache.isNotEmpty) return _sortedCache();
+    if (_hasCompleteSnapshot) return _sortedCache();
     if (_fallback != null) {
-      debugPrint('LessonRepository: không gọi được API ($error), dùng dữ liệu cục bộ.');
+      debugPrint(
+        'LessonRepository: không gọi được API ($error), dùng dữ liệu cục bộ.',
+      );
       return _fallback.lessons();
     }
     throw error;
@@ -146,30 +165,45 @@ class ApiLessonRepository extends LessonRepository {
 
   @override
   Future<Lesson?> lessonById(int id) async {
-    final cached = _cache[id];
-    if (cached != null) return cached;
+    for (final lesson in _cache.values) {
+      if (lesson.id == id) return lesson;
+    }
 
     try {
       final response = await _api.get('/lessons/$id');
       final lesson = _parseLesson(response);
-      _cache[lesson.id] = lesson;
+      _cache[lesson.code] = lesson;
       return lesson;
     } on ApiException catch (error) {
       if (error.statusCode == 404) return null;
       if (_fallback != null) {
-        debugPrint('LessonRepository: lỗi API bài $id ($error), dùng dữ liệu cục bộ.');
+        debugPrint(
+          'LessonRepository: lỗi API bài $id ($error), dùng dữ liệu cục bộ.',
+        );
         return _fallback.lessonById(id);
       }
       rethrow;
     } on NetworkException catch (error) {
       if (_fallback != null) {
-        debugPrint('LessonRepository: mất mạng bài $id ($error), dùng dữ liệu cục bộ.');
+        debugPrint(
+          'LessonRepository: mất mạng bài $id ($error), dùng dữ liệu cục bộ.',
+        );
         return _fallback.lessonById(id);
       }
       rethrow;
     } on http.ClientException catch (error) {
       if (_fallback != null) {
-        debugPrint('LessonRepository: lỗi kết nối bài $id ($error), dùng dữ liệu cục bộ.');
+        debugPrint(
+          'LessonRepository: lỗi kết nối bài $id ($error), dùng dữ liệu cục bộ.',
+        );
+        return _fallback.lessonById(id);
+      }
+      rethrow;
+    } on FormatException catch (error) {
+      if (_fallback != null) {
+        debugPrint(
+          'LessonRepository: dữ liệu API bài $id không hợp lệ ($error), dùng dữ liệu cục bộ.',
+        );
         return _fallback.lessonById(id);
       }
       rethrow;

@@ -15,10 +15,11 @@ from pathlib import Path
 
 from pydantic import ValidationError
 from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 
 from app.db.session import get_session_factory
 from app.models.content import Course, Lesson, Word
+from app.models.practice import SrsCard
 from app.schemas.content import LessonContent
 
 
@@ -151,9 +152,50 @@ def _upsert_lesson(db: Session, course: Course, spec: LessonContent) -> Lesson:
     return lesson
 
 
+def _validate_safe_word_removals(db: Session, specs: list[LessonContent]) -> None:
+    specs_by_code = {spec.id: spec for spec in specs}
+    lesson_codes = list(specs_by_code)
+    if not lesson_codes:
+        return
+
+    existing_lessons = db.scalars(
+        select(Lesson)
+        .where(Lesson.code.in_(lesson_codes))
+        .options(selectinload(Lesson.words))
+    ).all()
+    stale_words: dict[int, tuple[str, str]] = {}
+    for lesson in existing_lessons:
+        spec = specs_by_code[lesson.code]
+        wanted_codes = {word.id for word in spec.vocabulary}
+        for word in lesson.words:
+            if word.code not in wanted_codes:
+                stale_words[word.id] = (lesson.code, word.code)
+
+    if not stale_words:
+        return
+
+    referenced_ids = set(
+        db.scalars(
+            select(SrsCard.word_id).where(SrsCard.word_id.in_(stale_words))
+        ).all()
+    )
+    if referenced_ids:
+        affected = sorted(
+            f"{lesson_code}/{word_code}"
+            for word_id, (lesson_code, word_code) in stale_words.items()
+            if word_id in referenced_ids
+        )
+        raise ValueError(
+            "Không thể xóa từ đang có thẻ SRS vì sẽ làm mất lịch ôn: "
+            f"{', '.join(affected)}. Hãy giữ các từ này trong JSON hoặc xử lý "
+            "thẻ SRS riêng trước khi nạp lại nội dung."
+        )
+
+
 def load_content(db: Session, data_dir: Path = DATA_DIR) -> list[Lesson]:
     """Validate all lesson JSON files, then idempotently upsert courses, lessons, and words."""
     specs = read_lesson_files(data_dir)
+    _validate_safe_word_removals(db, specs)
     topics_by_level = _topics_by_level(specs)
     courses: dict[str, Course] = {}
     lessons: list[Lesson] = []

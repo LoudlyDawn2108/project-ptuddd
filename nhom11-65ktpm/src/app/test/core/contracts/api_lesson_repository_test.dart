@@ -33,7 +33,11 @@ Map<String, dynamic> _lesson({
       'pinyin': 'nǐ hǎo',
       'hanViet': 'nhĩ hảo',
       'meaningVi': 'xin chào',
-      'example': {'hanzi': '你好！', 'pinyin': 'Nǐ hǎo!', 'meaningVi': 'Xin chào!'},
+      'example': {
+        'hanzi': '你好！',
+        'pinyin': 'Nǐ hǎo!',
+        'meaningVi': 'Xin chào!',
+      },
     },
   ],
   'grammarPoints': [],
@@ -49,124 +53,210 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   FlutterSecureStorage.setMockInitialValues({});
 
-  test('loads lessons, sorts by level rank, and applies since_version updates', () async {
-    final requests = <http.Request>[];
-    final api = ApiClient(
-      baseUrl: 'http://example.test/api',
-      storage: SecureStorageService(const FlutterSecureStorage()),
-      client: MockClient((request) async {
-        requests.add(request);
-        if (request.url.queryParameters['since_version'] == '0') {
+  test(
+    'loads a full catalog snapshot and replaces removed or updated lessons',
+    () async {
+      final requests = <http.Request>[];
+      var requestCount = 0;
+      final api = ApiClient(
+        baseUrl: 'http://example.test/api',
+        storage: SecureStorageService(const FlutterSecureStorage()),
+        client: MockClient((request) async {
+          requests.add(request);
+          requestCount++;
+          if (requestCount == 1) {
+            return http.Response(
+              jsonEncode([
+                _lesson(
+                  serverId: 20,
+                  contentVersion: 3,
+                  id: 'hsk2-family-01',
+                  level: 'HSK2',
+                  order: 1,
+                  title: 'HSK2',
+                ),
+                _lesson(
+                  serverId: 7,
+                  id: 'hsk1-greetings-01',
+                  level: 'HSK1',
+                  order: 1,
+                ),
+                _lesson(
+                  serverId: 1,
+                  id: 'pinyin-tones-01',
+                  level: 'PINYIN',
+                  order: 1,
+                  title: 'Pinyin',
+                ),
+              ]),
+              200,
+              headers: {'content-type': 'application/json'},
+            );
+          }
           return http.Response(
             jsonEncode([
-              _lesson(serverId: 20, id: 'hsk2-family-01', level: 'HSK2', order: 1, title: 'HSK2'),
-              _lesson(serverId: 7, id: 'hsk1-greetings-01', level: 'HSK1', order: 1),
-              _lesson(serverId: 1, id: 'pinyin-tones-01', level: 'PINYIN', order: 1, title: 'Pinyin'),
+              _lesson(serverId: 7, title: 'Chào hỏi cơ bản mới'),
+              _lesson(
+                serverId: 30,
+                id: 'hsk1-new-01',
+                order: 3,
+                title: 'Bài mới',
+              ),
             ]),
             200,
             headers: {'content-type': 'application/json'},
           );
-        }
-        return http.Response(
-          jsonEncode([
-            _lesson(
-              serverId: 7,
-              contentVersion: 2,
-              title: 'Chào hỏi cơ bản mới',
-            ),
-          ]),
-          200,
-          headers: {'content-type': 'application/json'},
-        );
-      }),
-    );
-    final repository = ApiLessonRepository(api);
+        }),
+      );
+      final repository = ApiLessonRepository(api);
 
-    final initial = await repository.lessons();
-    expect(initial.map((l) => l.level).toList(), ['PINYIN', 'HSK1', 'HSK2']);
-    expect(initial[1].id, 7);
-    expect(initial[1].code, 'hsk1-greetings-01');
-    expect(initial[1].words.single.key, 'hsk1-greetings-01/ni-hao');
-    expect(requests[0].url.queryParameters['since_version'], '0');
+      final initial = await repository.lessons();
+      expect(initial.map((l) => l.level).toList(), ['PINYIN', 'HSK1', 'HSK2']);
+      expect(initial[1].id, 7);
+      expect(initial[1].code, 'hsk1-greetings-01');
+      expect(initial[1].words.single.key, 'hsk1-greetings-01/ni-hao');
+      expect(requests[0].url.queryParameters, isEmpty);
 
-    final updated = await repository.lessons();
-    expect(updated[1].title, 'Chào hỏi cơ bản mới');
-    expect(requests[1].url.queryParameters['since_version'], '1');
-    expect((await repository.lessonById(7))?.title, 'Chào hỏi cơ bản mới');
-    expect(requests.length, 2);
-  });
+      final updated = await repository.lessons();
+      expect(updated.map((lesson) => lesson.id), [7, 30]);
+      expect(updated.first.title, 'Chào hỏi cơ bản mới');
+      expect(requests[1].url.queryParameters, isEmpty);
+      expect((await repository.lessonById(7))?.title, 'Chào hỏi cơ bản mới');
+      expect(requests.length, 2);
+    },
+  );
 
-  test('lessonById caches hit without advancing since_version cursor', () async {
-    final requests = <http.Request>[];
-    final api = ApiClient(
-      baseUrl: 'http://example.test/api',
-      storage: SecureStorageService(const FlutterSecureStorage()),
-      client: MockClient((request) async {
-        requests.add(request);
-        if (request.url.path.endsWith('/404')) {
-          return http.Response(jsonEncode({'detail': 'not found'}), 404);
-        }
-        if (request.url.path.endsWith('/7')) {
+  test(
+    'lessonById caches hit without preventing later full catalog load',
+    () async {
+      final requests = <http.Request>[];
+      final api = ApiClient(
+        baseUrl: 'http://example.test/api',
+        storage: SecureStorageService(const FlutterSecureStorage()),
+        client: MockClient((request) async {
+          requests.add(request);
+          if (request.url.path.endsWith('/404')) {
+            return http.Response(jsonEncode({'detail': 'not found'}), 404);
+          }
+          if (request.url.path.endsWith('/7')) {
+            return http.Response(
+              jsonEncode(_lesson(serverId: 7, contentVersion: 2)),
+              200,
+              headers: {'content-type': 'application/json'},
+            );
+          }
           return http.Response(
-            jsonEncode(_lesson(serverId: 7, contentVersion: 2)),
+            jsonEncode([
+              _lesson(serverId: 7, contentVersion: 3),
+              _lesson(
+                serverId: 8,
+                id: 'hsk1-family-02',
+                order: 2,
+                contentVersion: 1,
+              ),
+            ]),
             200,
             headers: {'content-type': 'application/json'},
           );
-        }
-        return http.Response(
-          jsonEncode([
-            _lesson(serverId: 7, contentVersion: 2),
-            _lesson(serverId: 8, id: 'hsk1-family-02', order: 2, contentVersion: 1),
-          ]),
-          200,
-          headers: {'content-type': 'application/json'},
-        );
-      }),
-    );
-    final repository = ApiLessonRepository(api);
+        }),
+      );
+      final repository = ApiLessonRepository(api);
 
-    expect((await repository.lessonById(7))?.id, 7);
-    expect(await repository.lessonById(404), isNull);
+      expect((await repository.lessonById(7))?.id, 7);
+      expect(await repository.lessonById(404), isNull);
 
-    final all = await repository.lessons();
-    expect(requests.last.url.queryParameters['since_version'], '0');
-    expect(all.map((l) => l.id).toList(), [7, 8]);
-  });
+      final all = await repository.lessons();
+      expect(all.map((l) => l.id).toList(), [7, 8]);
+      expect(requests.last.url.queryParameters, isEmpty);
+    },
+  );
 
-  test('falls back to AssetLessonRepository when offline and cache is empty', () async {
+  test(
+    'falls back to AssetLessonRepository when offline and cache is empty',
+    () async {
+      final api = ApiClient(
+        baseUrl: 'http://example.test/api',
+        storage: SecureStorageService(const FlutterSecureStorage()),
+        client: MockClient((_) async => throw const SocketException('offline')),
+      );
+      final repository = ApiLessonRepository(
+        api,
+        fallback: AssetLessonRepository(),
+      );
+
+      final lessons = await repository.lessons();
+      expect(lessons, isNotEmpty);
+      expect(lessons.first.code, 'hsk1-greetings-01');
+    },
+  );
+
+  test(
+    'uses the complete local fallback when API fails after caching one lesson',
+    () async {
+      var online = true;
+      final api = ApiClient(
+        baseUrl: 'http://example.test/api',
+        storage: SecureStorageService(const FlutterSecureStorage()),
+        client: MockClient((request) async {
+          if (!online) throw const SocketException('offline');
+          if (request.url.path.endsWith('/7')) {
+            return http.Response(
+              jsonEncode(_lesson(serverId: 7)),
+              200,
+              headers: {'content-type': 'application/json'},
+            );
+          }
+          return http.Response(
+            '[]',
+            200,
+            headers: {'content-type': 'application/json'},
+          );
+        }),
+      );
+      final repository = ApiLessonRepository(
+        api,
+        fallback: AssetLessonRepository(),
+      );
+
+      expect((await repository.lessonById(7))?.id, 7);
+      online = false;
+      final offline = await repository.lessons();
+      expect(offline.length, greaterThan(1));
+      expect(offline.first.code, 'hsk1-greetings-01');
+    },
+  );
+
+  test('uses local fallback for malformed API payload', () async {
     final api = ApiClient(
       baseUrl: 'http://example.test/api',
       storage: SecureStorageService(const FlutterSecureStorage()),
-      client: MockClient((_) async => throw const SocketException('offline')),
+      client: MockClient(
+        (_) async => http.Response('<html>proxy error</html>', 200),
+      ),
     );
-    final repository = ApiLessonRepository(api, fallback: AssetLessonRepository());
+    final repository = ApiLessonRepository(
+      api,
+      fallback: AssetLessonRepository(),
+    );
 
     final lessons = await repository.lessons();
     expect(lessons, isNotEmpty);
     expect(lessons.first.code, 'hsk1-greetings-01');
   });
 
-  test('returns cached lessons when server becomes unreachable after initial load', () async {
-    var online = true;
+  test('uses local fallback when the server has not been seeded', () async {
     final api = ApiClient(
       baseUrl: 'http://example.test/api',
       storage: SecureStorageService(const FlutterSecureStorage()),
-      client: MockClient((_) async {
-        if (!online) throw const SocketException('offline');
-        return http.Response(
-          jsonEncode([_lesson(serverId: 7, contentVersion: 1)]),
-          200,
-          headers: {'content-type': 'application/json'},
-        );
-      }),
+      client: MockClient((_) async => http.Response('[]', 200)),
     );
-    final repository = ApiLessonRepository(api);
+    final repository = ApiLessonRepository(
+      api,
+      fallback: AssetLessonRepository(),
+    );
 
-    final first = await repository.lessons();
-    expect(first.single.id, 7);
-
-    online = false;
-    final cached = await repository.lessons();
-    expect(cached.single.id, 7);
+    final lessons = await repository.lessons();
+    expect(lessons, isNotEmpty);
+    expect(lessons.first.code, 'hsk1-greetings-01');
   });
 }

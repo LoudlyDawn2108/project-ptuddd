@@ -1,11 +1,14 @@
 import json
 import shutil
+from datetime import date
 from pathlib import Path
 
 import pytest
 from sqlalchemy import func, select
 
 from app.models.content import Course, Lesson, Word
+from app.models.practice import SrsCard
+from app.models.user import User
 from scripts.load_content import DATA_DIR, _default_data_dir, load_content, read_lesson_files
 
 
@@ -54,6 +57,46 @@ def test_load_content_is_idempotent_and_updates_version_and_words(db_session, tm
     assert (
         db_session.scalar(
             select(Lesson.content_version).where(Lesson.code == "hsk1-family-02")
+        )
+        == 1
+    )
+
+
+def test_load_content_refuses_to_delete_words_with_srs_cards(db_session, tmp_path):
+    data_dir = _copy_lessons(tmp_path)
+    lessons = load_content(db_session, data_dir)
+    db_session.commit()
+
+    lesson = lessons[0]
+    target_file = next(
+        path
+        for path in data_dir.glob("**/lesson-*.json")
+        if json.loads(path.read_text(encoding="utf-8"))["id"] == lesson.code
+    )
+    updated_json = json.loads(target_file.read_text(encoding="utf-8"))
+    removed_code = updated_json["vocabulary"][-1]["id"]
+    word = db_session.scalar(
+        select(Word).where(Word.lesson_id == lesson.id, Word.code == removed_code)
+    )
+    assert word is not None
+
+    user = User(email="srs@example.test", password_hash="hash", full_name="SRS user")
+    db_session.add(user)
+    db_session.flush()
+    card = SrsCard(user_id=user.id, word_id=word.id, due_date=date.today())
+    db_session.add(card)
+    db_session.commit()
+
+    updated_json["vocabulary"].pop()
+    target_file.write_text(json.dumps(updated_json, ensure_ascii=False), encoding="utf-8")
+
+    with pytest.raises(ValueError, match="Không thể xóa từ đang có thẻ SRS"):
+        load_content(db_session, data_dir)
+
+    assert db_session.scalar(select(func.count()).select_from(Word).where(Word.id == word.id)) == 1
+    assert (
+        db_session.scalar(
+            select(func.count()).select_from(SrsCard).where(SrsCard.word_id == word.id)
         )
         == 1
     )

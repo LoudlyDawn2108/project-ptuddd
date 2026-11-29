@@ -32,6 +32,12 @@ class FakePathRepository with FakeImplementation implements PathRepository {
     for (final l in lessons) {
       byLevel.putIfAbsent(l.level, () => []).add(l);
     }
+    for (final levelLessons in byLevel.values) {
+      levelLessons.sort((a, b) {
+        final order = a.order.compareTo(b.order);
+        return order != 0 ? order : a.code.compareTo(b.code);
+      });
+    }
     final levels = byLevel.keys.toList()
       ..sort((a, b) {
         int rank(String x) {
@@ -43,31 +49,41 @@ class FakePathRepository with FakeImplementation implements PathRepository {
         return r != 0 ? r : a.compareTo(b);
       });
 
-    final stages = <PathStage>[
-      for (var i = 0; i < levels.length; i++)
+    final stages = <PathStage>[];
+    final nodeIdByLessonCode = <String, int>{};
+    var nextNodeId = 1;
+    for (var i = 0; i < levels.length; i++) {
+      final level = levels[i];
+      final nodes = <PathNode>[];
+      for (final lesson in byLevel[level]!) {
+        final nodeId = nextNodeId++;
+        nodeIdByLessonCode[lesson.code] = nodeId;
+        nodes.add(
+          PathNode(
+            id: nodeId,
+            title: lesson.title,
+            order: lesson.order,
+            lessonId: lesson.id,
+            lessonCode: lesson.code,
+          ),
+        );
+      }
+      stages.add(
         PathStage(
           id: i + 1,
           order: i + 1,
-          level: levels[i],
-          title: 'Chặng ${i + 1} · ${_levelTitles[levels[i]] ?? levels[i]}',
-          nodes: [
-            for (final l in byLevel[levels[i]]!)
-              PathNode(
-                id: l.id,
-                title: l.title,
-                order: l.order,
-                lessonId: l.id,
-              ),
-          ],
+          level: level,
+          title: 'Chặng ${i + 1} · ${_levelTitles[level] ?? level}',
+          nodes: nodes,
         ),
-    ];
+      );
+    }
 
-    return buildPathMap(stages, _bestScores(lessons));
+    return buildPathMap(stages, _bestScores(nodeIdByLessonCode));
   }
 
-  /// Điểm cao nhất của từng node (khóa = id node = id bài trong bản giả).
-  Map<int, double> _bestScores(List<Lesson> lessons) {
-    final idByCode = {for (final l in lessons) l.code: l.id};
+  /// Tiến độ bài học được nhận diện bằng mã nội dung, không dùng serverId.
+  Map<int, double> _bestScores(Map<String, int> nodeIdByLessonCode) {
     final best = <int, double>{};
 
     void keepMax(int nodeId, double score) {
@@ -81,9 +97,9 @@ class FakePathRepository with FakeImplementation implements PathRepository {
       if (score == null || ref == null) continue;
       switch (e.type) {
         case LearningEventType.lessonCompleted:
-          // ref_id là mã bài (Lesson.code); chấp nhận thêm id số cho chắc.
-          final id = idByCode[ref] ?? int.tryParse(ref);
+          final id = nodeIdByLessonCode[ref];
           if (id != null) keepMax(id, score);
+          break;
         case LearningEventType.quizCompleted:
           // ref_id là id node (vd. "4" hoặc "node-4").
           final m = RegExp(r'(\d+)$').firstMatch(ref);

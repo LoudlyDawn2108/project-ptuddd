@@ -1,6 +1,6 @@
 """Pydantic contracts for lesson content JSON files and API responses."""
 
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
@@ -78,7 +78,20 @@ class LessonContent(ContentModel):
         return self
 
 
-class LessonOut(LessonContent):
-    """Lesson API response preserving the JSON file structure plus serverId."""
+class LessonOut(BaseModel):
+    """Lesson API response; intentionally independent from the stricter file schema."""
 
+    model_config = ConfigDict(populate_by_name=True)
+
+    schema_version: int = Field(alias="schemaVersion")
+    content_version: int = Field(alias="contentVersion")
+    id: str
+    level: str
+    order: int
+    title: str
+    topic: str | None = None
+    description: str | None = None
+    vocabulary: list[dict[str, Any]] = Field(default_factory=list)
+    grammar_points: list[Any] = Field(alias="grammarPoints", default_factory=list)
+    ai_scenario: dict[str, Any] | None = Field(alias="aiScenario", default=None)
     server_id: int = Field(serialization_alias="serverId")

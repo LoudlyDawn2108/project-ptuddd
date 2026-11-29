@@ -1,6 +1,6 @@
 """Read lesson content from the validated server catalogue."""
 
-from fastapi import APIRouter, HTTPException, Query, status
+from fastapi import APIRouter, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import joinedload, selectinload
 
@@ -41,16 +41,12 @@ def _lesson_response(lesson: Lesson) -> LessonOut:
 @router.get(
     "",
     response_model=list[LessonOut],
-    summary="Danh sách bài học, có thể lọc theo phiên bản nội dung",
+    summary="Snapshot đầy đủ của danh mục bài học",
 )
-def list_lessons(
-    db: DbSession,
-    since_version: int = Query(default=0, ge=0),
-) -> list[LessonOut]:
+def list_lessons(db: DbSession) -> list[LessonOut]:
     statement = (
         select(Lesson)
         .join(Lesson.course)
-        .where(Lesson.content_version > since_version)
         .options(joinedload(Lesson.course), selectinload(Lesson.words))
         .order_by(Course.order_index, Lesson.order_index, Lesson.id)
     )
