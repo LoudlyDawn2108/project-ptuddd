@@ -71,6 +71,60 @@ void main() {
     expect(remote.stages.single.nodes.first.status, NodeStatus.completed);
     expect(remote.stages.single.nodes.last.status, NodeStatus.available);
   });
+
+  test(
+    'quiz progress stays attached to stable node ids after catalog changes',
+    () async {
+      final initial = await FakePathRepository(
+        _Lessons(lessons),
+        const [],
+      ).loadPath();
+      final initialIds = {
+        for (final node in initial.stages.single.nodes)
+          node.lessonCode!: node.id,
+      };
+      final changedLessons = [
+        const Lesson(
+          id: 3,
+          code: 'hsk1-extra-00',
+          level: 'HSK1',
+          order: 1,
+          title: 'Bài mới',
+          words: [],
+        ),
+        const Lesson(
+          id: 1,
+          code: 'hsk1-greetings-01',
+          level: 'HSK1',
+          order: 2,
+          title: 'Chào hỏi',
+          words: [],
+        ),
+        const Lesson(
+          id: 2,
+          code: 'hsk1-family-01',
+          level: 'HSK1',
+          order: 3,
+          title: 'Gia đình',
+          words: [],
+        ),
+      ];
+      final changed = await FakePathRepository(_Lessons(changedLessons), [
+        LearningEvent(
+          type: LearningEventType.quizCompleted,
+          refId: 'node-${initialIds['hsk1-family-01']}',
+          score: 96,
+        ),
+      ]).loadPath();
+      final familyNode = changed.stages.single.nodes.singleWhere(
+        (node) => node.lessonCode == 'hsk1-family-01',
+      );
+
+      expect(familyNode.id, initialIds['hsk1-family-01']);
+      expect(familyNode.status, NodeStatus.completed);
+      expect(familyNode.stars, 3);
+    },
+  );
 }
 
 class _Lessons implements LessonRepository {

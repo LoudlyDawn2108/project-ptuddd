@@ -117,6 +117,9 @@ void main() {
       expect(initial[1].words.single.key, 'hsk1-greetings-01/ni-hao');
       expect(requests[0].url.queryParameters, isEmpty);
 
+      expect(await repository.lessons(), initial);
+      expect(requests, hasLength(1));
+      repository.invalidateCache();
       final updated = await repository.lessons();
       expect(updated.map((lesson) => lesson.id), [7, 30]);
       expect(updated.first.title, 'Chào hỏi cơ bản mới');
@@ -259,4 +262,82 @@ void main() {
     expect(lessons, isNotEmpty);
     expect(lessons.first.code, 'hsk1-greetings-01');
   });
+
+  test(
+    'keeps a non-empty snapshot when the API later returns an empty list',
+    () async {
+      var requestCount = 0;
+      final api = ApiClient(
+        baseUrl: 'http://example.test/api',
+        storage: SecureStorageService(const FlutterSecureStorage()),
+        client: MockClient((_) async {
+          requestCount++;
+          return http.Response(
+            requestCount == 1 ? jsonEncode([_lesson(serverId: 7)]) : '[]',
+            200,
+            headers: {'content-type': 'application/json'},
+          );
+        }),
+      );
+      final repository = ApiLessonRepository(api);
+
+      final initial = await repository.lessons();
+      repository.invalidateCache();
+      final afterEmptyResponse = await repository.lessons();
+
+      expect(initial, hasLength(1));
+      expect(afterEmptyResponse.single.code, 'hsk1-greetings-01');
+      expect(requestCount, 2);
+    },
+  );
+
+  test(
+    'resolves fallback lesson ids against the fallback after an empty snapshot',
+    () async {
+      final requests = <http.Request>[];
+      final api = ApiClient(
+        baseUrl: 'http://example.test/api',
+        storage: SecureStorageService(const FlutterSecureStorage()),
+        client: MockClient((request) async {
+          requests.add(request);
+          return http.Response('[]', 200);
+        }),
+      );
+      final repository = ApiLessonRepository(
+        api,
+        fallback: AssetLessonRepository(),
+      );
+
+      final fallbackLessons = await repository.lessons();
+      final result = await repository.lessonById(fallbackLessons.first.id);
+
+      expect(result?.code, fallbackLessons.first.code);
+      expect(requests, hasLength(1));
+      expect(requests.single.url.path, '/api/lessons');
+    },
+  );
+
+  test(
+    'does not resolve a fallback id to a different seeded server lesson',
+    () async {
+      final api = ApiClient(
+        baseUrl: 'http://example.test/api',
+        storage: SecureStorageService(const FlutterSecureStorage()),
+        client: MockClient(
+          (_) async => http.Response(
+            jsonEncode([_lesson(serverId: 99)]),
+            200,
+            headers: {'content-type': 'application/json'},
+          ),
+        ),
+      );
+      final repository = ApiLessonRepository(
+        api,
+        fallback: AssetLessonRepository(),
+      );
+
+      expect(await repository.lessons(), hasLength(1));
+      expect(await repository.lessonById(1), isNull);
+    },
+  );
 }

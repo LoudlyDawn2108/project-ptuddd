@@ -7,9 +7,16 @@ import pytest
 from sqlalchemy import func, select
 
 from app.models.content import Course, Lesson, Word
+from app.models.path import PathNode, PathStage
 from app.models.practice import SrsCard
 from app.models.user import User
-from scripts.load_content import DATA_DIR, _default_data_dir, load_content, read_lesson_files
+from scripts.load_content import (
+    DATA_DIR,
+    _default_data_dir,
+    _parse_word_code_remaps,
+    load_content,
+    read_lesson_files,
+)
 
 
 def _copy_lessons(target: Path) -> Path:
@@ -100,6 +107,169 @@ def test_load_content_refuses_to_delete_words_with_srs_cards(db_session, tmp_pat
         )
         == 1
     )
+
+
+def test_load_content_removes_lessons_missing_from_the_snapshot(db_session, tmp_path):
+    data_dir = _copy_lessons(tmp_path)
+    lessons = load_content(db_session, data_dir)
+    db_session.commit()
+    removed = lessons[-1]
+    target_file = next(
+        path
+        for path in data_dir.glob("**/lesson-*.json")
+        if json.loads(path.read_text(encoding="utf-8"))["id"] == removed.code
+    )
+    target_file.unlink()
+
+    load_content(db_session, data_dir)
+    db_session.commit()
+
+    assert db_session.scalar(select(Lesson).where(Lesson.code == removed.code)) is None
+    assert (
+        db_session.scalar(
+            select(func.count()).select_from(Word).where(Word.lesson_id == removed.id)
+        )
+        == 0
+    )
+
+
+def test_load_content_refuses_to_remove_lesson_with_srs_cards(db_session, tmp_path):
+    data_dir = _copy_lessons(tmp_path)
+    lessons = load_content(db_session, data_dir)
+    db_session.commit()
+    lesson = lessons[-1]
+    word = db_session.scalar(select(Word).where(Word.lesson_id == lesson.id))
+    assert word is not None
+    user = User(email="lesson-srs@example.test", password_hash="hash", full_name="SRS user")
+    db_session.add(user)
+    db_session.flush()
+    card = SrsCard(user_id=user.id, word_id=word.id, due_date=date.today())
+    db_session.add(card)
+    db_session.commit()
+
+    target_file = next(
+        path
+        for path in data_dir.glob("**/lesson-*.json")
+        if json.loads(path.read_text(encoding="utf-8"))["id"] == lesson.code
+    )
+    target_file.unlink()
+
+    with pytest.raises(ValueError, match="Không thể xóa bài học đang có dữ liệu phụ thuộc"):
+        load_content(db_session, data_dir)
+
+    assert db_session.scalar(select(Lesson).where(Lesson.id == lesson.id)) is not None
+    assert db_session.scalar(select(SrsCard).where(SrsCard.id == card.id)) is not None
+
+
+def test_load_content_refuses_to_remove_lesson_used_by_path_node(db_session, tmp_path):
+    data_dir = _copy_lessons(tmp_path)
+    lessons = load_content(db_session, data_dir)
+    db_session.commit()
+    lesson = lessons[-1]
+    stage = PathStage(
+        code="test-stage",
+        order_index=1,
+        title="Test stage",
+        level="HSK2",
+    )
+    db_session.add(stage)
+    db_session.flush()
+    db_session.add(
+        PathNode(
+            stage_id=stage.id,
+            lesson_id=lesson.id,
+            order_index=1,
+            node_type="lesson",
+            title=lesson.title,
+        )
+    )
+    db_session.commit()
+
+    target_file = next(
+        path
+        for path in data_dir.glob("**/lesson-*.json")
+        if json.loads(path.read_text(encoding="utf-8"))["id"] == lesson.code
+    )
+    target_file.unlink()
+
+    with pytest.raises(ValueError, match="node lộ trình"):
+        load_content(db_session, data_dir)
+
+    assert db_session.scalar(select(Lesson).where(Lesson.id == lesson.id)) is not None
+
+
+def test_load_content_remaps_word_code_without_losing_srs_cards(db_session, tmp_path):
+    data_dir = _copy_lessons(tmp_path)
+    lessons = load_content(db_session, data_dir)
+    db_session.commit()
+    lesson = lessons[0]
+    target_file = next(
+        path
+        for path in data_dir.glob("**/lesson-*.json")
+        if json.loads(path.read_text(encoding="utf-8"))["id"] == lesson.code
+    )
+    updated_json = json.loads(target_file.read_text(encoding="utf-8"))
+    word_spec = updated_json["vocabulary"][-1]
+    old_code = word_spec["id"]
+    new_code = f"{old_code}-renamed"
+    word_spec["id"] = new_code
+    target_file.write_text(json.dumps(updated_json, ensure_ascii=False), encoding="utf-8")
+
+    word = db_session.scalar(
+        select(Word).where(Word.lesson_id == lesson.id, Word.code == old_code)
+    )
+    assert word is not None
+    user = User(email="remap-srs@example.test", password_hash="hash", full_name="SRS user")
+    db_session.add(user)
+    db_session.flush()
+    card = SrsCard(user_id=user.id, word_id=word.id, due_date=date.today())
+    db_session.add(card)
+    db_session.commit()
+
+    load_content(
+        db_session,
+        data_dir,
+        word_code_remaps={(lesson.code, old_code): new_code},
+    )
+    db_session.commit()
+
+    assert db_session.scalar(select(Word).where(Word.id == word.id)).code == new_code
+    assert db_session.scalar(select(SrsCard).where(SrsCard.id == card.id)).word_id == word.id
+
+
+def test_load_content_allows_swapping_lesson_order(db_session, tmp_path):
+    data_dir = _copy_lessons(tmp_path)
+    lessons = read_lesson_files(data_dir)
+    same_level = [
+        lesson for lesson in lessons if lesson.level == lessons[0].level
+    ]
+    first, second = same_level[:2]
+    files = {
+        json.loads(path.read_text(encoding="utf-8"))["id"]: path
+        for path in data_dir.glob("**/lesson-*.json")
+    }
+    first_json = json.loads(files[first.id].read_text(encoding="utf-8"))
+    second_json = json.loads(files[second.id].read_text(encoding="utf-8"))
+    first_json["order"], second_json["order"] = second.order, first.order
+    files[first.id].write_text(json.dumps(first_json, ensure_ascii=False), encoding="utf-8")
+    files[second.id].write_text(json.dumps(second_json, ensure_ascii=False), encoding="utf-8")
+
+    load_content(db_session, data_dir)
+
+    assert (
+        db_session.scalar(select(Lesson.order_index).where(Lesson.code == first.id))
+        == second.order
+    )
+    assert (
+        db_session.scalar(select(Lesson.order_index).where(Lesson.code == second.id))
+        == first.order
+    )
+
+
+def test_parse_word_code_remap_argument():
+    assert _parse_word_code_remaps(
+        ["hsk1-greetings-01:ni-hao=nihao"]
+    ) == {("hsk1-greetings-01", "ni-hao"): "nihao"}
 
 
 def test_load_content_rejects_invalid_schema_before_database_changes(db_session, tmp_path):

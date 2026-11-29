@@ -3,6 +3,7 @@
     cd nhom11-65ktpm/src/server
     python -m scripts.load_content
     python -m scripts.load_content --data-dir ../../data/lessons
+    python -m scripts.load_content --remap-word-code hsk1-greetings-01:ni-hao=nihao
 """
 
 from __future__ import annotations
@@ -19,6 +20,7 @@ from sqlalchemy.orm import Session, selectinload
 
 from app.db.session import get_session_factory
 from app.models.content import Course, Lesson, Word
+from app.models.path import PathNode
 from app.models.practice import SrsCard
 from app.schemas.content import LessonContent
 
@@ -152,7 +154,136 @@ def _upsert_lesson(db: Session, course: Course, spec: LessonContent) -> Lesson:
     return lesson
 
 
-def _validate_safe_word_removals(db: Session, specs: list[LessonContent]) -> None:
+def _stale_lessons(db: Session, specs: list[LessonContent]) -> list[Lesson]:
+    current_codes = {spec.id for spec in specs}
+    return db.scalars(
+        select(Lesson)
+        .where(Lesson.code.not_in(current_codes))
+        .options(selectinload(Lesson.words))
+    ).all()
+
+
+def _validate_safe_lesson_removals(
+    db: Session,
+    stale_lessons: list[Lesson],
+) -> None:
+    if not stale_lessons:
+        return
+
+    lesson_by_id = {lesson.id: lesson for lesson in stale_lessons}
+    word_ids = [word.id for lesson in stale_lessons for word in lesson.words]
+    referenced_word_ids = (
+        set(
+            db.scalars(
+                select(SrsCard.word_id).where(SrsCard.word_id.in_(word_ids))
+            ).all()
+        )
+        if word_ids
+        else set()
+    )
+    path_lesson_ids = set(
+        db.scalars(
+            select(PathNode.lesson_id).where(
+                PathNode.lesson_id.in_(lesson_by_id.keys()),
+            )
+        ).all()
+    )
+
+    affected: list[str] = []
+    for lesson in stale_lessons:
+        has_srs_cards = any(word.id in referenced_word_ids for word in lesson.words)
+        if has_srs_cards or lesson.id in path_lesson_ids:
+            dependencies: list[str] = []
+            if has_srs_cards:
+                dependencies.append("thẻ SRS")
+            if lesson.id in path_lesson_ids:
+                dependencies.append("node lộ trình")
+            affected.append(f"{lesson.code} ({', '.join(dependencies)})")
+
+    if affected:
+        raise ValueError(
+            "Không thể xóa bài học đang có dữ liệu phụ thuộc: "
+            f"{', '.join(sorted(affected))}. Hãy giữ bài trong dữ liệu hoặc "
+            "xử lý dữ liệu SRS/lộ trình trước khi nạp lại."
+        )
+
+
+def _validate_word_code_remaps(
+    db: Session,
+    specs: list[LessonContent],
+    remaps: dict[tuple[str, str], str],
+) -> None:
+    specs_by_code = {spec.id: spec for spec in specs}
+    destinations: set[tuple[str, str]] = set()
+
+    for (lesson_code, old_code), new_code in remaps.items():
+        spec = specs_by_code.get(lesson_code)
+        if spec is None:
+            raise ValueError(
+                f"Không thể đổi mã từ '{lesson_code}/{old_code}': "
+                "bài đích không có trong dữ liệu hiện tại."
+            )
+        if old_code == new_code:
+            raise ValueError(
+                f"Mã từ cũ và mới phải khác nhau: '{lesson_code}/{old_code}'."
+            )
+        destination = (lesson_code, new_code)
+        if destination in destinations:
+            raise ValueError(
+                f"Nhiều remap cùng trỏ tới '{lesson_code}/{new_code}'."
+            )
+        destinations.add(destination)
+        if new_code not in {word.id for word in spec.vocabulary}:
+            raise ValueError(
+                f"Mã từ mới '{lesson_code}/{new_code}' không có trong JSON bài học."
+            )
+
+        source_word = db.scalar(
+            select(Word)
+            .join(Lesson, Word.lesson_id == Lesson.id)
+            .where(Lesson.code == lesson_code, Word.code == old_code)
+        )
+        if source_word is None:
+            raise ValueError(
+                f"Không tìm thấy mã từ cũ '{lesson_code}/{old_code}' trong CSDL."
+            )
+        target_word = db.scalar(
+            select(Word).where(
+                Word.lesson_id == source_word.lesson_id,
+                Word.code == new_code,
+            )
+        )
+        if target_word is not None:
+            raise ValueError(
+                f"Mã từ mới '{lesson_code}/{new_code}' đã tồn tại trong CSDL."
+            )
+
+
+def _apply_word_code_remaps(
+    db: Session,
+    remaps: dict[tuple[str, str], str],
+) -> None:
+    for (lesson_code, old_code), new_code in remaps.items():
+        word = db.scalar(
+            select(Word)
+            .join(Lesson, Word.lesson_id == Lesson.id)
+            .where(Lesson.code == lesson_code, Word.code == old_code)
+        )
+        if word is None:
+            raise ValueError(
+                f"Không thể áp dụng remap '{lesson_code}/{old_code}={new_code}': "
+                "không tìm thấy từ cũ."
+            )
+        word.code = new_code
+    if remaps:
+        db.flush()
+
+
+def _validate_safe_word_removals(
+    db: Session,
+    specs: list[LessonContent],
+    remaps: dict[tuple[str, str], str],
+) -> None:
     specs_by_code = {spec.id: spec for spec in specs}
     lesson_codes = list(specs_by_code)
     if not lesson_codes:
@@ -167,6 +298,11 @@ def _validate_safe_word_removals(db: Session, specs: list[LessonContent]) -> Non
     for lesson in existing_lessons:
         spec = specs_by_code[lesson.code]
         wanted_codes = {word.id for word in spec.vocabulary}
+        wanted_codes.update(
+            old_code
+            for (lesson_code, old_code) in remaps
+            if lesson_code == lesson.code
+        )
         for word in lesson.words:
             if word.code not in wanted_codes:
                 stale_words[word.id] = (lesson.code, word.code)
@@ -188,14 +324,28 @@ def _validate_safe_word_removals(db: Session, specs: list[LessonContent]) -> Non
         raise ValueError(
             "Không thể xóa từ đang có thẻ SRS vì sẽ làm mất lịch ôn: "
             f"{', '.join(affected)}. Hãy giữ các từ này trong JSON hoặc xử lý "
-            "thẻ SRS riêng trước khi nạp lại nội dung."
+            "thẻ SRS riêng hoặc dùng --remap-word-code trước khi nạp lại nội dung."
         )
 
 
-def load_content(db: Session, data_dir: Path = DATA_DIR) -> list[Lesson]:
-    """Validate all lesson JSON files, then idempotently upsert courses, lessons, and words."""
+def load_content(
+    db: Session,
+    data_dir: Path = DATA_DIR,
+    word_code_remaps: dict[tuple[str, str], str] | None = None,
+) -> list[Lesson]:
+    """Synchronize courses, lessons, and words with the validated lesson JSON snapshot."""
     specs = read_lesson_files(data_dir)
-    _validate_safe_word_removals(db, specs)
+    remaps = word_code_remaps or {}
+    stale_lessons = _stale_lessons(db, specs)
+    _validate_safe_lesson_removals(db, stale_lessons)
+    _validate_word_code_remaps(db, specs, remaps)
+    _validate_safe_word_removals(db, specs, remaps)
+    _apply_word_code_remaps(db, remaps)
+    for lesson in stale_lessons:
+        db.delete(lesson)
+    if stale_lessons:
+        db.flush()
+
     topics_by_level = _topics_by_level(specs)
     courses: dict[str, Course] = {}
     lessons: list[Lesson] = []
@@ -211,14 +361,50 @@ def load_content(db: Session, data_dir: Path = DATA_DIR) -> list[Lesson]:
     return lessons
 
 
+def _parse_word_code_remaps(values: list[str]) -> dict[tuple[str, str], str]:
+    remaps: dict[tuple[str, str], str] = {}
+    for value in values:
+        source, separator, new_code = value.partition("=")
+        lesson_code, source_separator, old_code = source.partition(":")
+        if (
+            not separator
+            or not source_separator
+            or not lesson_code
+            or not old_code
+            or not new_code
+        ):
+            raise ValueError(
+                "Remap không hợp lệ. Dùng định dạng "
+                "LESSON_CODE:OLD_WORD_CODE=NEW_WORD_CODE."
+            )
+        key = (lesson_code, old_code)
+        if key in remaps:
+            raise ValueError(
+                f"Remap cho '{lesson_code}/{old_code}' bị khai báo nhiều lần."
+            )
+        remaps[key] = new_code
+    return remaps
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Nạp nội dung bài học từ file JSON.")
     parser.add_argument("--data-dir", type=Path, default=DATA_DIR)
+    parser.add_argument(
+        "--remap-word-code",
+        action="append",
+        default=[],
+        metavar="LESSON:OLD=NEW",
+        help=(
+            "Đổi mã từ và giữ nguyên thẻ SRS, ví dụ "
+            "--remap-word-code hsk1-greetings-01:ni-hao=nihao."
+        ),
+    )
     args = parser.parse_args(argv)
 
     try:
+        remaps = _parse_word_code_remaps(args.remap_word_code)
         with get_session_factory()() as db:
-            lessons = load_content(db, args.data_dir)
+            lessons = load_content(db, args.data_dir, word_code_remaps=remaps)
             db.commit()
     except ValueError as exc:
         print(f"Lỗi kiểm tra dữ liệu bài học: {exc}", file=sys.stderr)

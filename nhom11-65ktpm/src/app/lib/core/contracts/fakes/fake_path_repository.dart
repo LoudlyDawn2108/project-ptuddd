@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import '../fake_implementation.dart';
 import '../lesson_repository.dart';
 import '../models/learning_event.dart';
@@ -22,6 +24,14 @@ class FakePathRepository with FakeImplementation implements PathRepository {
     'HSK1': 'HSK 1',
     'HSK2': 'HSK 2',
   };
+
+  static int _stableNodeId(String code) {
+    var hash = 0;
+    for (final byte in utf8.encode(code)) {
+      hash = ((hash * 31) + byte) & 0x7fffffff;
+    }
+    return hash == 0 ? 1 : hash;
+  }
 
   @override
   Future<PathMap> loadPath() async {
@@ -51,12 +61,19 @@ class FakePathRepository with FakeImplementation implements PathRepository {
 
     final stages = <PathStage>[];
     final nodeIdByLessonCode = <String, int>{};
-    var nextNodeId = 1;
+    final lessonCodeByNodeId = <int, String>{};
     for (var i = 0; i < levels.length; i++) {
       final level = levels[i];
       final nodes = <PathNode>[];
       for (final lesson in byLevel[level]!) {
-        final nodeId = nextNodeId++;
+        final nodeId = _stableNodeId(lesson.code);
+        final existingCode = lessonCodeByNodeId[nodeId];
+        if (existingCode != null && existingCode != lesson.code) {
+          throw StateError(
+            'Mã bài học "$existingCode" và "${lesson.code}" tạo trùng node id.',
+          );
+        }
+        lessonCodeByNodeId[nodeId] = lesson.code;
         nodeIdByLessonCode[lesson.code] = nodeId;
         nodes.add(
           PathNode(

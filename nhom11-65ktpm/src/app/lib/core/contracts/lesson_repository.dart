@@ -80,13 +80,27 @@ class AssetLessonRepository extends LessonRepository with FakeImplementation {
 
 class ApiLessonRepository extends LessonRepository {
   static const _levelOrder = ['PINYIN', 'HSK1', 'HSK2'];
+  static const _snapshotTtl = Duration(minutes: 5);
 
   final ApiClient _api;
   final LessonRepository? _fallback;
   final Map<String, Lesson> _cache = {};
   bool _hasCompleteSnapshot = false;
+  bool _usingFallbackSnapshot = false;
+  DateTime? _snapshotLoadedAt;
+  Future<List<Lesson>>? _snapshotRequest;
 
   ApiLessonRepository(this._api, {this._fallback});
+
+  bool get _hasFreshSnapshot {
+    final loadedAt = _snapshotLoadedAt;
+    return loadedAt != null &&
+        DateTime.now().difference(loadedAt) < _snapshotTtl;
+  }
+
+  void invalidateCache() {
+    _snapshotLoadedAt = null;
+  }
 
   static int _levelRank(String level) {
     final index = _levelOrder.indexOf(level);
@@ -116,7 +130,23 @@ class ApiLessonRepository extends LessonRepository {
   }
 
   @override
-  Future<List<Lesson>> lessons() async {
+  Future<List<Lesson>> lessons() {
+    if (_hasFreshSnapshot) {
+      if (_usingFallbackSnapshot) return _fallback!.lessons();
+      return Future.value(_sortedCache());
+    }
+
+    final pending = _snapshotRequest;
+    if (pending != null) return pending;
+
+    final request = _fetchSnapshot();
+    _snapshotRequest = request;
+    return request.whenComplete(() {
+      if (identical(_snapshotRequest, request)) _snapshotRequest = null;
+    });
+  }
+
+  Future<List<Lesson>> _fetchSnapshot() async {
     try {
       final response = await _api.get('/lessons');
       if (response is! List) {
@@ -129,17 +159,30 @@ class ApiLessonRepository extends LessonRepository {
         snapshot[lesson.code] = lesson;
       }
 
+      if (snapshot.isEmpty && _hasCompleteSnapshot && _cache.isNotEmpty) {
+        debugPrint(
+          'LessonRepository: API trả danh sách rỗng, giữ snapshot bài học đã cache.',
+        );
+        _snapshotLoadedAt = DateTime.now();
+        return _sortedCache();
+      }
+
       if (snapshot.isEmpty && !_hasCompleteSnapshot && _fallback != null) {
         debugPrint(
           'LessonRepository: API chưa có dữ liệu bài học, dùng dữ liệu cục bộ.',
         );
-        return await _fallback.lessons();
+        final fallbackLessons = await _fallback.lessons();
+        _usingFallbackSnapshot = true;
+        _snapshotLoadedAt = DateTime.now();
+        return fallbackLessons;
       }
 
       _cache
         ..clear()
         ..addAll(snapshot);
       _hasCompleteSnapshot = true;
+      _usingFallbackSnapshot = false;
+      _snapshotLoadedAt = DateTime.now();
       return _sortedCache();
     } on NetworkException catch (error) {
       return await _offlineLessonsOrRethrow(error);
@@ -153,18 +196,31 @@ class ApiLessonRepository extends LessonRepository {
   }
 
   Future<List<Lesson>> _offlineLessonsOrRethrow(Object error) async {
-    if (_hasCompleteSnapshot) return _sortedCache();
+    if (_hasCompleteSnapshot) {
+      _snapshotLoadedAt = DateTime.now();
+      return _sortedCache();
+    }
     if (_fallback != null) {
       debugPrint(
         'LessonRepository: không gọi được API ($error), dùng dữ liệu cục bộ.',
       );
-      return _fallback.lessons();
+      final fallbackLessons = await _fallback.lessons();
+      _usingFallbackSnapshot = true;
+      _snapshotLoadedAt = DateTime.now();
+      return fallbackLessons;
     }
     throw error;
   }
 
   @override
   Future<Lesson?> lessonById(int id) async {
+    if (_fallback != null || _hasCompleteSnapshot) {
+      for (final lesson in await lessons()) {
+        if (lesson.id == id) return lesson;
+      }
+      return null;
+    }
+
     for (final lesson in _cache.values) {
       if (lesson.id == id) return lesson;
     }
@@ -176,36 +232,6 @@ class ApiLessonRepository extends LessonRepository {
       return lesson;
     } on ApiException catch (error) {
       if (error.statusCode == 404) return null;
-      if (_fallback != null) {
-        debugPrint(
-          'LessonRepository: lỗi API bài $id ($error), dùng dữ liệu cục bộ.',
-        );
-        return _fallback.lessonById(id);
-      }
-      rethrow;
-    } on NetworkException catch (error) {
-      if (_fallback != null) {
-        debugPrint(
-          'LessonRepository: mất mạng bài $id ($error), dùng dữ liệu cục bộ.',
-        );
-        return _fallback.lessonById(id);
-      }
-      rethrow;
-    } on http.ClientException catch (error) {
-      if (_fallback != null) {
-        debugPrint(
-          'LessonRepository: lỗi kết nối bài $id ($error), dùng dữ liệu cục bộ.',
-        );
-        return _fallback.lessonById(id);
-      }
-      rethrow;
-    } on FormatException catch (error) {
-      if (_fallback != null) {
-        debugPrint(
-          'LessonRepository: dữ liệu API bài $id không hợp lệ ($error), dùng dữ liệu cục bộ.',
-        );
-        return _fallback.lessonById(id);
-      }
       rethrow;
     }
   }
