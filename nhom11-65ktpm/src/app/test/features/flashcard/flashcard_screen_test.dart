@@ -54,7 +54,38 @@ void main() {
     tester,
   ) async {
     final harness = _Harness();
-    harness.wordChoices.addAll([word, distractor]);
+    harness.wordChoices.addAll([
+      word,
+      distractor,
+      const Word(
+        code: 'zaijian',
+        hanzi: '再见',
+        pinyin: 'zàijiàn',
+        meaningVi: 'tạm biệt',
+        lessonCode: 'hsk1-greetings-01',
+      ),
+      const Word(
+        code: 'qingwen',
+        hanzi: '请问',
+        pinyin: 'qǐngwèn',
+        meaningVi: 'xin hỏi',
+        lessonCode: 'hsk1-greetings-01',
+      ),
+      const Word(
+        code: 'duibuqi',
+        hanzi: '对不起',
+        pinyin: 'duìbuqǐ',
+        meaningVi: 'xin lỗi',
+        lessonCode: 'hsk1-greetings-01',
+      ),
+      const Word(
+        code: 'meiguanxi',
+        hanzi: '没关系',
+        pinyin: 'méiguānxi',
+        meaningVi: 'không sao',
+        lessonCode: 'hsk1-greetings-01',
+      ),
+    ]);
     await harness.store.put(SrsCard.newForWord(word, SrsCardType.audioHanzi));
     await harness.store.put(
       SrsCard.newForWord(distractor, SrsCardType.audioHanzi),
@@ -65,9 +96,31 @@ void main() {
     await tester.pump();
     expect(harness.tts.spoken, ['你好']);
 
+    final options = find.byWidgetPredicate((widget) {
+      final key = widget.key;
+      return key is ValueKey<String> &&
+          key.value.startsWith('flashcard-option-');
+    });
+    expect(options, findsNWidgets(4));
+    expect(
+      find.byKey(ValueKey('flashcard-option-${word.key}')),
+      findsOneWidget,
+    );
     await tester.tap(find.text('你好'));
     await tester.pumpAndSettle();
     expect(find.text('Tốt · 4'), findsOneWidget);
+    harness.dispose();
+  });
+
+  testWidgets('refreshes cards after a lesson adds new words', (tester) async {
+    final harness = _Harness();
+    await _mount(tester, harness);
+
+    expect(find.text('Bạn đã ôn xong hôm nay!'), findsOneWidget);
+    await harness.service.addWords([word]);
+    await tester.pumpAndSettle();
+
+    expect(find.text('你好'), findsOneWidget);
     harness.dispose();
   });
 
@@ -103,7 +156,6 @@ Future<void> _mount(WidgetTester tester, _Harness harness) async {
     ProviderScope(
       overrides: [
         srsServiceProvider.overrideWithValue(harness.service),
-        localSrsServiceProvider.overrideWithValue(harness.service),
         ttsServiceProvider.overrideWithValue(harness.tts),
         flashcardWordChoicesProvider.overrideWith(
           (ref) async => harness.wordChoices,

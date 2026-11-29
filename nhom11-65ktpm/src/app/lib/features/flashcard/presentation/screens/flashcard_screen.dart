@@ -8,9 +8,9 @@ import '../../../../core/constants/app_constants.dart';
 import '../../../../core/contracts/models/lesson.dart';
 import '../../../../core/contracts/models/srs_card.dart';
 import '../../../../core/contracts/speech_services.dart';
+import '../../../../core/contracts/srs_service.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/widgets/glass.dart';
-import '../../data/local_srs_service.dart';
 import '../flashcard_providers.dart';
 
 class FlashcardScreen extends ConsumerStatefulWidget {
@@ -359,21 +359,21 @@ class _FlashcardScreenState extends ConsumerState<FlashcardScreen>
     List<SrsCard> cards,
     List<Word> wordChoices,
   ) {
-    final byKey = <String, Word>{current.wordKey: current.word};
+    final distractorsByKey = <String, Word>{};
     for (final word in wordChoices) {
       if (word.key != current.wordKey) {
-        byKey.putIfAbsent(word.key, () => word);
+        distractorsByKey.putIfAbsent(word.key, () => word);
       }
     }
     for (final candidate in cards) {
       if (candidate.cardType == SrsCardType.audioHanzi &&
           candidate.wordKey != current.wordKey) {
-        byKey.putIfAbsent(candidate.wordKey, () => candidate.word);
+        distractorsByKey.putIfAbsent(candidate.wordKey, () => candidate.word);
       }
     }
-    final choices = byKey.values.toList();
+    final choices = <Word>[current.word, ...distractorsByKey.values.take(3)];
     choices.shuffle(math.Random(current.id.hashCode));
-    return choices.take(4).toList();
+    return choices;
   }
 
   Widget _ratingButtons(SrsCard card) {
@@ -441,7 +441,7 @@ class _FlashcardScreenState extends ConsumerState<FlashcardScreen>
     setState(() => _isReviewing = true);
     try {
       final updated = await ref
-          .read(localSrsServiceProvider)
+          .read(srsServiceProvider)
           .reviewCard(cardId: card.id, quality: quality);
       if (!mounted) return;
       setState(() {

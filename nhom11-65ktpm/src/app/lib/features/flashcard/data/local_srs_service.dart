@@ -104,8 +104,6 @@ class LocalSrsService implements SrsService {
       reviewedAt: reviewedAt,
     );
 
-    await _store.put(updated);
-    await _emitDueCount();
     await _outbox.enqueue(
       OutboxItem(
         kind: 'srs_card',
@@ -121,6 +119,8 @@ class LocalSrsService implements SrsService {
         data: {'quality': quality, 'card_type': updated.cardType.wire},
       ),
     );
+    await _store.put(updated);
+    await _emitDueCount();
     return updated;
   }
 

@@ -98,8 +98,12 @@ class FakeSrsService with FakeImplementation implements SrsService {
   }
 
   @override
-  Future<SrsCard> reviewCard({required String cardId, required int quality}) =>
-      throw UnsupportedError('FakeSrsService không hỗ trợ chấm thẻ.');
+  Future<SrsCard> reviewCard({
+    required String cardId,
+    required int quality,
+  }) async {
+    throw UnsupportedError('FakeSrsService không hỗ trợ chấm thẻ.');
+  }
 
   void dispose() => _dueCountChanges.close();
 }

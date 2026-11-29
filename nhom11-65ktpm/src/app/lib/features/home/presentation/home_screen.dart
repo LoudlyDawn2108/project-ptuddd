@@ -370,7 +370,7 @@ class _FeatureCard extends ConsumerWidget {
     final subtitle = dueCount?.when(
       data: (count) => '$count thẻ cần ôn hôm nay',
       loading: () => 'Đang tải thẻ ôn tập…',
-      error: (error, _) => 'Không tải được số thẻ: $error',
+      error: (_, _) => 'Không tải được số thẻ ôn tập',
     ) ?? feature.subtitle;
     return GlassCard(
       onTap: () => context.push(feature.route),

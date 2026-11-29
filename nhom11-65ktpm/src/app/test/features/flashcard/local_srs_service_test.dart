@@ -1,11 +1,13 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:chailish/core/contracts/lesson_repository.dart';
 import 'package:chailish/core/contracts/models/learning_event.dart';
 import 'package:chailish/core/contracts/models/lesson.dart';
 import 'package:chailish/core/contracts/models/srs_card.dart';
 import 'package:chailish/core/contracts/outbox.dart';
 import 'package:chailish/core/contracts/progress_service.dart';
+import 'package:chailish/core/contracts/srs_service.dart';
 import 'package:chailish/features/flashcard/data/local_srs_service.dart';
 import 'package:chailish/features/flashcard/data/srs_card_store.dart';
 
@@ -27,12 +29,14 @@ void main() {
 
   late _RecordingOutbox outbox;
   late _RecordingProgress progress;
+  late MemorySrsCardStore store;
   late LocalSrsService service;
 
   setUp(() {
     outbox = _RecordingOutbox();
     progress = _RecordingProgress();
-    service = LocalSrsService(MemorySrsCardStore(), outbox, progress);
+    store = MemorySrsCardStore();
+    service = LocalSrsService(store, outbox, progress);
   });
 
   tearDown(() {
@@ -86,6 +90,51 @@ void main() {
     });
   });
 
+  test('keeps the card due when enqueue fails', () async {
+    await service.addWords([word]);
+    final card = (await service.dueCards()).first;
+    outbox.failEnqueue = true;
+
+    await expectLater(
+      service.reviewCard(cardId: card.id, quality: 4),
+      throwsStateError,
+    );
+
+    final stored = await store.get(card.id);
+    expect(stored?.dueAt, card.dueAt);
+    expect(stored?.intervalDays, card.intervalDays);
+    expect(progress.events, isEmpty);
+    expect(await service.dueCount(), 3);
+  });
+
+  test('keeps the card due when recording progress fails', () async {
+    await service.addWords([word]);
+    final card = (await service.dueCards()).first;
+    progress.failRecord = true;
+
+    await expectLater(
+      service.reviewCard(cardId: card.id, quality: 4),
+      throwsStateError,
+    );
+
+    final stored = await store.get(card.id);
+    expect(stored?.dueAt, card.dueAt);
+    expect(stored?.intervalDays, card.intervalDays);
+    expect(progress.events, isEmpty);
+    expect(outbox.items.single.kind, 'srs_card');
+    expect(await service.dueCount(), 3);
+  });
+
+  test('fake review failure is returned as a Future error', () async {
+    final fake = FakeSrsService(_EmptyLessonRepository());
+    addTearDown(fake.dispose);
+
+    final result = fake.reviewCard(cardId: 'fake', quality: 4);
+
+    expect(result, isA<Future<SrsCard>>());
+    await expectLater(result, throwsUnsupportedError);
+  });
+
   test('rejects invalid review quality and unknown card id', () async {
     await service.addWords([word]);
     final card = (await service.dueCards()).first;
@@ -104,12 +153,14 @@ void main() {
 class _RecordingOutbox implements Outbox {
   final items = <OutboxItem>[];
   final _changes = StreamController<int>.broadcast();
+  bool failEnqueue = false;
 
   @override
   Stream<int> get pendingChanges => _changes.stream;
 
   @override
   Future<void> enqueue(OutboxItem item) async {
+    if (failEnqueue) throw StateError('enqueue failed');
     items.add(item);
   }
 
@@ -125,6 +176,7 @@ class _RecordingOutbox implements Outbox {
 class _RecordingProgress implements ProgressService {
   final _events = <LearningEvent>[];
   final _changes = StreamController<List<LearningEvent>>.broadcast();
+  bool failRecord = false;
 
   List<LearningEvent> get eventsList => List.unmodifiable(_events);
 
@@ -136,6 +188,7 @@ class _RecordingProgress implements ProgressService {
 
   @override
   Future<void> record(LearningEvent event) async {
+    if (failRecord) throw StateError('record failed');
     _events.add(event);
     _changes.add(eventsList);
   }
@@ -159,4 +212,15 @@ class _RecordingProgress implements ProgressService {
   }
 
   void dispose() => _changes.close();
+}
+
+class _EmptyLessonRepository implements LessonRepository {
+  @override
+  Future<List<Lesson>> lessons() async => [];
+
+  @override
+  Future<Lesson?> lessonById(int id) async => null;
+
+  @override
+  Future<Lesson?> lessonByCode(String code) async => null;
 }
