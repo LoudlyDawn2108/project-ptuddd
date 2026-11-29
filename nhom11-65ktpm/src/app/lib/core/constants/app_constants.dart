@@ -19,6 +19,7 @@ class AppConstants {
   static const String loginRoute = '/auth/login';
   static const String registerRoute = '/auth/register';
   static const String roadmapRoute = '/roadmap';
+  static const String placementTestRoute = '/placement-test';
   static const String lessonsRoute = '/lessons';
   static const String lessonDetailRoute = '/lessons/:id';
   static const String lessonWordRoute = '/lessons/:id/words/:code';

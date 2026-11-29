@@ -3,6 +3,7 @@ import '../constants/app_constants.dart';
 import '../../features/home/presentation/home_screen.dart';
 import '../../features/auth/presentation/screens/login_screen.dart';
 import '../../features/roadmap/presentation/screens/roadmap_screen.dart';
+import '../../features/placement/presentation/screens/placement_screen.dart';
 import '../../features/lessons/presentation/screens/lesson_list_screen.dart';
 import '../../features/lessons/presentation/screens/lesson_detail_screen.dart';
 import '../../features/lessons/presentation/screens/lesson_practice_screen.dart';
@@ -29,6 +30,10 @@ final appRouter = GoRouter(
     GoRoute(
       path: AppConstants.roadmapRoute,
       builder: (context, state) => const RoadmapScreen(),
+    ),
+    GoRoute(
+      path: AppConstants.placementTestRoute,
+      builder: (context, state) => const PlacementTestScreen(),
     ),
     GoRoute(
       path: AppConstants.lessonsRoute,
