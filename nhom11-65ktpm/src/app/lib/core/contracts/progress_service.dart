@@ -1,9 +1,12 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:sqflite/sqflite.dart' as sqflite;
 
 import '../network/api_client.dart';
+import '../storage/database_helper.dart';
 import 'auth_repository.dart';
 import 'models/learning_event.dart';
 import 'outbox.dart';
@@ -49,6 +52,7 @@ final progressServiceProvider = Provider<ProgressService>((ref) {
   final s = LocalProgressService(
     ref.watch(outboxProvider),
     ref.watch(apiClientProvider),
+    ref.watch(databaseProvider),
   );
   ref.onDispose(s.dispose);
   return s;
@@ -62,6 +66,9 @@ final learningEventsProvider = StreamProvider<List<LearningEvent>>((
   final currentUser = ref.watch(currentUserProvider);
   if (currentUser.isLoading) {
     s.resetServerHistory();
+  }
+  if (s is LocalProgressService) {
+    await s.ready;
   }
   yield s.events;
   final accountId = currentUser.asData?.value?.id;
@@ -81,17 +88,106 @@ Future<void> _pullHistory(ProgressService service, String accountId) async {
   }
 }
 
-/// Lưu sự kiện trong RAM + gửi qua Outbox. Khi #23 xong, Đệ/Phúc chuyển phần
-/// lưu trên máy sang SQLite (bảng `local_events`) mà không đổi interface.
+/// Lưu sự kiện xuống SQLite (`local_events`) và đồng bộ qua [Outbox].
+/// Khi không truyền [DatabaseHelper] (hoặc chạy widget test không có sqflite),
+/// tự động giữ dữ liệu trong RAM để không làm gãy test.
 class LocalProgressService implements ProgressService {
   final Outbox _outbox;
   final ApiClient _api;
+  final DatabaseHelper? _databaseHelper;
   final _byId = <String, LearningEvent>{};
   final _serverSyncedAtWatermarks = <String, DateTime>{};
   final _changes = StreamController<List<LearningEvent>>.broadcast();
   bool _hasCompleteServerHistory = false;
+  bool _disposed = false;
+  int _clearGeneration = 0;
 
-  LocalProgressService(this._outbox, this._api);
+  late final Future<void> ready;
+  Future<void> _operations = Future<void>.value();
+
+  LocalProgressService(this._outbox, this._api, [this._databaseHelper]) {
+    ready = _databaseHelper == null
+        ? Future<void>.value()
+        : _loadFromDatabase();
+  }
+
+  Future<void> _loadFromDatabase() async {
+    final helper = _databaseHelper;
+    if (helper == null) return;
+    final gen = _clearGeneration;
+    final db = await helper.openIfAvailable();
+    if (db == null || _disposed || gen != _clearGeneration) return;
+
+    final rows = await db.query('local_events', orderBy: 'occurred_at DESC');
+    if (_disposed || gen != _clearGeneration) return;
+
+    for (final row in rows) {
+      final event = _eventFromRow(row);
+      _byId.putIfAbsent(event.id, () => event);
+    }
+    if (rows.isNotEmpty) {
+      _emit();
+    }
+  }
+
+  Future<void> _run(Future<void> Function() action) {
+    final next = _operations.then((_) => action());
+    _operations = next.catchError((Object error, StackTrace stack) {});
+    return next;
+  }
+
+  @visibleForTesting
+  Future<void> flushPendingWrites() => _operations;
+
+  Future<void> _upsertEvents(List<LearningEvent> items) async {
+    if (items.isEmpty) return;
+    final helper = _databaseHelper;
+    if (helper == null) return;
+    final db = await helper.openIfAvailable();
+    if (db == null) return;
+
+    await db.transaction((txn) async {
+      for (final event in items) {
+        await txn.insert(
+          'local_events',
+          _eventToRow(event),
+          conflictAlgorithm: sqflite.ConflictAlgorithm.replace,
+        );
+      }
+    });
+  }
+
+  Map<String, Object?> _eventToRow(LearningEvent e) => {
+    'id': e.id,
+    'type': e.type.wire,
+    'occurred_at': e.occurredAt.toUtc().toIso8601String(),
+    'synced_at': e.syncedAt?.toUtc().toIso8601String(),
+    'xp': e.xp,
+    'duration_sec': e.durationSec,
+    'score': e.score,
+    'ref_id': e.refId,
+    'data': e.data == null ? null : jsonEncode(e.data),
+  };
+
+  LearningEvent _eventFromRow(Map<String, Object?> row) {
+    final syncedAtRaw = row['synced_at'] as String?;
+    final dataRaw = row['data'] as String?;
+    return LearningEvent(
+      id: row['id'] as String,
+      type: LearningEventType.fromWire(row['type'] as String),
+      occurredAt: DateTime.parse(row['occurred_at'] as String).toLocal(),
+      syncedAt: syncedAtRaw == null
+          ? null
+          : DateTime.parse(syncedAtRaw).toLocal(),
+      xp: (row['xp'] as num?)?.toInt() ?? 0,
+      durationSec: (row['duration_sec'] as num?)?.toInt() ?? 0,
+      score: (row['score'] as num?)?.toDouble(),
+      refId: row['ref_id'] as String?,
+      data: dataRaw == null
+          ? null
+          : Map<String, dynamic>.from(jsonDecode(dataRaw) as Map),
+    );
+  }
 
   @override
   bool get hasCompleteServerHistory => _hasCompleteServerHistory;
@@ -111,12 +207,20 @@ class LocalProgressService implements ProgressService {
   @override
   Stream<List<LearningEvent>> get changes => _changes.stream;
 
-  void _emit() => _changes.add(events);
+  void _emit() {
+    if (!_disposed && !_changes.isClosed) {
+      _changes.add(events);
+    }
+  }
 
   @override
   Future<void> record(LearningEvent event) async {
-    _byId[event.id] = event;
-    _emit();
+    await ready;
+    await _run(() async {
+      await _upsertEvents([event]);
+      _byId[event.id] = event;
+      _emit();
+    });
     await _outbox.enqueue(
       OutboxItem(kind: 'event', id: event.id, payload: event.toJson()),
     );
@@ -127,19 +231,28 @@ class LocalProgressService implements ProgressService {
     Iterable<LearningEvent> events, {
     bool sync = false,
   }) async {
-    for (final e in events) {
-      _byId[e.id] = e;
-      if (sync) {
+    final list = events.toList();
+    if (list.isEmpty) return;
+    await ready;
+    await _run(() async {
+      await _upsertEvents(list);
+      for (final e in list) {
+        _byId[e.id] = e;
+      }
+      _emit();
+    });
+    if (sync) {
+      for (final e in list) {
         await _outbox.enqueue(
           OutboxItem(kind: 'event', id: e.id, payload: e.toJson()),
         );
       }
     }
-    _emit();
   }
 
   @override
   Future<int> pullFromServer({int? days, String? accountId}) async {
+    await ready;
     resetServerHistory();
     var added = 0;
     try {
@@ -186,23 +299,26 @@ class LocalProgressService implements ProgressService {
             await Future<void>.delayed(const Duration(milliseconds: 500));
           }
         }
-        for (final event in page) {
-          final syncedAt = event.syncedAt;
-          if (syncedAt != null &&
-              (latestServerSyncedAt == null ||
-                  syncedAt.isAfter(latestServerSyncedAt))) {
-            latestServerSyncedAt = syncedAt;
+        await _run(() async {
+          await _upsertEvents(page);
+          for (final event in page) {
+            final syncedAt = event.syncedAt;
+            if (syncedAt != null &&
+                (latestServerSyncedAt == null ||
+                    syncedAt.isAfter(latestServerSyncedAt!))) {
+              latestServerSyncedAt = syncedAt;
+            }
+            if (!_byId.containsKey(event.id)) added++;
+            _byId[event.id] = event;
           }
-          if (!_byId.containsKey(event.id)) added++;
-          _byId[event.id] = event;
-        }
+        });
         if (page.length < pageSize) break;
         beforeOccurredAt = page.last.occurredAt;
         beforeId = page.last.id;
       }
       _hasCompleteServerHistory = days == null;
       if (days == null && accountId != null && latestServerSyncedAt != null) {
-        _serverSyncedAtWatermarks[accountId] = latestServerSyncedAt;
+        _serverSyncedAtWatermarks[accountId] = latestServerSyncedAt!;
       }
       _emit();
       return added;
@@ -218,13 +334,27 @@ class LocalProgressService implements ProgressService {
 
   @override
   void clearLocal() {
+    _clearGeneration++;
     _byId.clear();
     _serverSyncedAtWatermarks.clear();
     _hasCompleteServerHistory = false;
     _emit();
+    final helper = _databaseHelper;
+    if (helper != null) {
+      unawaited(
+        _run(() async {
+          final db = await helper.openIfAvailable();
+          if (db == null) return;
+          await db.delete('local_events');
+        }),
+      );
+    }
   }
 
-  void dispose() => _changes.close();
+  void dispose() {
+    _disposed = true;
+    unawaited(_changes.close());
+  }
 }
 
 /// Số liệu tổng hợp tính từ danh sách sự kiện (cùng quy tắc với server
