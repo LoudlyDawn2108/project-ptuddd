@@ -39,8 +39,17 @@ final srsServiceProvider = Provider<SrsService>((ref) {
 
 final srsDueCountProvider = StreamProvider<int>((ref) async* {
   final service = ref.watch(srsServiceProvider);
-  yield await service.dueCount();
-  yield* service.dueCountChanges;
+  final changes = StreamIterator<int>(service.dueCountChanges);
+  try {
+    var nextChange = changes.moveNext();
+    yield await service.dueCount();
+    while (await nextChange) {
+      yield changes.current;
+      nextChange = changes.moveNext();
+    }
+  } finally {
+    await changes.cancel();
+  }
 });
 
 /// Bản giả: coi từ của 2 bài đầu là đã học và tạo đủ ba loại thẻ.
@@ -94,7 +103,8 @@ class FakeSrsService with FakeImplementation implements SrsService {
     for (final w in words) {
       _added[w.key] = w;
     }
-    _dueCountChanges.add(await dueCount());
+    final count = await dueCount();
+    if (!_dueCountChanges.isClosed) _dueCountChanges.add(count);
   }
 
   @override

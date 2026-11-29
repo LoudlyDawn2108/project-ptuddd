@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:chailish/core/contracts/lesson_repository.dart';
 import 'package:chailish/core/contracts/models/learning_event.dart';
@@ -29,7 +30,7 @@ void main() {
 
   late _RecordingOutbox outbox;
   late _RecordingProgress progress;
-  late MemorySrsCardStore store;
+  late SrsCardStore store;
   late LocalSrsService service;
 
   setUp(() {
@@ -125,6 +126,73 @@ void main() {
     expect(await service.dueCount(), 3);
   });
 
+  test('does not record XP if persisting the reviewed card fails', () async {
+    final failingStore = _FailOnNextPutStore();
+    final failingService = LocalSrsService(failingStore, outbox, progress);
+    addTearDown(failingService.dispose);
+    await failingService.addWords([word]);
+    final card = (await failingService.dueCards()).first;
+    failingStore.failNextPut = true;
+
+    await expectLater(
+      failingService.reviewCard(cardId: card.id, quality: 4),
+      throwsStateError,
+    );
+
+    expect(await failingStore.get(card.id), card);
+    expect(outbox.items, isEmpty);
+    expect(progress.events, isEmpty);
+  });
+
+  test(
+    'does not emit due count if the service closes while counting',
+    () async {
+      final deferredStore = _DeferredAllStore();
+      final deferredService = LocalSrsService(deferredStore, outbox, progress);
+      final adding = deferredService.addWords([word]);
+
+      await deferredStore.allRequested.future;
+      deferredService.dispose();
+      await deferredStore.completeAll();
+      await expectLater(adding, completes);
+    },
+  );
+
+  test('fake service does not emit after closing during addWords', () async {
+    final lessons = _DeferredLessonRepository();
+    final fake = FakeSrsService(lessons);
+    final adding = fake.addWords([word]);
+
+    await lessons.requested.future;
+    fake.dispose();
+    lessons.complete([]);
+    await expectLater(adding, completes);
+  });
+
+  test(
+    'due count stream subscribes before awaiting its initial count',
+    () async {
+      final fake = _DelayedCountSrsService();
+      final container = ProviderContainer(
+        overrides: [srsServiceProvider.overrideWithValue(fake)],
+      );
+      final values = <int>[];
+      final subscription = container.listen(srsDueCountProvider, (_, next) {
+        next.whenData(values.add);
+      });
+
+      await fake.countRequested.future;
+      fake.emit(5);
+      fake.completeCount(3);
+      await pumpEventQueue();
+
+      expect(values, [3, 5]);
+      subscription.close();
+      container.dispose();
+      await fake.dispose();
+    },
+  );
+
   test('fake review failure is returned as a Future error', () async {
     final fake = FakeSrsService(_EmptyLessonRepository());
     addTearDown(fake.dispose);
@@ -212,6 +280,113 @@ class _RecordingProgress implements ProgressService {
   }
 
   void dispose() => _changes.close();
+}
+
+class _FailOnNextPutStore implements SrsCardStore {
+  final _inner = MemorySrsCardStore();
+  bool failNextPut = false;
+
+  @override
+  Future<SrsCard?> get(String id) => _inner.get(id);
+
+  @override
+  Future<SrsCard?> getByWordAndType(String wordKey, SrsCardType type) =>
+      _inner.getByWordAndType(wordKey, type);
+
+  @override
+  Future<List<SrsCard>> all() => _inner.all();
+
+  @override
+  Future<void> put(SrsCard card) async {
+    if (failNextPut) {
+      failNextPut = false;
+      throw StateError('store failed');
+    }
+    await _inner.put(card);
+  }
+}
+
+class _DeferredAllStore implements SrsCardStore {
+  final _inner = MemorySrsCardStore();
+  final allRequested = Completer<void>();
+  final _pendingAll = Completer<List<SrsCard>>();
+
+  @override
+  Future<SrsCard?> get(String id) => _inner.get(id);
+
+  @override
+  Future<SrsCard?> getByWordAndType(String wordKey, SrsCardType type) =>
+      _inner.getByWordAndType(wordKey, type);
+
+  @override
+  Future<List<SrsCard>> all() {
+    if (!allRequested.isCompleted) allRequested.complete();
+    return _pendingAll.future;
+  }
+
+  @override
+  Future<void> put(SrsCard card) => _inner.put(card);
+
+  Future<void> completeAll() async {
+    _pendingAll.complete(await _inner.all());
+  }
+}
+
+class _DeferredLessonRepository implements LessonRepository {
+  final requested = Completer<void>();
+  final _lessons = Completer<List<Lesson>>();
+
+  void complete(List<Lesson> lessons) => _lessons.complete(lessons);
+
+  @override
+  Future<List<Lesson>> lessons() {
+    if (!requested.isCompleted) requested.complete();
+    return _lessons.future;
+  }
+
+  @override
+  Future<Lesson?> lessonById(int id) async => null;
+
+  @override
+  Future<Lesson?> lessonByCode(String code) async => null;
+}
+
+class _DelayedCountSrsService implements SrsService {
+  final countRequested = Completer<void>();
+  final _initialCount = Completer<int>();
+  final _changes = StreamController<int>.broadcast();
+
+  void emit(int value) => _changes.add(value);
+  void completeCount(int value) => _initialCount.complete(value);
+
+  @override
+  Stream<int> get dueCountChanges => _changes.stream;
+
+  @override
+  Future<int> dueCount() {
+    if (!countRequested.isCompleted) countRequested.complete();
+    return _initialCount.future;
+  }
+
+  @override
+  Future<List<Word>> dueWords({int limit = 20}) async =>
+      throw UnimplementedError();
+
+  @override
+  Future<List<SrsCard>> dueCards({int limit = 20}) async =>
+      throw UnimplementedError();
+
+  @override
+  Future<void> addWords(Iterable<Word> words) async =>
+      throw UnimplementedError();
+
+  @override
+  Future<SrsCard> reviewCard({
+    required String cardId,
+    required int quality,
+  }) async => throw UnimplementedError();
+
+  Future<void> dispose() => _changes.close();
 }
 
 class _EmptyLessonRepository implements LessonRepository {

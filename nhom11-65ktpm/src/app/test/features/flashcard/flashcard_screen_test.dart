@@ -10,6 +10,7 @@ import 'package:chailish/core/contracts/outbox.dart';
 import 'package:chailish/core/contracts/progress_service.dart';
 import 'package:chailish/core/contracts/speech_services.dart';
 import 'package:chailish/core/contracts/srs_service.dart';
+import 'package:chailish/core/widgets/glass.dart';
 import 'package:chailish/features/flashcard/data/local_srs_service.dart';
 import 'package:chailish/features/flashcard/data/srs_card_store.dart';
 import 'package:chailish/features/flashcard/presentation/flashcard_providers.dart';
@@ -112,6 +113,104 @@ void main() {
     harness.dispose();
   });
 
+  testWidgets('shows a spinner and no audio choices while words are loading', (
+    tester,
+  ) async {
+    final harness = _Harness();
+    await harness.store.put(_audioCard(word, 'loading-audio-card'));
+    final pendingChoices = Completer<List<Word>>();
+
+    await _mount(
+      tester,
+      harness,
+      wordChoicesFuture: pendingChoices.future,
+      settle: false,
+    );
+    for (var i = 0; i < 4; i++) {
+      await tester.pump();
+    }
+
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(find.text('Nghe phát âm'), findsNothing);
+    expect(find.byKey(ValueKey('flashcard-option-${word.key}')), findsNothing);
+    expect(find.text('Dễ · 5'), findsNothing);
+
+    pendingChoices.complete([word, distractor]);
+    await tester.pumpAndSettle();
+    expect(find.text('Nghe phát âm'), findsOneWidget);
+    expect(
+      find.byKey(ValueKey('flashcard-option-${word.key}')),
+      findsOneWidget,
+    );
+    harness.dispose();
+  });
+
+  testWidgets('shuffles distractors before limiting audio choices', (
+    tester,
+  ) async {
+    final candidates = [
+      word,
+      distractor,
+      for (var index = 0; index < 8; index++)
+        Word(
+          code: 'candidate-$index',
+          hanzi: '词$index',
+          pinyin: 'ci2',
+          meaningVi: 'từ $index',
+          lessonCode: 'hsk1-greetings-01',
+        ),
+    ];
+    final visibleSets = <String>{};
+
+    for (var index = 0; index < 8; index++) {
+      final harness = _Harness()..wordChoices.addAll(candidates);
+      await harness.store.put(_audioCard(word, 'seeded-audio-card-$index'));
+      await _mount(tester, harness);
+
+      final visibleKeys = [
+        for (final candidate in candidates)
+          if (find
+              .byKey(ValueKey('flashcard-option-${candidate.key}'))
+              .evaluate()
+              .isNotEmpty)
+            candidate.key,
+      ]..sort();
+      expect(visibleKeys, hasLength(4));
+      expect(visibleKeys, contains(word.key));
+      visibleSets.add(visibleKeys.join('|'));
+      harness.dispose();
+    }
+
+    expect(visibleSets.length, greaterThan(1));
+  });
+
+  testWidgets('does not allow easy ratings after a wrong audio answer', (
+    tester,
+  ) async {
+    final harness = _Harness()..wordChoices.addAll([word, distractor]);
+    await harness.store.put(_audioCard(word, 'wrong-audio-card'));
+    await _mount(tester, harness);
+
+    await tester.tap(find.text(distractor.hanzi));
+    await tester.pumpAndSettle();
+    await _expectHighRatingsDisabled(tester);
+    harness.dispose();
+  });
+
+  testWidgets('does not allow easy ratings after a wrong pinyin answer', (
+    tester,
+  ) async {
+    final harness = _Harness();
+    await harness.store.put(SrsCard.newForWord(word, SrsCardType.pinyinWrite));
+    await _mount(tester, harness);
+
+    await tester.enterText(find.byType(TextField), distractor.hanzi);
+    await tester.tap(find.text('Kiểm tra'));
+    await tester.pumpAndSettle();
+    await _expectHighRatingsDisabled(tester);
+    harness.dispose();
+  });
+
   testWidgets('refreshes cards after a lesson adds new words', (tester) async {
     final harness = _Harness();
     await _mount(tester, harness);
@@ -151,20 +250,68 @@ void main() {
   });
 }
 
-Future<void> _mount(WidgetTester tester, _Harness harness) async {
+Future<void> _mount(
+  WidgetTester tester,
+  _Harness harness, {
+  Future<List<Word>>? wordChoicesFuture,
+  bool settle = true,
+}) async {
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
         srsServiceProvider.overrideWithValue(harness.service),
         ttsServiceProvider.overrideWithValue(harness.tts),
-        flashcardWordChoicesProvider.overrideWith(
-          (ref) async => harness.wordChoices,
-        ),
+        flashcardWordChoicesProvider.overrideWith((ref) {
+          return wordChoicesFuture ?? Future.value(harness.wordChoices);
+        }),
       ],
       child: const MaterialApp(home: FlashcardScreen()),
     ),
   );
-  await tester.pumpAndSettle();
+  if (settle) {
+    await tester.pumpAndSettle();
+  } else {
+    await tester.pump();
+  }
+}
+
+SrsCard _audioCard(Word target, String id) {
+  final now = DateTime(2026, 1, 1);
+  return SrsCard(
+    id: id,
+    word: target,
+    cardType: SrsCardType.audioHanzi,
+    easeFactor: 2.5,
+    intervalDays: 0,
+    repetitions: 0,
+    lapses: 0,
+    dueAt: now,
+    lastReviewedAt: null,
+    updatedAt: now,
+  );
+}
+
+Future<void> _expectHighRatingsDisabled(WidgetTester tester) async {
+  await tester.scrollUntilVisible(
+    find.text('Dễ · 5'),
+    120,
+    scrollable: find
+        .descendant(
+          of: find.byType(FlashcardScreen),
+          matching: find.byType(Scrollable),
+        )
+        .first,
+  );
+  for (final label in ['Tốt · 4', 'Dễ · 5']) {
+    final button = tester.widget<GlassButton>(
+      find.widgetWithText(GlassButton, label),
+    );
+    expect(button.onPressed, isNull, reason: '$label must be disabled');
+  }
+  final hardButton = tester.widget<GlassButton>(
+    find.widgetWithText(GlassButton, 'Khó · 2–3'),
+  );
+  expect(hardButton.onPressed, isNotNull);
 }
 
 class _Harness {

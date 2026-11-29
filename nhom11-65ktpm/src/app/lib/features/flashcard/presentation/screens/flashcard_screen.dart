@@ -121,6 +121,11 @@ class _FlashcardScreenState extends ConsumerState<FlashcardScreen>
               onPressed: () => ref.invalidate(flashcardWordChoicesProvider),
             ),
           )
+        else if (wordChoices?.isLoading ?? false)
+          const Padding(
+            padding: EdgeInsets.all(32),
+            child: Center(child: CircularProgressIndicator()),
+          )
         else
           _practiceCard(card, cards, wordChoices?.value ?? const []),
         if (canRate) ...[
@@ -371,8 +376,10 @@ class _FlashcardScreenState extends ConsumerState<FlashcardScreen>
         distractorsByKey.putIfAbsent(candidate.wordKey, () => candidate.word);
       }
     }
-    final choices = <Word>[current.word, ...distractorsByKey.values.take(3)];
-    choices.shuffle(math.Random(current.id.hashCode));
+    final random = math.Random(current.id.hashCode);
+    final distractors = distractorsByKey.values.toList()..shuffle(random);
+    final choices = <Word>[current.word, ...distractors.take(3)]
+      ..shuffle(random);
     return choices;
   }
 
@@ -404,7 +411,10 @@ class _FlashcardScreenState extends ConsumerState<FlashcardScreen>
           GlassButton(
             label: choice.label,
             icon: choice.icon,
-            onPressed: _isReviewing ? null : () => _rate(card, choice.quality),
+            onPressed: _isReviewing ||
+                    (_answerCorrect == false && choice.quality > 3)
+                ? null
+                : () => _rate(card, choice.quality),
           ),
       ],
     );

@@ -104,28 +104,42 @@ class LocalSrsService implements SrsService {
       reviewedAt: reviewedAt,
     );
 
-    await _outbox.enqueue(
-      OutboxItem(
-        kind: 'srs_card',
-        id: updated.id,
-        payload: updated.toJson(),
-      ),
-    );
-    await _progress.record(
-      LearningEvent(
-        type: LearningEventType.srsReview,
-        xp: 1,
-        refId: updated.wordKey,
-        data: {'quality': quality, 'card_type': updated.cardType.wire},
-      ),
-    );
     await _store.put(updated);
-    await _emitDueCount();
+    try {
+      await _outbox.enqueue(
+        OutboxItem(
+          kind: 'srs_card',
+          id: updated.id,
+          payload: updated.toJson(),
+        ),
+      );
+      await _emitDueCount();
+      await _progress.record(
+        LearningEvent(
+          type: LearningEventType.srsReview,
+          xp: 1,
+          refId: updated.wordKey,
+          data: {'quality': quality, 'card_type': updated.cardType.wire},
+        ),
+      );
+    } catch (error, stackTrace) {
+      try {
+        await _store.put(card);
+        await _emitDueCount();
+      } catch (rollbackError, rollbackStackTrace) {
+        Error.throwWithStackTrace(
+          StateError('Review failed ($error); restoring the card also failed ($rollbackError).'),
+          rollbackStackTrace,
+        );
+      }
+      Error.throwWithStackTrace(error, stackTrace);
+    }
     return updated;
   }
 
   Future<void> _emitDueCount() async {
-    _dueCountChanges.add(await dueCount());
+    final count = await dueCount();
+    if (!_dueCountChanges.isClosed) _dueCountChanges.add(count);
   }
 
   static DateTime _dateOnly(DateTime value) =>
