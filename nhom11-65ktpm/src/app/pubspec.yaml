@@ -75,6 +75,7 @@ flutter:
   # (chạy scripts/sync_dev_data.sh sau khi sửa data/; CI báo lỗi nếu hai nơi lệch nhau).
   assets:
     - assets/data/
+    - assets/data/quizzes/
     - assets/dev/lessons/hsk1/
     - assets/dev/lessons/hsk2/
 

@@ -14,6 +14,7 @@ Tài liệu này chốt **định dạng dữ liệu** và **interface** mà cá
 6. [Nét chữ Hán](#6-nét-chữ-hán)
 7. [Outbox (đồng bộ offline)](#7-outbox-đồng-bộ-offline)
 8. [Người dùng và đăng nhập](#8-người-dùng-và-đăng-nhập)
+9. [Định dạng câu hỏi Kiểm tra đầu vào & Cuối chặng](#9-định-dạng-câu-hỏi-kiểm-tra-đầu-vào--cuối-chặng)
 
 ---
 
@@ -258,3 +259,105 @@ Thẻ SRS gửi payload theo tên cột của `srs_cards`: `id`, `word_key`, `le
 - API có sẵn (#6): `POST /api/auth/register | login | refresh | logout | forgot-password | reset-password`, `GET /api/me`.
 - App: `authRepositoryProvider` có `login`, `register`, `logout`, `currentUser`; `currentUserProvider` trả `UserProfile?`. Sau khi đăng nhập/đăng xuất gọi `ref.invalidate(currentUserProvider)`.
 - Tài khoản dev (`python -m scripts.seed_dev`): `demo@chailish.dev` (có 30 ngày học, tiến độ lộ trình, thẻ SRS) và `new@chailish.dev` (mới tinh), mật khẩu `Demo12345`. Đăng nhập nhanh bằng menu dev.
+
+---
+
+## 9. Định dạng câu hỏi Kiểm tra đầu vào & Cuối chặng
+
+Dùng **chung** cho Kiểm tra đầu vào (#30) và Kiểm tra cuối chặng (#32).
+
+- **Nguồn dữ liệu đầu vào:** `nhom11-65ktpm/data/quizzes/placement.json` (bản sao đóng gói trong app: `src/app/assets/data/quizzes/placement.json`).
+- **Model Dart dùng chung:** `QuizQuestion`, `QuizQuestionType`, `QuizLevel` trong `src/app/lib/core/contracts/models/quiz.dart` (export qua `contracts.dart`).
+
+```json
+{
+  "schemaVersion": 1,
+  "questions": [
+    {
+      "id": "pl-pinyin-01",
+      "type": "listen_choice",
+      "level": "PINYIN",
+      "promptVi": "Nghe và chọn âm tiết đúng thanh điệu:",
+      "hanzi": null,
+      "pinyin": null,
+      "ttsText": "妈",
+      "options": ["mā", "má", "mǎ", "mà"],
+      "correctIndex": 0,
+      "explanationVi": "Thanh 1 (ā) đọc cao và đều: mā (mẹ)."
+    }
+  ]
+}
+```
+
+### Bốn loại câu hỏi (`type`)
+
+| `type` | Mô tả | Trường hiển thị chính |
+|---|---|---|
+| `listen_choice` | Nghe TTS (`ttsText`) và chọn đáp án đúng (Pinyin, chữ Hán hoặc nghĩa). | `ttsText` (bắt buộc khác rỗng), `options` (4 lựa chọn) |
+| `read_tf` | Đọc câu / phát biểu chữ Hán và chọn Đúng hoặc Sai. | `hanzi`, `pinyin` (tùy chọn), `options` (`["Đúng", "Sai"]`) |
+| `hanzi_pinyin` | Nhìn chữ Hán chọn Pinyin đúng (hoặc ngược lại). | `hanzi`, `options` (4 lựa chọn) |
+| `fill_blank` | Chọn từ thích hợp điền vào chỗ trống `____` trong câu. | `hanzi` (chứa `____`), `pinyin` (tùy chọn), `options` (4 lựa chọn) |
+
+### Quy ước các trường
+
+| Trường | Kiểu | Bắt buộc | Ghi chú |
+|---|---|---|---|
+| `id` | `string` | Có | Mã câu hỏi duy nhất (vd. `pl-pinyin-01`, `stage-hsk1-01`). |
+| `type` | `string` | Có | Một trong: `listen_choice`, `read_tf`, `hanzi_pinyin`, `fill_blank`. |
+| `level` | `string` | Có | Một trong: `PINYIN`, `HSK1`, `HSK2`. |
+| `promptVi` | `string` | Có | Yêu cầu câu hỏi bằng tiếng Việt. |
+| `hanzi` | `string \| null` | Không | Chữ Hán hoặc câu chứa chỗ trống `____`. |
+| `pinyin` | `string \| null` | Không | Phiên âm Pinyin đi kèm (để `null` nếu đang hỏi nhận diện Pinyin). |
+| `ttsText` | `string \| null` | Không | Văn bản tiếng Trung để đọc qua `TtsService` (`ttsServiceProvider`). Bắt buộc khác rỗng với `listen_choice`. |
+| `options` | `string[]` | Có | Danh sách phương án trả lời (ít nhất 2 phương án). |
+| `correctIndex` | `int` | Có | Chỉ số (0-based) phương án đúng trong `options` (`0 <= correctIndex < options.length`). |
+| `explanationVi` | `string` | Có | Giải thích ngắn gọn bằng tiếng Việt hiển thị sau khi người học chọn đáp án. |
+
+### API Kiểm tra đầu vào (#30)
+
+`POST /api/placement-test` (Bearer token):
+
+```json
+{
+  "answers": [
+    { "question_id": "pl-pinyin-01", "selected_index": 0 }
+  ],
+  "breakdown": {
+    "pinyin_correct": 4, "pinyin_total": 5,
+    "hsk1_correct": 4, "hsk1_total": 5,
+    "hsk2_correct": 2, "hsk2_total": 5
+  },
+  "score": 66.7,
+  "duration_sec": 180,
+  "event_id": "6f1c…-uuid-v4"
+}
+```
+
+Gửi tối thiểu một trong `answers`, `breakdown` hoặc `score`. Server chấm / kiểm tra kết quả, gán `user.level` (`beginner` | `HSK1` | `HSK2`), đặt `user.placement_done = true`, mở khóa các `PathNode` tương ứng trong `user_path_progress`, ghi sự kiện `placement_completed` qua `record_events()`, và trả về:
+
+```json
+{
+  "assigned_level": "HSK1",
+  "score": 66.7,
+  "correct_count": 10,
+  "total_questions": 15,
+  "breakdown": {
+    "pinyin_correct": 4, "pinyin_total": 5,
+    "hsk1_correct": 4, "hsk1_total": 5,
+    "hsk2_correct": 2, "hsk2_total": 5
+  },
+  "unlocked_count": 4,
+  "placement_done": true,
+  "starting_node": {
+    "id": 4,
+    "title": "Thời gian trong ngày",
+    "order_index": 4,
+    "node_type": "lesson",
+    "lesson_id": 4,
+    "stage_id": 1,
+    "stage_code": "hsk1-stage-1",
+    "stage_title": "HSK 1 - Khởi động",
+    "stage_level": "HSK1"
+  }
+}
+```
