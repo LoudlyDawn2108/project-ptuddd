@@ -9,7 +9,7 @@ import '../../../../core/widgets/glass.dart';
 import '../controllers/pronunciation_controller.dart';
 
 /// Màn hình luyện phát âm và xem phản hồi chi tiết chuẩn Liquid Glass UI.
-/// Chủ sở hữu: Khánh (#15)
+/// Chủ sở hữu: Khanh (#15)
 class PronunciationPracticeScreen extends ConsumerStatefulWidget {
   final String targetHanzi;
   final String targetPinyin;
@@ -31,6 +31,8 @@ class PronunciationPracticeScreen extends ConsumerStatefulWidget {
 }
 
 class _PronunciationPracticeScreenState extends ConsumerState<PronunciationPracticeScreen> {
+  int _errorSnackToken = 0;
+
   @override
   void initState() {
     super.initState();
@@ -187,6 +189,38 @@ class _PronunciationPracticeScreenState extends ConsumerState<PronunciationPract
             ),
           ),
         );
+      } else if (!next.permissionDenied &&
+          next.errorMessage != null &&
+          next.errorMessage != prev?.errorMessage) {
+        // Lỗi khác (ví dụ thiếu gói nhận dạng tiếng Trung #11).
+        // Snackbar đóng (tự tắt hoặc bấm "Đã hiểu") thì xoá lỗi khỏi state,
+        // để lần bấm micro sau gặp lại đúng lỗi này vẫn hiện thông báo.
+        final messenger = ScaffoldMessenger.of(context);
+        // Token riêng cho snackbar lỗi: chỉ khi CHÍNH màn này thay bằng snackbar lỗi mới thì
+        // snackbar cũ mới không xoá lỗi. Snackbar khác (vd. báo quyền micro) đè lên thì vẫn xoá.
+        final token = ++_errorSnackToken;
+        messenger.hideCurrentSnackBar();
+        messenger.showSnackBar(
+          SnackBar(
+            content: Text(next.errorMessage!),
+            backgroundColor: AppColors.warningOrange,
+            behavior: SnackBarBehavior.floating,
+            duration: const Duration(seconds: 8),
+            // SnackBar có action mặc định không tự tắt; ở đây muốn tự tắt sau 8 giây.
+            persist: false,
+            action: SnackBarAction(
+              label: 'Đã hiểu',
+              textColor: Colors.white,
+              onPressed: () {},
+            ),
+          ),
+        ).closed.then((_) {
+          // Đã được thay bằng snackbar lỗi mới hơn: lỗi mới đang hiện, không được xoá khỏi state.
+          if (token != _errorSnackToken || !mounted) return;
+          if (ref.read(pronunciationControllerProvider).errorMessage == next.errorMessage) {
+            controller.dismissError();
+          }
+        });
       }
     });
 

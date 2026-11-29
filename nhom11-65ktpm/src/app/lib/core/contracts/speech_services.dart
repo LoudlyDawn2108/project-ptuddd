@@ -11,7 +11,7 @@ import 'fake_implementation.dart';
 import 'lesson_repository.dart';
 import 'models/pronunciation.dart';
 
-// ─────────────────────────────────────────────── TTS · Chủ sở hữu: Khánh (#12)
+// ─────────────────────────────────────────────── TTS · Chủ sở hữu: Khanh (#12)
 
 /// Đọc mẫu tiếng Trung. Dùng ở: Phát âm (#15), Từ vựng (#19), Flashcard (#20),
 /// Kiểm tra nghe (#32), Trợ lý AI (#9).
@@ -30,7 +30,7 @@ final ttsServiceProvider = Provider<TtsService>((ref) {
   return tts;
 });
 
-/// Bản thật tối thiểu (flutter_tts, zh-CN). Khánh hoàn thiện ở #12: chọn giọng,
+/// Bản thật tối thiểu (flutter_tts, zh-CN). Khanh hoàn thiện ở #12: chọn giọng,
 /// chuẩn hoá văn bản, đúng tốc độ 1.0x / 0.7x trên cả Android và iOS.
 class FlutterTtsService implements TtsService {
   final FlutterTts _tts = FlutterTts();
@@ -116,7 +116,7 @@ class FlutterTtsService implements TtsService {
   }
 }
 
-// ─────────────────────────────── Nhận dạng giọng nói · Chủ sở hữu: Khánh (#11)
+// ─────────────────────────────── Nhận dạng giọng nói · Chủ sở hữu: Khanh (#11)
 
 /// Nhận dạng giọng nói zh-CN thành chữ (Trợ lý AI #9, Phát âm #15).
 abstract class SpeechRecognizer {
@@ -137,10 +137,92 @@ final speechRecognizerProvider = Provider<SpeechRecognizer>((ref) {
   return speech;
 });
 
+/// Lỗi `SpeechRecognizer.listen` báo qua `onError` khi máy không có gói nhận dạng tiếng Trung (#11).
+/// Màn luyện so sánh đúng chuỗi này để hiện hướng dẫn cài gói.
+const String kMissingChineseSpeechPack =
+    'Máy chưa cài gói nhận dạng giọng nói tiếng Trung (中文 普通话). '
+    'Vào Cài đặt → Ngôn ngữ → Nhận dạng giọng nói (Google) để tải gói tiếng Trung, rồi thử lại.';
+
+/// Mã lỗi Android SpeechRecognizer khi máy không có / chưa tải ngôn ngữ đang yêu cầu.
+@visibleForTesting
+const Set<String> kSpeechLanguageUnavailableErrors = {
+  'error_language_unavailable',
+  'error_language_not_supported',
+};
+
+/// Chọn locale tiếng Trung trong danh sách máy hỗ trợ (#11).
+/// Trả `null` khi danh sách có dữ liệu nhưng không có `zh`/`cmn`: máy thiếu gói tiếng Trung.
+/// Danh sách rỗng (một số máy không liệt kê) thì vẫn thử `zh-CN`.
+@visibleForTesting
+String? pickChineseLocale(List<String> localeIds) {
+  if (localeIds.isEmpty) return 'zh-CN';
+  String? firstZh;
+  for (final id in localeIds) {
+    final l = id.toLowerCase().replaceAll('_', '-');
+    if (l == 'zh-cn' || l.startsWith('cmn-hans')) return id;
+    if (firstZh == null && (l.startsWith('zh') || l.startsWith('cmn'))) firstZh = id;
+  }
+  return firstZh;
+}
+
+/// Kiểm tra máy có gói nhận dạng tiếng Trung không (#11), tách riêng để test được.
+/// - Lần kiểm tra đầu chạy nền từ [start]; lần `listen` đầu tiên chờ nó tối đa [timeout],
+///   sau đó bỏ đi để các lần bấm mic sau không phải chờ lại.
+/// - Khi đang báo thiếu gói, mỗi lần [isMissing] được gọi sẽ kiểm tra lại: người dùng cài gói
+///   xong quay lại app bấm mic là dùng được ngay, không phải tắt hẳn app.
+@visibleForTesting
+class ChineseLocaleGate {
+  ChineseLocaleGate(this._fetchLocaleIds, {this.timeout = const Duration(milliseconds: 1500)});
+
+  final Future<List<String>> Function() _fetchLocaleIds;
+  final Duration timeout;
+  String locale = 'zh-CN';
+  bool _missing = false;
+  Future<void>? _firstCheck;
+  // Tăng mỗi lần bắt đầu kiểm tra hoặc markMissing(): kết quả của lượt kiểm tra cũ (còn đang
+  // chạy) không được ghi đè trạng thái mới hơn.
+  int _generation = 0;
+
+  void start() => _firstCheck = _check();
+
+  /// Recognizer báo thiếu ngôn ngữ khi đang nghe (lần kiểm tra đầu chưa kịp xong, hoặc máy
+  /// liệt kê zh nhưng chưa tải gói): đánh dấu thiếu để lần bấm mic sau kiểm tra lại.
+  void markMissing() {
+    _generation++;
+    _firstCheck = null;
+    _missing = true;
+  }
+
+  Future<void> _check() async {
+    final gen = ++_generation;
+    try {
+      final ids = await _fetchLocaleIds();
+      if (gen != _generation) return; // đã có markMissing() hoặc lượt kiểm tra mới hơn
+      final zh = pickChineseLocale(ids);
+      _missing = zh == null;
+      if (zh != null) locale = zh;
+      if (_missing) debugPrint('STT: không có locale zh/cmn trong $ids');
+    } catch (_) {}
+  }
+
+  Future<bool> isMissing() async {
+    final first = _firstCheck;
+    if (first != null) {
+      _firstCheck = null;
+      await first.timeout(timeout, onTimeout: () {});
+    } else if (_missing) {
+      await _check().timeout(timeout, onTimeout: () {});
+    }
+    return _missing;
+  }
+}
+
 class SpeechToTextRecognizer implements SpeechRecognizer {
   final SpeechToText _speech = SpeechToText();
   bool _ready = false;
-  String _cachedLocale = 'zh-CN';
+  late final ChineseLocaleGate _localeGate = ChineseLocaleGate(
+    () async => (await _speech.locales()).map((l) => l.localeId).toList(),
+  );
   void Function(String error)? _currentOnError;
 
   @override
@@ -150,21 +232,22 @@ class SpeechToTextRecognizer implements SpeechRecognizer {
       _ready = await _speech.initialize(
         onError: (e) {
           debugPrint('STT error: ${e.errorMsg} permanent: ${e.permanent}');
+          if (kSpeechLanguageUnavailableErrors.contains(e.errorMsg)) {
+            // Lần bấm mic đầu: locales() trả về chậm hơn 1,5 s nên đã nghe bằng zh-CN dù máy
+            // thiếu gói. Hiện hướng dẫn cài gói ngay thay vì đợi lần bấm thứ hai.
+            _localeGate.markMissing();
+            _currentOnError?.call(kMissingChineseSpeechPack);
+            return;
+          }
           _currentOnError?.call(e.errorMsg);
         },
         onStatus: (s) => debugPrint('STT status: $s'),
       );
       if (_ready) {
-        _cachedLocale = 'zh-CN';
         // Truy vấn danh sách locale bất đồng bộ ở background, không chờ chặn main thread
         // giúp triệt tiêu độ trễ 2-3s và buffer underrun gây nổ rè trên máy ảo
-        _speech.locales().then((locales) {
-          final zhLocale = locales.firstWhere(
-            (l) => l.localeId.toLowerCase().startsWith('zh') || l.localeId.toLowerCase().startsWith('cmn'),
-            orElse: () => locales.isNotEmpty ? locales.first : LocaleName('zh-CN', 'Chinese'),
-          );
-          _cachedLocale = zhLocale.localeId;
-        }).catchError((_) {});
+        // Không có locale zh/cmn thì đánh dấu thiếu gói, KHÔNG lặng lẽ dùng locale khác (#11).
+        _localeGate.start();
       }
     } catch (e) {
       debugPrint('STT initialize exception: $e');
@@ -185,6 +268,12 @@ class SpeechToTextRecognizer implements SpeechRecognizer {
       return;
     }
 
+    // Lần đầu chờ kết quả kiểm tra locale tối đa 1.5s; đang thiếu gói thì kiểm tra lại.
+    if (await _localeGate.isMissing()) {
+      onError?.call(kMissingChineseSpeechPack);
+      return;
+    }
+
     try {
       await _speech.listen(
         onResult: (SpeechRecognitionResult result) => onResult(result.recognizedWords, result.finalResult),
@@ -195,7 +284,7 @@ class SpeechToTextRecognizer implements SpeechRecognizer {
               }
             : null,
         listenOptions: SpeechListenOptions(
-          localeId: _cachedLocale,
+          localeId: _localeGate.locale,
           partialResults: true,
           cancelOnError: false,
           listenMode: ListenMode.dictation,
@@ -218,7 +307,7 @@ class SpeechToTextRecognizer implements SpeechRecognizer {
   }
 }
 
-// ─────────────────────────────────────────── Ghi âm · Chủ sở hữu: Khánh (#11)
+// ─────────────────────────────────────────── Ghi âm · Chủ sở hữu: Khanh (#11)
 
 enum RecorderState { idle, recording, processing, done }
 
@@ -279,7 +368,7 @@ class FakeVoiceRecorder with FakeImplementation implements VoiceRecorder {
   }
 }
 
-// ──────────────────────────────────────────────── Pinyin · Chủ sở hữu: Khánh (#12)
+// ──────────────────────────────────────────────── Pinyin · Chủ sở hữu: Khanh (#12)
 
 /// Đổi chữ Hán sang Pinyin có dấu.
 abstract class PinyinService {
