@@ -27,6 +27,7 @@ class LearningEvent {
   final String id;
   final LearningEventType type;
   final DateTime occurredAt;
+  final DateTime? syncedAt;
   final int xp;
   final int durationSec;
 
@@ -41,6 +42,7 @@ class LearningEvent {
     String? id,
     required this.type,
     DateTime? occurredAt,
+    this.syncedAt,
     this.xp = 0,
     this.durationSec = 0,
     this.score,
@@ -65,6 +67,9 @@ class LearningEvent {
     id: j['id'] as String,
     type: LearningEventType.fromWire(j['type'] as String),
     occurredAt: DateTime.parse(j['occurred_at'] as String).toLocal(),
+    syncedAt: (j['synced_at'] as String?) == null
+        ? null
+        : DateTime.parse(j['synced_at'] as String).toLocal(),
     xp: j['xp'] as int? ?? 0,
     durationSec: j['duration_sec'] as int? ?? 0,
     score: (j['score'] as num?)?.toDouble(),

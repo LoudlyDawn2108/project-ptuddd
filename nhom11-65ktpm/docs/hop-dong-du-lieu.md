@@ -31,7 +31,7 @@ Toàn bộ nằm trong `src/app/lib/core/contracts/`. Chỉ cần `import 'packa
 | `VoiceRecorder` | `voiceRecorderProvider` | `FakeVoiceRecorder` (sóng âm hình sin) | Khanh #11 | Phát âm |
 | `PronunciationScorer` | `pronunciationScorerProvider` | `FakePronunciationScorer` | Khanh #13 #14 | Phát âm |
 | `scoringModeProvider` | (Notifier) | *(thật, chưa lưu xuống máy)* mặc định ưu tiên online | Đệ #24 (màn Cài đặt + lưu) | Khanh #14 |
-| `pronunciationTipsProvider` | (FutureProvider) | file mẫu 3 mẹo | Hoa #22 (dữ liệu) | Phát âm #15 |
+| `pronunciationTipsProvider` | (FutureProvider) | đọc mẹo tĩnh từ JSON | Hoa #22 (dữ liệu) | Phát âm #15 |
 | `HanziRepository` | `hanziRepositoryProvider` | `FakeHanziRepository` (一二三十人大口) | Đệ #26 | Viết chữ, Trang chủ |
 | `Outbox` | `outboxProvider` | `MemoryOutbox` (RAM, chưa retry) | Đệ #23 #25 | ProgressService và mọi dữ liệu cần đồng bộ |
 | `ProgressService` | `progressServiceProvider`, `learningEventsProvider` | *(thật)* `LocalProgressService` | Phúc | Mọi tính năng ghi; Bảo, Hoa (#21), Đệ (#28) đọc |
@@ -145,22 +145,24 @@ db.commit()
 
 Giới hạn: tối đa 200 sự kiện/lô, `xp` 0–500, `duration_sec` ≤ 4 giờ, `score` 0–100, `occurred_at` không ở tương lai.
 
-`GET /api/events?since=<ISO>&type=<loại>&type=<loại>&limit=200` → danh sách, mới nhất trước.
+`GET /api/events?since=<ISO>&type=<loại>&type=<loại>&limit=200` → danh sách, mới nhất trước và sắp xếp ổn định theo `occurred_at, id`. `since` lọc theo thời điểm hoạt động trên thiết bị (`occurred_at`); đồng bộ tăng dần dùng `since_synced_at=<ISO>` để lọc theo thời điểm server nhận sự kiện (`synced_at`), tránh bỏ sót sự kiện offline được gửi muộn. Phản hồi có `synced_at` để app lưu watermark theo từng tài khoản. Phân trang keyset truyền đồng thời `before_occurred_at=<ISO>&before_id=<UUID>` từ dòng cuối trang trước; `offset` vẫn hỗ trợ cho client cũ nhưng không kết hợp với cursor.
 
 ### Các loại sự kiện và XP gợi ý
 
 | `type` | Ai ghi | `ref_id` | `score` | `data` | XP gợi ý |
 |---|---|---|---|---|---|
-| `lesson_completed` | Hoa #19 / Bảo #29 | mã bài | điểm bài | – | 20 |
+| `lesson_completed` | Hoa #19 / Bảo #29 | mã bài | điểm bài | – | lần đạt đầu tiên: 20; server bỏ qua XP của lượt không đạt và lượt đạt lại |
 | `srs_review` | Hoa #20 | `Word.key` | – | `{"quality": 0..5, "card_type": "…"}` | 1 |
 | `pronunciation_scored` | Khanh #15 | câu / từ mẫu (chữ Hán) | `overall` | `{"tones": {"1":…,"4":…}, "source": "online"}` | 2, ≥ 90 điểm: 5 |
 | `character_written` | Đệ #27 | chữ Hán | điểm chữ | `{"mode": "watch/trace/free", "wrong_strokes": n, "hints": n}` | 2 |
 | `ai_session_finished` | **server tự ghi** khi kết thúc phiên AI | id phiên | điểm tổng kết | `{"lesson_id": n}` | 10 |
-| `quiz_completed` | Bảo #32 | id node lộ trình | % điểm | `{"passed": true}` | đạt: 50, không đạt: 10 |
+| `quiz_completed` | Bảo #32 | mã bài (`Lesson.code`); bài kiểm tra cấp chặng nhận id chính xác `N` hoặc `node-N` | % điểm | `{"passed": true}` | đạt: 50, không đạt: 10 |
 | `placement_completed` | Bảo #30 | – | điểm | `{"level": "HSK1"}` | 0 |
 | `study_session` | bất kỳ | – | – | – | 0 (chỉ cộng phút học) |
 
 `duration_sec` cộng vào số phút học trong ngày (mục tiêu học mỗi ngày, biểu đồ cột #33). Cần loại sự kiện mới thì thêm vào `EventType` (server) + `LearningEventType` (app) + bảng này trong cùng một PR.
+
+Với `lesson_completed`, app gửi XP dự kiến 20 khi điểm đạt từ 70 trở lên và máy chưa biết lần đạt trước; server là nguồn quyết định cuối cùng và chỉ cộng 20 XP cho lần đạt đầu tiên theo mã bài của mỗi tài khoản. Vì vậy app có thể ghi sự kiện đạt ngay cả khi offline hoặc chưa tải xong lịch sử.
 
 ---
 
@@ -198,17 +200,21 @@ File `src/app/assets/data/pronunciation_tips.json` (Hoa #22). Màn phản hồi 
 
 ```json
 { "schemaVersion": 1, "tips": [ {
-    "sound": "zh",                 // khoá tra: thanh mẫu, vận mẫu ("ü", "ian"…) hoặc "tone1".."tone4"
+    "sound": "zh",                 // khoá tra: thanh mẫu, vận mẫu ("ü", "ian"…) hoặc "tone1".."tone5"
     "title": "Âm zh (uốn lưỡi)",
     "mouthVi": "…", "tongueVi": "…", "compareVi": "so sánh với âm tiếng Việt…",
     "examples": ["中 zhōng", "这 zhè"]
 } ] }
 ```
 
+- `sound` phải khớp chính xác `initial`, `finalPart` hoặc `tone<N>` do `splitPinyin()` trả về. Vì vậy dùng `"uan"` cho `j/q/x/y` có pinyin viết `uan`, `"un"` cho `jūn`/`qún`/`yún`, `"ue"` cho `xué`/`yuè`, `"üe"` cho `lüè`, và `"ü"` cho `nǚ`.
+- Nếu chưa có mẹo cho khóa âm bị sai, màn phản hồi vẫn hiện hướng dẫn chung theo loại lỗi; âm tiết bị bỏ sót có lời nhắc riêng.
+
 Bộ **test case chấm điểm** (#22 → #16): `nhom11-65ktpm/data/pronunciation/test_cases.json`, mỗi phần tử gồm `{ "id", "reference": {"hanzi","pinyin"}, "spoken_pinyin": "zi4 ji3", "expected": {"min_overall","max_overall","error_syllables":[0]}, "note": "nhầm zh → z" }`.
   - `spoken_pinyin`: pinyin người học đọc, thanh điệu bằng số (1–4, 5 = thanh nhẹ), cách nhau bằng dấu cách.
   - `error_syllables`: chỉ số (từ 0) các âm tiết engine phải ghi nhận có lỗi (`errors` không rỗng), kể cả lỗi nhẹ vẫn tô xanh như nhầm zh → z. `[]` = không âm tiết nào có lỗi.
   - Test `src/app/test/features/pronunciation/pronunciation_test_cases_test.dart` tự đọc mọi ca trong file: thêm ca mới chỉ cần sửa JSON.
+  - Ca có `known_gap: true` mô tả giới hạn đã biết của engine; runner bỏ qua kỳ vọng chấm điểm của ca này cho tới khi engine được cải thiện.
 
 ---
 

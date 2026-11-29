@@ -20,6 +20,7 @@ class _Feature {
 }
 
 const _features = [
+  _Feature('Danh Sách Bài Học', 'HSK 1 - HSK 2', Icons.menu_book_outlined, AppColors.clay, AppConstants.lessonsRoute),
   _Feature('Bản Đồ Lộ Trình', 'HSK 1 - HSK 2', Icons.map_outlined, AppColors.sky, AppConstants.roadmapRoute),
   _Feature(
     'Chấm Phát Âm AI',

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:chailish/core/contracts/lesson_repository.dart';
 import 'package:chailish/core/contracts/models/learning_event.dart';
 import 'package:chailish/core/contracts/models/pronunciation.dart';
 import 'package:chailish/core/contracts/progress_service.dart';
@@ -157,6 +158,12 @@ class _FakeProgressService implements ProgressService {
   final List<LearningEvent> recorded = [];
 
   @override
+  bool get hasCompleteServerHistory => false;
+
+  @override
+  void resetServerHistory() {}
+
+  @override
   Future<void> record(LearningEvent event) async {
     recorded.add(event);
   }
@@ -168,7 +175,7 @@ class _FakeProgressService implements ProgressService {
   Stream<List<LearningEvent>> get changes => const Stream.empty();
 
   @override
-  Future<int> pullFromServer({int days = 90}) async => 0;
+  Future<int> pullFromServer({int? days, String? accountId}) async => 0;
 
   @override
   Future<void> addAll(Iterable<LearningEvent> events, {bool sync = false}) async {
@@ -201,6 +208,7 @@ void main() {
   Widget buildTestApp({Widget? child}) {
     return ProviderScope(
       overrides: [
+        lessonRepositoryProvider.overrideWithValue(AssetLessonRepository()),
         voiceRecorderProvider.overrideWithValue(recorder),
         speechRecognizerProvider.overrideWithValue(speech),
         ttsServiceProvider.overrideWithValue(tts),

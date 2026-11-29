@@ -12,6 +12,7 @@ void main() {
     expect(find.text('学中文 · Học tiếng Trung mỗi ngày'), findsOneWidget);
     expect(find.text('Tính Năng Cốt Lõi'), findsOneWidget);
     expect(find.text('Trợ Lý AI Ôn Bài'), findsOneWidget);
+    expect(find.text('Danh Sách Bài Học'), findsOneWidget);
   });
 
   testWidgets('Home shows a fixed SRS error message', (tester) async {

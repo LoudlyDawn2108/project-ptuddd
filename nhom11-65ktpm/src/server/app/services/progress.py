@@ -4,7 +4,7 @@ Dùng trên server:
 
     from app.services.progress import NewEvent, record_events
 
-    record_events(db, user, [NewEvent(type=EventType.QUIZ_COMPLETED, xp=50, score=85, ref_id="node-4")])
+    record_events(db, user, [NewEvent(type=EventType.QUIZ_COMPLETED, xp=50, score=85, ref_id="hsk1-greetings-01")])
     db.commit()
 
 Từ app thì gửi `POST /api/events` (xem app/api/routes/events.py).
@@ -21,9 +21,11 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.models import DailyStat, EventType, LearningEvent, Streak, User
+from app.services.path_logic import PASS_SCORE, is_passed
 
 MAX_XP_PER_EVENT = 500
 MAX_DURATION_SEC = 4 * 3600
+LESSON_COMPLETION_XP = 20
 
 
 @dataclass
@@ -133,10 +135,38 @@ def record_events(db: Session, user: User, events: list[NewEvent]) -> RecordResu
 
     Các sự kiện mới cũng được chuyển cho Lộ trình học (`apply_events_to_path`) để
     cập nhật `user_path_progress`.
+    XP bài học đạt được quyết định phía server và chỉ thưởng một lần theo ref_id.
 
     Không commit: người gọi tự `db.commit()`.
     """
     now = datetime.now(UTC)
+    passing_lesson_codes = {
+        event.ref_id
+        for event in events
+        if event.type == EventType.LESSON_COMPLETED
+        and event.ref_id
+        and is_passed(event.score)
+    }
+    passed_lesson_codes: set[str] = set()
+    if passing_lesson_codes:
+        # Serialize first-pass awards so concurrent devices cannot both earn XP.
+        db.scalar(
+            select(User)
+            .where(User.id == user.id)
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        )
+        passed_lesson_codes = set(
+            db.scalars(
+                select(LearningEvent.ref_id).where(
+                    LearningEvent.user_id == user.id,
+                    LearningEvent.type == EventType.LESSON_COMPLETED,
+                    LearningEvent.score >= PASS_SCORE,
+                    LearningEvent.ref_id.in_(passing_lesson_codes),
+                )
+            ).all()
+        )
+
     ids = [e.id for e in events]
     existing = set(db.scalars(select(LearningEvent.id).where(LearningEvent.id.in_(ids))).all()) if ids else set()
 
@@ -150,11 +180,19 @@ def record_events(db: Session, user: User, events: list[NewEvent]) -> RecordResu
             continue
         seen.add(e.id)
         occurred = _aware(e.occurred_at).astimezone(UTC) if e.occurred_at else now
-        xp = max(0, min(int(e.xp), MAX_XP_PER_EVENT))
+        score = None if e.score is None else max(0.0, min(float(e.score), 100.0))
+        if e.type == EventType.LESSON_COMPLETED:
+            if is_passed(score) and e.ref_id and e.ref_id not in passed_lesson_codes:
+                xp = LESSON_COMPLETION_XP
+                passed_lesson_codes.add(e.ref_id)
+            else:
+                xp = 0
+        else:
+            xp = max(0, min(int(e.xp), MAX_XP_PER_EVENT))
         db.add(LearningEvent(
             id=e.id, user_id=user.id, type=e.type, occurred_at=occurred, xp=xp,
             duration_sec=max(0, min(int(e.duration_sec), MAX_DURATION_SEC)),
-            score=None if e.score is None else max(0.0, min(float(e.score), 100.0)),
+            score=score,
             ref_id=e.ref_id, data=e.data,
         ))
         touched.add(local_date(user, occurred))

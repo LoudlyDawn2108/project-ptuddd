@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+
+import '../../../../core/constants/app_constants.dart';
 import '../../../../core/contracts/contracts.dart';
 import '../../../../core/widgets/glass.dart';
 import '../roadmap_providers.dart';
 import '../widgets/roadmap_stage_map.dart';
+
 class RoadmapScreen extends ConsumerWidget {
   const RoadmapScreen({super.key});
   @override
@@ -61,7 +64,17 @@ class RoadmapScreen extends ConsumerWidget {
         );
       return;
     }
-    // TODO: khi route của Hoa (#19) có sẵn, đổi thành '/lessons/${node.lessonId}'.
-    context.push('/lessons');
+    final lessonId = node.lessonId;
+    if (lessonId == null) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(
+            content: Text('Bài kiểm tra cuối chặng chưa khả dụng.'),
+          ),
+        );
+      return;
+    }
+    context.push('${AppConstants.lessonsRoute}/$lessonId');
   }
 }
