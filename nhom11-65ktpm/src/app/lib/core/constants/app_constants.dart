@@ -13,11 +13,15 @@ class AppConstants {
   static const String refreshTokenKey = 'chailish_refresh_token';
   static const String userIdKey = 'chailish_user_id';
   static const String userEmailKey = 'chailish_user_email';
+  static const String scoringModeKey = 'chailish_scoring_mode';
 
   // Route names
   static const String homeRoute = '/';
   static const String loginRoute = '/auth/login';
   static const String registerRoute = '/auth/register';
+  static const String forgotPasswordRoute = '/auth/forgot-password';
+  static const String profileRoute = '/profile';
+  static const String settingsRoute = '/settings';
   static const String roadmapRoute = '/roadmap';
   static const String lessonsRoute = '/lessons';
   static const String lessonDetailRoute = '/lessons/:id';

@@ -73,35 +73,45 @@ class ApiClient {
         }
       }
 
-      return _handleResponse(response);
+      return _handleResponse(response, allowServerUnauthorizedDetail: !requireAuth);
     } on SocketException {
       throw NetworkException('Không thể kết nối đến máy chủ. Vui lòng kiểm tra Internet.');
     }
   }
 
-  Future<dynamic> post(String endpoint, {Map<String, dynamic>? body, bool requireAuth = true}) async {
+  Future<dynamic> post(String endpoint, {Map<String, dynamic>? body, bool requireAuth = true}) =>
+      _sendJson('POST', endpoint, body: body, requireAuth: requireAuth);
+
+  Future<dynamic> patch(String endpoint, {Map<String, dynamic>? body, bool requireAuth = true}) =>
+      _sendJson('PATCH', endpoint, body: body, requireAuth: requireAuth);
+
+  Future<dynamic> _sendJson(
+    String method,
+    String endpoint, {
+    Map<String, dynamic>? body,
+    bool requireAuth = true,
+  }) async {
     try {
       final uri = Uri.parse('$baseUrl$endpoint');
-      final headers = await _buildHeaders(includeAuth: requireAuth);
-      var response = await _client.post(
-        uri,
-        headers: headers,
-        body: body != null ? jsonEncode(body) : null,
-      );
+      Future<http.Response> send() async {
+        final request = http.Request(method, uri);
+        request.headers.addAll(await _buildHeaders(includeAuth: requireAuth));
+        if (body != null) {
+          request.body = jsonEncode(body);
+        }
+        final streamed = await _client.send(request);
+        return http.Response.fromStream(streamed);
+      }
 
+      var response = await send();
       if (response.statusCode == 401 && requireAuth) {
         final refreshed = await _refreshToken();
         if (refreshed) {
-          final newHeaders = await _buildHeaders(includeAuth: true);
-          response = await _client.post(
-            uri,
-            headers: newHeaders,
-            body: body != null ? jsonEncode(body) : null,
-          );
+          response = await send();
         }
       }
 
-      return _handleResponse(response);
+      return _handleResponse(response, allowServerUnauthorizedDetail: !requireAuth);
     } on SocketException {
       throw NetworkException('Không thể kết nối đến máy chủ. Vui lòng kiểm tra Internet.');
     }
@@ -145,7 +155,7 @@ class ApiClient {
         }
       }
 
-      return _handleResponse(response);
+      return _handleResponse(response, allowServerUnauthorizedDetail: !requireAuth);
     } on SocketException {
       throw NetworkException('Không thể kết nối đến máy chủ. Vui lòng kiểm tra Internet.');
     }
@@ -216,12 +226,21 @@ class ApiClient {
     }
   }
 
-  dynamic _handleResponse(http.Response response) {
+  dynamic _handleResponse(http.Response response, {bool allowServerUnauthorizedDetail = false}) {
     if (response.statusCode >= 200 && response.statusCode < 300) {
       if (response.body.isEmpty) return null;
       return jsonDecode(utf8.decode(response.bodyBytes));
     } else if (response.statusCode == 401) {
-      throw UnauthorizedException('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.');
+      var message = 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.';
+      if (allowServerUnauthorizedDetail) {
+        try {
+          final body = jsonDecode(utf8.decode(response.bodyBytes));
+          if (body is Map && body.containsKey('detail')) {
+            message = body['detail'].toString();
+          }
+        } catch (_) {}
+      }
+      throw UnauthorizedException(message);
     } else {
       String message = 'Đã có lỗi xảy ra (${response.statusCode})';
       try {

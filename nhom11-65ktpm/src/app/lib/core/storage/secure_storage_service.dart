@@ -35,6 +35,14 @@ class SecureStorageService {
     return await _storage.read(key: AppConstants.userIdKey);
   }
 
+  Future<void> saveScoringMode(String mode) async {
+    await _storage.write(key: AppConstants.scoringModeKey, value: mode);
+  }
+
+  Future<String?> getScoringMode() async {
+    return await _storage.read(key: AppConstants.scoringModeKey);
+  }
+
   Future<void> clearAuth() async {
     await _storage.delete(key: AppConstants.tokenKey);
     await _storage.delete(key: AppConstants.refreshTokenKey);

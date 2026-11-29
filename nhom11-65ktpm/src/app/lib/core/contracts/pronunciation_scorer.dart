@@ -1,8 +1,10 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../storage/secure_storage_service.dart';
 import 'fake_implementation.dart';
 import 'models/pronunciation.dart';
 
@@ -28,10 +30,36 @@ enum ScoringMode { preferOnline, offlineOnly }
 final scoringModeProvider = NotifierProvider<ScoringModeNotifier, ScoringMode>(ScoringModeNotifier.new);
 
 class ScoringModeNotifier extends Notifier<ScoringMode> {
-  @override
-  ScoringMode build() => ScoringMode.preferOnline; // #24: đọc giá trị đã lưu trên máy
+  int _generation = 0;
 
-  void set(ScoringMode mode) => state = mode;
+  @override
+  ScoringMode build() {
+    final gen = ++_generation;
+    unawaited(_load(gen));
+    return ScoringMode.preferOnline;
+  }
+
+  Future<void> _load(int gen) async {
+    try {
+      final raw = await ref.read(secureStorageProvider).getScoringMode();
+      if (!ref.mounted || gen != _generation) return;
+      if (raw == ScoringMode.offlineOnly.name) {
+        state = ScoringMode.offlineOnly;
+      } else if (raw == ScoringMode.preferOnline.name) {
+        state = ScoringMode.preferOnline;
+      }
+    } catch (_) {
+      // Bỏ qua khi không có plugin storage trong test widget.
+    }
+  }
+
+  Future<void> set(ScoringMode mode) async {
+    _generation++;
+    state = mode;
+    try {
+      await ref.read(secureStorageProvider).saveScoringMode(mode.name);
+    } catch (_) {}
+  }
 }
 
 /// Bản giả: điểm cố định theo câu mẫu (cùng câu → cùng kết quả), có đủ 3 màu

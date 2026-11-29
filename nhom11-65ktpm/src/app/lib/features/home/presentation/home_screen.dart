@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/constants/app_constants.dart';
+import '../../../core/contracts/auth_repository.dart';
 import '../../../core/contracts/srs_service.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/glass.dart';
@@ -83,10 +84,15 @@ class _HomeScreenState extends State<HomeScreen> {
               onPressed: () => context.push(AppConstants.devMenuRoute),
             ),
           GlassIconButton(icon: CupertinoIcons.bell, tooltip: 'Thông báo', onPressed: () {}),
-          GlassIconButton(
-            icon: CupertinoIcons.person_crop_circle,
-            tooltip: 'Tài khoản',
-            onPressed: () => context.push(AppConstants.loginRoute),
+          Consumer(
+            builder: (context, ref, _) {
+              final user = ref.watch(currentUserProvider).asData?.value;
+              return GlassIconButton(
+                icon: user != null ? CupertinoIcons.person_crop_circle_fill : CupertinoIcons.person_crop_circle,
+                tooltip: user != null ? 'Hồ sơ' : 'Tài khoản',
+                onPressed: () => context.push(user != null ? AppConstants.profileRoute : AppConstants.loginRoute),
+              );
+            },
           ),
         ],
       ),

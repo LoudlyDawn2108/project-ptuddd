@@ -1,7 +1,9 @@
+import re
 import uuid
-from datetime import datetime
+from datetime import datetime, time
+from typing import Any, Self
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator, model_validator
 
 from app.core.config import settings
 
@@ -67,9 +69,66 @@ class UserOut(BaseModel):
     avatar_url: str | None
     level: str
     daily_goal_minutes: int
+    reminder_time: str | None = None
     xp_total: int
     placement_done: bool
     created_at: datetime
+
+    @field_validator("reminder_time", mode="before")
+    @classmethod
+    def _format_reminder_time(cls, v: Any) -> str | None:
+        if v is None:
+            return None
+        if isinstance(v, time):
+            return v.strftime("%H:%M")
+        return v
+
+
+_REMINDER_TIME_RE = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
+
+
+class UpdateMeRequest(BaseModel):
+    full_name: str | None = Field(default=None, max_length=120)
+    display_name: str | None = Field(default=None, max_length=60)
+    avatar_url: str | None = Field(default=None, max_length=500)
+    daily_goal_minutes: int | None = Field(default=None, ge=5, le=240)
+    reminder_time: str | None = Field(default=None)
+
+    @field_validator("full_name")
+    @classmethod
+    def _strip_full_name(cls, v: str | None) -> str | None:
+        if v is None:
+            return None
+        v = v.strip()
+        if not v:
+            raise ValueError("Họ tên không được để trống")
+        return v
+
+    @field_validator("display_name", "avatar_url")
+    @classmethod
+    def _strip_optional_text(cls, v: str | None) -> str | None:
+        if v is None:
+            return None
+        v = v.strip()
+        return v or None
+
+    @field_validator("reminder_time")
+    @classmethod
+    def _validate_reminder_time(cls, v: str | None) -> str | None:
+        if v is None:
+            return None
+        v = v.strip()
+        if not _REMINDER_TIME_RE.fullmatch(v):
+            raise ValueError("Giờ nhắc học phải có định dạng HH:MM (00:00–23:59)")
+        return v
+
+    @model_validator(mode="after")
+    def _reject_explicit_null_required_fields(self) -> Self:
+        if "full_name" in self.model_fields_set and self.full_name is None:
+            raise ValueError("Họ tên không được để trống")
+        if "daily_goal_minutes" in self.model_fields_set and self.daily_goal_minutes is None:
+            raise ValueError("Mục tiêu hàng ngày không được để trống")
+        return self
 
 
 class TokenPair(BaseModel):

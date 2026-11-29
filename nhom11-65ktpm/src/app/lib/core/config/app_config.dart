@@ -8,4 +8,8 @@ abstract final class AppConfig {
   /// tự ký của host trong `API_BASE_URL`, để gọi stack Docker (Nginx HTTPS) ở máy dev.
   /// Bản release luôn bỏ qua cờ này.
   static const bool devTrustSelfSigned = bool.fromEnvironment('DEV_TRUST_SELF_SIGNED');
+
+  /// `--dart-define=REQUIRE_AUTH=true`: bật chuyển hướng bắt buộc đăng nhập trên GoRouter.
+  /// Mặc định tắt để mở thẳng Trang chủ trong debug và widget test.
+  static const bool requireAuth = bool.fromEnvironment('REQUIRE_AUTH');
 }
