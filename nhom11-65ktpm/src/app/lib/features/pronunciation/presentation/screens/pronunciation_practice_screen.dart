@@ -209,8 +209,10 @@ class _PronunciationPracticeScreenState extends ConsumerState<PronunciationPract
               onPressed: () {},
             ),
           ),
-        ).closed.then((_) {
-          if (!context.mounted) return;
+        ).closed.then((reason) {
+          // Bị hideCurrentSnackBar() đóng để nhường chỗ cho snackbar mới: lỗi mới đang hiện,
+          // không được xoá khỏi state.
+          if (reason == SnackBarClosedReason.hide || !context.mounted) return;
           if (ref.read(pronunciationControllerProvider).errorMessage == next.errorMessage) {
             controller.dismissError();
           }

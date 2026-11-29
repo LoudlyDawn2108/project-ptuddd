@@ -365,7 +365,7 @@ def test_assess_db_error_on_save_still_returns_score(client, auth_headers, db_se
     assert resp.json()["overall"] == 82.0
     assert db_session.scalars(select(Attempt)).all() == []
     logs = db_session.scalars(select(PronunciationRequest)).all()
-    assert [(l.status, l.attempt_id) for l in logs] == [("success", None)]
+    assert [(l.status, l.attempt_id) for l in logs] == [("success_unsaved", None)]
     assert "Khong luu duoc attempt" in logs[0].error_message
 
 
@@ -403,3 +403,22 @@ def test_wav_duration_truncated_fmt_chunk_returns_none():
     wav = _wav_bytes(1000)
     assert pron_route._wav_duration_ms(wav[:12 + 8 + 10]) is None  # cat truoc byte_rate
     assert pron_route._wav_duration_ms(wav[:12 + 8 + 16]) is None  # co fmt nhung khong co data
+
+
+def test_assess_log_error_does_not_drop_saved_attempt(client, auth_headers, db_session, monkeypatch):
+    """Re-review #73: ghi pronunciation_requests loi (rollback) khong duoc xoa luot cham da luu."""
+    _mock_azure(monkeypatch, payload=_AZURE_NI_HAO_TONE_ERROR)
+    real_add = Session.add
+
+    def add_fails_for_log(self, obj, *args, **kwargs):
+        if isinstance(obj, PronunciationRequest):
+            raise OperationalError("INSERT pronunciation_requests", {}, Exception("value too long"))
+        return real_add(self, obj, *args, **kwargs)
+
+    monkeypatch.setattr(Session, "add", add_fails_for_log)
+    resp = _post_ni_hao(client, auth_headers)
+    assert resp.status_code == 200, resp.text
+    assert resp.json()["overall"] == 82.0
+    attempts = db_session.scalars(select(Attempt)).all()
+    assert len(attempts) == 1
+    assert db_session.scalars(select(PronunciationRequest)).all() == []

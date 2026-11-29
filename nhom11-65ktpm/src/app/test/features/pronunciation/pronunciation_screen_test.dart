@@ -5,6 +5,7 @@ import 'package:chailish/core/contracts/progress_service.dart';
 import 'package:chailish/core/contracts/pronunciation_scorer.dart';
 import 'package:chailish/core/contracts/speech_services.dart';
 import 'package:chailish/core/theme/app_theme.dart';
+import 'package:chailish/features/pronunciation/presentation/controllers/pronunciation_controller.dart';
 import 'package:chailish/features/pronunciation/presentation/screens/pronunciation_practice_screen.dart';
 import 'package:chailish/features/pronunciation/presentation/screens/pronunciation_screen.dart';
 import 'package:flutter/material.dart';
@@ -286,6 +287,31 @@ void main() {
     expect(find.byType(SnackBar), findsOneWidget);
     expect(find.textContaining('gói nhận dạng giọng nói tiếng Trung'), findsOneWidget);
     expect(recorder.state, RecorderState.idle);
+  });
+
+  testWidgets('tapping mic again while the hint is showing keeps the error in state (re-review #73)', (tester) async {
+    speech.errorToEmit = kMissingChineseSpeechPack;
+    // Màn hình cao như điện thoại thật để snackbar nổi không che nút micro
+    await tester.binding.setSurfaceSize(const Size(800, 1600));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    await tester.pumpWidget(buildTestApp());
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byIcon(Icons.mic));
+    await tester.pumpAndSettle();
+    expect(find.byType(SnackBar), findsOneWidget);
+
+    // Bấm micro lần nữa khi snackbar cũ còn hiện: snackbar cũ bị hide để nhường snackbar mới,
+    // callback closed của nó không được xoá lỗi mà snackbar mới đang hiện.
+    final hitWasFatal = WidgetController.hitTestWarningShouldBeFatal;
+    WidgetController.hitTestWarningShouldBeFatal = true;
+    addTearDown(() => WidgetController.hitTestWarningShouldBeFatal = hitWasFatal);
+    await tester.tap(find.byIcon(Icons.mic));
+    await tester.pumpAndSettle();
+    expect(find.byType(SnackBar), findsOneWidget);
+    final container = ProviderScope.containerOf(tester.element(find.byType(Scaffold).first));
+    expect(container.read(pronunciationControllerProvider).errorMessage, kMissingChineseSpeechPack);
   });
 
   testWidgets('assesses pronunciation and records pronunciation_scored learning event (#15)', (tester) async {

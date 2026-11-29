@@ -95,10 +95,15 @@ class CedictPinyinService implements PinyinService {
       },
     );
 
-    // 2. Giờ: 10:30 → 十点三十分, 10:05 → 十点零五分, 2:00 → 两点, 8:15:20 → 八点十五分二十秒
+    // 2. Giờ: 10:30 → 十点三十分, 10:05 → 十点零五分, 2:00 → 两点, 8:15:20 → 八点十五分二十秒.
+    //    Không khớp một phần của dãy dài hơn (10:30:456). Tỉ số (比分 3:10) đọc là 三比十.
     text = text.replaceAllMapped(
-      RegExp(r'(?<!\d)(\d{1,2})[:：](\d{2})(?:[:：](\d{2}))?(?!\d)'),
+      RegExp(r'(?<![\d:：])(\d{1,2})[:：](\d{2})(?:[:：](\d{2}))?(?![:：]?\d)'),
       (m) {
+        if (RegExp(r'比分?\s*$').hasMatch(m.input.substring(0, m.start))) {
+          if (m[3] != null) return m[0]!;
+          return '${readNumber(int.parse(m[1]!).toString())}比${readNumber(int.parse(m[2]!).toString())}';
+        }
         if (int.parse(m[1]!) > 24 || int.parse(m[2]!) > 59) return m[0]!;
         final out = StringBuffer('${_readHour(m[1]!)}点');
         if (int.parse(m[2]!) > 0 || m[3] != null) out.write('${_readMinute(m[2]!)}分');
@@ -107,13 +112,14 @@ class CedictPinyinService implements PinyinService {
       },
     );
 
-    // 3. Số điện thoại: bắt đầu bằng 0 hoặc +, các nhóm tách bằng "-" hoặc MỘT dấu cách,
-    //    từ 7 chữ số trở lên: 091-234-5678 → 零九一二三四五六七八, đọc từng chữ số.
-    //    Dãy số đếm cách nhau (1000 2000 3000) hoặc xuống dòng không bị coi là số điện thoại.
+    // 3. Số điện thoại: nhóm đầu là "0" + ít nhất 1 chữ số hoặc "+" + ít nhất 2 chữ số, các nhóm
+    //    sau tách bằng "-", "." hoặc MỘT dấu cách, tổng từ 7 chữ số: 091-234-5678 / 091.234.5678 /
+    //    +84912345678 → đọc từng chữ số (bỏ dấu +). Dãy số đếm (1000 2000 3000, 0 1000 2000 3000)
+    //    hoặc xuống dòng không bị coi là số điện thoại.
     text = text.replaceAllMapped(
-      RegExp(r'(?<![\d.+])(?:\+\d+|0\d*)(?:[- ]\d+)+(?!\d|\.\d)'),
+      RegExp(r'(?<![\d.+])(?:\+\d{2,}|0\d+)(?:[-. ]\d+)*(?!\d|\.\d)'),
       (m) {
-        final digits = m[0]!.replaceAll(RegExp(r'[- +]'), '');
+        final digits = m[0]!.replaceAll(RegExp(r'[-. +]'), '');
         return digits.length >= 7 ? _readDigits(digits) : m[0]!;
       },
     );

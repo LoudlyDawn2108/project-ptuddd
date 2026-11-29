@@ -111,6 +111,26 @@ void main() {
       expect(n('0912\n345\n678'), isNot('零九一二三四五六七八'));
     });
 
+    test('re-review 2 PR #73: phone-number shape, time vs score', () {
+      String n(String s) => CedictPinyinService.normalize(s);
+      // Nhóm đầu chỉ là "0" thì không phải số điện thoại
+      expect(n('0 1000 2000 3000'), '零 一千 两千 三千');
+      // Dấu chấm làm phân cách, không có phân cách, có dấu +
+      expect(n('091.234.5678'), '零九一二三四五六七八');
+      expect(n('+84912345678'), '八四九一二三四五六七八');
+      expect(n('电话+84 912 345 678。'), '电话八四九一二三四五六七八');
+      // Số mục / thập phân bắt đầu bằng 0 không bị coi là số điện thoại
+      expect(n('0.5'), '零点五');
+      expect(n('1.2.3'), '一点二点三');
+      // Giờ không khớp một phần của dãy dài hơn
+      expect(n('10:30:456'), isNot(contains('点')));
+      expect(n('10:30:45'), '十点三十分四十五秒');
+      // Tỉ số
+      expect(n('比分 3:10'), '比分 三比十');
+      expect(n('比分3:10'), '比分三比十');
+      expect(n('现在3:10'), '现在三点十分');
+    });
+
     test('year and time convert to the expected pinyin (review PR #73)', () async {
       expect(await service.toPinyin('2026年'), 'èr líng èr liù nián');
       expect(await service.toPinyin('2:30'), 'liǎng diǎn sān shí fēn');

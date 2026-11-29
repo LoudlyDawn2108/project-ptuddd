@@ -143,6 +143,13 @@ const String kMissingChineseSpeechPack =
     'Máy chưa cài gói nhận dạng giọng nói tiếng Trung (中文 普通话). '
     'Vào Cài đặt → Ngôn ngữ → Nhận dạng giọng nói (Google) để tải gói tiếng Trung, rồi thử lại.';
 
+/// Mã lỗi Android SpeechRecognizer khi máy không có / chưa tải ngôn ngữ đang yêu cầu.
+@visibleForTesting
+const Set<String> kSpeechLanguageUnavailableErrors = {
+  'error_language_unavailable',
+  'error_language_not_supported',
+};
+
 /// Chọn locale tiếng Trung trong danh sách máy hỗ trợ (#11).
 /// Trả `null` khi danh sách có dữ liệu nhưng không có `zh`/`cmn`: máy thiếu gói tiếng Trung.
 /// Danh sách rỗng (một số máy không liệt kê) thì vẫn thử `zh-CN`.
@@ -174,6 +181,13 @@ class ChineseLocaleGate {
   Future<void>? _firstCheck;
 
   void start() => _firstCheck = _check();
+
+  /// Recognizer báo thiếu ngôn ngữ khi đang nghe (lần kiểm tra đầu chưa kịp xong, hoặc máy
+  /// liệt kê zh nhưng chưa tải gói): đánh dấu thiếu để lần bấm mic sau kiểm tra lại.
+  void markMissing() {
+    _firstCheck = null;
+    _missing = true;
+  }
 
   Future<void> _check() async {
     try {
@@ -212,6 +226,13 @@ class SpeechToTextRecognizer implements SpeechRecognizer {
       _ready = await _speech.initialize(
         onError: (e) {
           debugPrint('STT error: ${e.errorMsg} permanent: ${e.permanent}');
+          if (kSpeechLanguageUnavailableErrors.contains(e.errorMsg)) {
+            // Lần bấm mic đầu: locales() trả về chậm hơn 1,5 s nên đã nghe bằng zh-CN dù máy
+            // thiếu gói. Hiện hướng dẫn cài gói ngay thay vì đợi lần bấm thứ hai.
+            _localeGate.markMissing();
+            _currentOnError?.call(kMissingChineseSpeechPack);
+            return;
+          }
           _currentOnError?.call(e.errorMsg);
         },
         onStatus: (s) => debugPrint('STT status: $s'),

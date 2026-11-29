@@ -239,16 +239,21 @@ async def assess_pronunciation(
 
         # Luu ket qua vao DB sau moi lan cham online thanh cong (#14).
         # Loi DB khong duoc lam mat diem cua nguoi hoc: rollback, ghi log va van tra result.
+        # Commit attempt TRUOC khi ghi log: loi ghi pronunciation_requests (rollback trong
+        # _log_request) khong duoc xoa mat luot cham da luu.
         attempt_id = None
         save_error = None
         try:
             attempt_id = _save_attempt(db, user, reference_text, reference_pinyin, result, audio_ms).id
+            db.commit()
         except Exception as e:
             db.rollback()
+            attempt_id = None
             save_error = f"Khong luu duoc attempt: {e!r}"[:1000]
             logger.exception("Khong luu duoc attempt cham phat am online")
-        _log_request(db, user, reference_text, "success", started, audio_ms,
-                     error=save_error, raw=azure_data, attempt_id=attempt_id)
+        # Cham xong nhung khong luu duoc attempt: status rieng de khong dem nham la "success" da luu du.
+        _log_request(db, user, reference_text, "success_unsaved" if save_error else "success", started,
+                     audio_ms, error=save_error, raw=azure_data, attempt_id=attempt_id)
         return result
     finally:
         if os.path.exists(tmp_path):
