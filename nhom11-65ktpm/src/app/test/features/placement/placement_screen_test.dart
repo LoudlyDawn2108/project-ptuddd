@@ -160,6 +160,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.ensureVisible(find.text('Xem kết quả'));
       await tester.tap(find.text('Xem kết quả'));
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
       await tester.pumpAndSettle();
 
       // Màn kết quả tổng kết

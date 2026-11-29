@@ -373,14 +373,19 @@ class _PlacementQuizBodyState extends ConsumerState<_PlacementQuizBody> {
       debugPrint('Không ghi được sự kiện placement_completed: $e');
     }
 
-    final serverResult = await ref
-        .read(placementRepositoryProvider)
-        .submitResult(
-          answers: Map<String, int>.unmodifiable(_answers),
-          evaluation: evaluation,
-          durationSec: durationSec,
-          eventId: eventId,
-        );
+    PlacementSubmitResponse? serverResult;
+    try {
+      serverResult = await ref
+          .read(placementRepositoryProvider)
+          .submitResult(
+            answers: Map<String, int>.unmodifiable(_answers),
+            evaluation: evaluation,
+            durationSec: durationSec,
+            eventId: eventId,
+          );
+    } catch (e) {
+      debugPrint('Không đồng bộ được kết quả kiểm tra đầu vào: $e');
+    }
 
     if (serverResult != null) {
       ref.invalidate(currentUserProvider);
