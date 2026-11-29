@@ -156,7 +156,7 @@ Giới hạn: tối đa 200 sự kiện/lô, `xp` 0–500, `duration_sec` ≤ 4 
 | `pronunciation_scored` | Khanh #15 | câu / từ mẫu (chữ Hán) | `overall` | `{"tones": {"1":…,"4":…}, "source": "online"}` | 2, ≥ 90 điểm: 5 |
 | `character_written` | Đệ #27 | chữ Hán | điểm chữ | `{"mode": "watch/trace/free", "wrong_strokes": n, "hints": n}` | 2 |
 | `ai_session_finished` | **server tự ghi** khi kết thúc phiên AI | id phiên | điểm tổng kết | `{"lesson_id": n}` | 10 |
-| `quiz_completed` | Bảo #32 | id node lộ trình | % điểm | `{"passed": true}` | đạt: 50, không đạt: 10 |
+| `quiz_completed` | Bảo #32 | mã bài (`Lesson.code`); bài kiểm tra cấp chặng nhận id chính xác `N` hoặc `node-N` | % điểm | `{"passed": true}` | đạt: 50, không đạt: 10 |
 | `placement_completed` | Bảo #30 | – | điểm | `{"level": "HSK1"}` | 0 |
 | `study_session` | bất kỳ | – | – | – | 0 (chỉ cộng phút học) |
 

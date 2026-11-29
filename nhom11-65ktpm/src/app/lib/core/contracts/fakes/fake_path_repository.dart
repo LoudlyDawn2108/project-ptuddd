@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import '../fake_implementation.dart';
 import '../lesson_repository.dart';
 import '../models/learning_event.dart';
@@ -23,6 +25,33 @@ class FakePathRepository with FakeImplementation implements PathRepository {
     'HSK2': 'HSK 2',
   };
 
+  static int _stableNodeId(String code) {
+    var hash = 0;
+    for (final byte in utf8.encode(code)) {
+      hash = ((hash * 31) + byte) & 0x7fffffff;
+    }
+    return hash == 0 ? 1 : hash;
+  }
+
+  // Collision fallback is deterministic, but adding an earlier colliding code
+  // can shift IDs assigned to later codes.
+  static Map<String, int> _stableNodeIds(Iterable<String> codes) {
+    final usedIds = <int>{};
+    final idsByCode = <String, int>{};
+    final sortedCodes = codes.toSet().toList()..sort();
+
+    for (final code in sortedCodes) {
+      var id = _stableNodeId(code);
+      while (!usedIds.add(id)) {
+        id = (id + 1) & 0x7fffffff;
+        if (id == 0) id = 1;
+      }
+      idsByCode[code] = id;
+    }
+
+    return idsByCode;
+  }
+
   @override
   Future<PathMap> loadPath() async {
     final lessons = await _lessons.lessons();
@@ -31,6 +60,12 @@ class FakePathRepository with FakeImplementation implements PathRepository {
     final byLevel = <String, List<Lesson>>{};
     for (final l in lessons) {
       byLevel.putIfAbsent(l.level, () => []).add(l);
+    }
+    for (final levelLessons in byLevel.values) {
+      levelLessons.sort((a, b) {
+        final order = a.order.compareTo(b.order);
+        return order != 0 ? order : a.code.compareTo(b.code);
+      });
     }
     final levels = byLevel.keys.toList()
       ..sort((a, b) {
@@ -43,31 +78,50 @@ class FakePathRepository with FakeImplementation implements PathRepository {
         return r != 0 ? r : a.compareTo(b);
       });
 
-    final stages = <PathStage>[
-      for (var i = 0; i < levels.length; i++)
+    final stages = <PathStage>[];
+    final nodeIdByLessonCode = <String, int>{};
+    final legacyNodeCodeById = <int, String>{};
+    final stableNodeIds = _stableNodeIds(lessons.map((lesson) => lesson.code));
+    var legacyNodeId = 1;
+    for (var i = 0; i < levels.length; i++) {
+      final level = levels[i];
+      final nodes = <PathNode>[];
+      for (final lesson in byLevel[level]!) {
+        final nodeId = stableNodeIds[lesson.code]!;
+        nodeIdByLessonCode[lesson.code] = nodeId;
+        legacyNodeCodeById[legacyNodeId++] = lesson.code;
+        nodes.add(
+          PathNode(
+            id: nodeId,
+            title: lesson.title,
+            order: lesson.order,
+            lessonId: lesson.id,
+            lessonCode: lesson.code,
+          ),
+        );
+      }
+      stages.add(
         PathStage(
           id: i + 1,
           order: i + 1,
-          level: levels[i],
-          title: 'Chặng ${i + 1} · ${_levelTitles[levels[i]] ?? levels[i]}',
-          nodes: [
-            for (final l in byLevel[levels[i]]!)
-              PathNode(
-                id: l.id,
-                title: l.title,
-                order: l.order,
-                lessonId: l.id,
-              ),
-          ],
+          level: level,
+          title: 'Chặng ${i + 1} · ${_levelTitles[level] ?? level}',
+          nodes: nodes,
         ),
-    ];
+      );
+    }
 
-    return buildPathMap(stages, _bestScores(lessons));
+    return buildPathMap(
+      stages,
+      _bestScores(nodeIdByLessonCode, legacyNodeCodeById),
+    );
   }
 
-  /// Điểm cao nhất của từng node (khóa = id node = id bài trong bản giả).
-  Map<int, double> _bestScores(List<Lesson> lessons) {
-    final idByCode = {for (final l in lessons) l.code: l.id};
+  /// Tiến độ bài học được nhận diện bằng mã nội dung, không dùng serverId.
+  Map<int, double> _bestScores(
+    Map<String, int> nodeIdByLessonCode,
+    Map<int, String> legacyNodeCodeById,
+  ) {
     final best = <int, double>{};
 
     void keepMax(int nodeId, double score) {
@@ -81,13 +135,27 @@ class FakePathRepository with FakeImplementation implements PathRepository {
       if (score == null || ref == null) continue;
       switch (e.type) {
         case LearningEventType.lessonCompleted:
-          // ref_id là mã bài (Lesson.code); chấp nhận thêm id số cho chắc.
-          final id = idByCode[ref] ?? int.tryParse(ref);
+          final id = nodeIdByLessonCode[ref];
           if (id != null) keepMax(id, score);
+          break;
         case LearningEventType.quizCompleted:
-          // ref_id là id node (vd. "4" hoặc "node-4").
-          final m = RegExp(r'(\d+)$').firstMatch(ref);
-          if (m != null) keepMax(int.parse(m.group(1)!), score);
+          final nodeId = nodeIdByLessonCode[ref];
+          if (nodeId != null) {
+            keepMax(nodeId, score);
+            break;
+          }
+          // Resolve old sequential IDs through the current ordered catalog.
+          final match = RegExp(r'^(?:node-)?(\d+)$').firstMatch(ref);
+          final legacyId = match == null ? null : int.tryParse(match.group(1)!);
+          if (legacyId != null) {
+            final legacyCode = legacyNodeCodeById[legacyId];
+            final resolvedId = legacyCode == null
+                ? (nodeIdByLessonCode.values.contains(legacyId)
+                      ? legacyId
+                      : null)
+                : nodeIdByLessonCode[legacyCode];
+            if (resolvedId != null) keepMax(resolvedId, score);
+          }
         default:
           break;
       }

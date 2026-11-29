@@ -21,6 +21,7 @@ class PathNode {
   final String title;
   final int order;
   final int? lessonId;
+  final String? lessonCode;
   final NodeStatus status;
   final double? bestScore;
   final int stars;
@@ -31,6 +32,7 @@ class PathNode {
     required this.title,
     required this.order,
     this.lessonId,
+    this.lessonCode,
     this.status = NodeStatus.locked,
     this.bestScore,
     this.stars = 0,
@@ -47,6 +49,7 @@ class PathNode {
       title: title,
       order: order,
       lessonId: lessonId,
+      lessonCode: lessonCode,
       status: status ?? this.status,
       bestScore: bestScore ?? this.bestScore,
       stars: stars ?? this.stars,
@@ -63,11 +66,11 @@ class PathStage {
   final List<PathNode> nodes;
 
   const PathStage({
-  required this.id,
-  required this.title,
-  required this.order,
-  this.level,
-  required this.nodes,
+    required this.id,
+    required this.title,
+    required this.order,
+    this.level,
+    required this.nodes,
   });
 }
 

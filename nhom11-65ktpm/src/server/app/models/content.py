@@ -1,8 +1,8 @@
 """Nội dung giáo trình: khóa học HSK, bài học, từ vựng, dữ liệu chữ Hán.
 
 Nội dung được nạp bằng script từ file JSON (`nhom11-65ktpm/data/lessons`),
-mỗi lần cập nhật sẽ tăng `content_version` để app chỉ tải phần thay đổi
-(`GET /api/lessons?since_version=`).
+mỗi bài có `content_version`; app lấy snapshot đầy đủ qua `GET /api/lessons`
+để nhận đúng bài mới và các thay đổi trong danh mục.
 """
 
 from sqlalchemy import ForeignKey, Integer, String, Text, UniqueConstraint
