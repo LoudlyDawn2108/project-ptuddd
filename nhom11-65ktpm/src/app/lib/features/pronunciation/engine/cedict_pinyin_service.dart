@@ -85,6 +85,15 @@ class CedictPinyinService implements PinyinService {
     // Lookahead dùng (?!\d|\.\d) thay vì (?![\d.]): dấu chấm cuối câu không chặn việc nhận dạng
     // (我有3.5. vẫn là 三点五), chỉ dấu chấm có chữ số theo sau mới coi là cùng một số.
 
+    // 0. Dấu phẩy phân cách hàng nghìn: 1,000 → 1000, 12,500 → 12500 (mỗi nhóm đúng 3 chữ số).
+    //    Danh sách kiểu 1,2,3 không bị gộp. Hạn chế đã biết: danh sách số 3 chữ số viết liền bằng
+    //    dấu phẩy ASCII (100,200,300) sẽ bị gộp thành một số; câu mẫu tiếng Trung thường dùng 、/，
+    //    nên ít gặp, muốn đọc từng số thì viết 100、200、300.
+    text = text.replaceAllMapped(
+      RegExp(r'(?<![\d,.])\d{1,3}(?:,\d{3})+(?!\d|,\d)'),
+      (m) => m[0]!.replaceAll(',', ''),
+    );
+
     // 1. Ngày: 2026-11-28 / 2026/11/28 / 2026.11.28 → 二零二六年十一月二十八日
     text = text.replaceAllMapped(
       RegExp(r'(?<![\d.\-/])(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})(?!\d|[.\-/]\d)'),
@@ -95,25 +104,22 @@ class CedictPinyinService implements PinyinService {
       },
     );
 
-    // 0. Dấu phẩy phân cách hàng nghìn: 1,000 → 1000, 12,500 → 12500 (mỗi nhóm đúng 3 chữ số).
-    //    Danh sách kiểu 1,2,3 không bị gộp.
-    text = text.replaceAllMapped(
-      RegExp(r'(?<![\d,.])\d{1,3}(?:,\d{3})+(?!\d|,\d)'),
-      (m) => m[0]!.replaceAll(',', ''),
-    );
-
     // 2. Giờ: 10:30 → 十点三十分, 10:05 → 十点零五分, 2:00 → 两点, 8:15:20 → 八点十五分二十秒.
     //    Không khớp một phần của dãy dài hơn (10:30:456). Tỉ số (比分 3:10) đọc là 三比十.
     text = text.replaceAllMapped(
       RegExp(r'(?<![\d:：])(\d{1,2})[:：](\d{2})(?:[:：](\d{2}))?(?![:：]?\d)'),
       (m) {
         if (RegExp(r'比分?\s*$').hasMatch(m.input.substring(0, m.start))) {
-          if (m[3] != null) return m[0]!;
+          if (m[3] != null) return m[0]!.replaceAll(RegExp(r'[:：]'), ' ');
           return '${readNumber(int.parse(m[1]!).toString())}比${readNumber(int.parse(m[2]!).toString())}';
         }
         final h = int.parse(m[1]!), min = int.parse(m[2]!), sec = m[3] == null ? 0 : int.parse(m[3]!);
         // 24:00 hợp lệ, 24:30 / 25:00 / phút hoặc giây > 59 thì không phải giờ
-        if (h > 24 || min > 59 || sec > 59 || (h == 24 && (min > 0 || sec > 0))) return m[0]!;
+        // Không phải giờ hợp lệ: giữ các số tách rời bằng khoảng trắng (24:30 → 二十四 三十),
+        // không để bước 7 đọc dính liền thành một cụm.
+        if (h > 24 || min > 59 || sec > 59 || (h == 24 && (min > 0 || sec > 0))) {
+          return m[0]!.replaceAll(RegExp(r'[:：]'), ' ');
+        }
         final out = StringBuffer('${_readHour(m[1]!)}点');
         // Giây bằng 00 thì bỏ: 10:30:00 → 十点三十分, 10:00:00 → 十点
         if (min > 0 || sec > 0) out.write('${_readMinute(m[2]!)}分');
@@ -152,9 +158,13 @@ class CedictPinyinService implements PinyinService {
       (m) => '${readNumber(m[1]!)}点${_readDigits(m[2]!)}',
     );
 
+    // 6b. Phép cộng giữa hai số: 3+5 → 3加5. Dấu + còn sót lại (không có số hai bên) bị bỏ
+    //     cùng dấu câu, không gửi đi tra pinyin.
+    text = text.replaceAll(RegExp(r'(?<=\d)\s*[+＋]\s*(?=\d)'), '加');
+
     // 7. Còn lại: số đếm theo giá trị
     text = text.replaceAllMapped(RegExp(r'\d+'), (m) => readNumber(m[0]!));
-    final punctRegex = RegExp(r"""[，。！？、；：“”‘’（）《》〈〉【】…—.,!?;:()\[\]"'\-]""");
+    final punctRegex = RegExp(r"""[，。！？、；：“”‘’（）《》〈〉【】…—.,!?;:()\[\]"'\-+＋]""");
     return text.replaceAll(punctRegex, '').replaceAll(RegExp(r'\s+'), ' ').trim();
   }
 
@@ -210,6 +220,7 @@ class CedictPinyinService implements PinyinService {
       '天': 'tiān', '年': 'nián', '起': 'qǐ', '看': 'kàn', '个': 'gè', '岁': 'suì',
       '零': 'líng', '两': 'liǎng', '百': 'bǎi', '千': 'qiān', '万': 'wàn',
       '点': 'diǎn', '分': 'fēn', '秒': 'miǎo', '月': 'yuè', '日': 'rì',
+      '加': 'jiā', '比': 'bǐ',
     };
     fallbackDict.forEach((k, v) {
       dict.putIfAbsent(k, () => v);

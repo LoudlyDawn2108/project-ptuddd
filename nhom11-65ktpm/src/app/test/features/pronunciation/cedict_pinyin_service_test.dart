@@ -143,18 +143,21 @@ void main() {
       expect(n('05 1000 2000 3000'), isNot('零五一零零零二零零零三零零零'));
       expect(n('0912 345 678'), '零九一二三四五六七八');
       expect(n('+84 912 345 678'), '八四九一二三四五六七八');
-      expect(n('3+84912345'), startsWith('三+')); // phép cộng, không phải số điện thoại
+      expect(n('3+84912345'), '三加八千四百九十一万两千三百四十五'); // phép cộng, không phải số điện thoại
+      expect(n('3+5=8'), '三加五=八');
+      expect(n('+好'), '好'); // dấu + sót lại bị bỏ
       // Giờ
       expect(n('10:30:00'), '十点三十分');
       expect(n('10:00:00'), '十点');
       expect(n('24:00'), '二十四点');
-      expect(n('24:30'), isNot(contains('点')));
-      expect(n('10:30:75'), isNot(contains('点')));
+      expect(n('24:30'), '二十四 三十');
+      expect(n('10:30:75'), '十 三十 七十五');
     });
 
     test('year and time convert to the expected pinyin (review PR #73)', () async {
       expect(await service.toPinyin('2026年'), 'èr líng èr liù nián');
       expect(await service.toPinyin('2:30'), 'liǎng diǎn sān shí fēn');
+      expect(await service.toPinyin('3+5'), 'sān jiā wǔ');
     });
 
     test('23 converts to pinyin èr shí sān (#12)', () async {
