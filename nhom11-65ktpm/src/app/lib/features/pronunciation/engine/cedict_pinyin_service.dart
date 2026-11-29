@@ -95,6 +95,13 @@ class CedictPinyinService implements PinyinService {
       },
     );
 
+    // 0. Dấu phẩy phân cách hàng nghìn: 1,000 → 1000, 12,500 → 12500 (mỗi nhóm đúng 3 chữ số).
+    //    Danh sách kiểu 1,2,3 không bị gộp.
+    text = text.replaceAllMapped(
+      RegExp(r'(?<![\d,.])\d{1,3}(?:,\d{3})+(?!\d|,\d)'),
+      (m) => m[0]!.replaceAll(',', ''),
+    );
+
     // 2. Giờ: 10:30 → 十点三十分, 10:05 → 十点零五分, 2:00 → 两点, 8:15:20 → 八点十五分二十秒.
     //    Không khớp một phần của dãy dài hơn (10:30:456). Tỉ số (比分 3:10) đọc là 三比十.
     text = text.replaceAllMapped(
@@ -104,23 +111,29 @@ class CedictPinyinService implements PinyinService {
           if (m[3] != null) return m[0]!;
           return '${readNumber(int.parse(m[1]!).toString())}比${readNumber(int.parse(m[2]!).toString())}';
         }
-        if (int.parse(m[1]!) > 24 || int.parse(m[2]!) > 59) return m[0]!;
+        final h = int.parse(m[1]!), min = int.parse(m[2]!), sec = m[3] == null ? 0 : int.parse(m[3]!);
+        // 24:00 hợp lệ, 24:30 / 25:00 / phút hoặc giây > 59 thì không phải giờ
+        if (h > 24 || min > 59 || sec > 59 || (h == 24 && (min > 0 || sec > 0))) return m[0]!;
         final out = StringBuffer('${_readHour(m[1]!)}点');
-        if (int.parse(m[2]!) > 0 || m[3] != null) out.write('${_readMinute(m[2]!)}分');
-        if (m[3] != null) out.write('${_readMinute(m[3]!)}秒');
+        // Giây bằng 00 thì bỏ: 10:30:00 → 十点三十分, 10:00:00 → 十点
+        if (min > 0 || sec > 0) out.write('${_readMinute(m[2]!)}分');
+        if (sec > 0) out.write('${_readMinute(m[3]!)}秒');
         return out.toString();
       },
     );
 
     // 3. Số điện thoại: nhóm đầu là "0" + ít nhất 1 chữ số hoặc "+" + ít nhất 2 chữ số, các nhóm
-    //    sau tách bằng "-", "." hoặc MỘT dấu cách, tổng từ 7 chữ số: 091-234-5678 / 091.234.5678 /
-    //    +84912345678 → đọc từng chữ số (bỏ dấu +). Dãy số đếm (1000 2000 3000, 0 1000 2000 3000)
-    //    hoặc xuống dòng không bị coi là số điện thoại.
+    //    sau tách bằng "-", "." hoặc MỘT dấu cách: 091-234-5678 / 091.234.5678 / +84912345678
+    //    → đọc từng chữ số (bỏ dấu +). Tổng số chữ số phải giống số điện thoại thật: bắt đầu bằng 0
+    //    thì 9–11 chữ số, bắt đầu bằng + thì 9–15 (E.164). Dãy số đếm (1000 2000 3000,
+    //    0 1000 2000 3000, 05 1000 2000 3000) hoặc xuống dòng không bị coi là số điện thoại.
+    //    "+" ngay sau chữ số (3+84912345) là phép cộng, không phải đầu số điện thoại.
     text = text.replaceAllMapped(
       RegExp(r'(?<![\d.+])(?:\+\d{2,}|0\d+)(?:[-. ]\d+)*(?!\d|\.\d)'),
       (m) {
         final digits = m[0]!.replaceAll(RegExp(r'[-. +]'), '');
-        return digits.length >= 7 ? _readDigits(digits) : m[0]!;
+        final maxLen = m[0]!.startsWith('+') ? 15 : 11;
+        return digits.length >= 9 && digits.length <= maxLen ? _readDigits(digits) : m[0]!;
       },
     );
 

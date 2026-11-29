@@ -131,6 +131,27 @@ void main() {
       expect(n('现在3:10'), '现在三点十分');
     });
 
+    test('re-review 3 PR #73: thousands separator, phone length, time guards', () {
+      String n(String s) => CedictPinyinService.normalize(s);
+      // Dấu phẩy hàng nghìn
+      expect(n('价格是1,000元'), '价格是一千元');
+      expect(n('12,500'), '一万两千五百');
+      expect(n('1,234,567'), '一百二十三万四千五百六十七');
+      expect(n('1,000.5'), '一千点五');
+      expect(n('1,2,3'), '一二三'); // danh sách, không gộp
+      // Số điện thoại phải có độ dài thật
+      expect(n('05 1000 2000 3000'), isNot('零五一零零零二零零零三零零零'));
+      expect(n('0912 345 678'), '零九一二三四五六七八');
+      expect(n('+84 912 345 678'), '八四九一二三四五六七八');
+      expect(n('3+84912345'), startsWith('三+')); // phép cộng, không phải số điện thoại
+      // Giờ
+      expect(n('10:30:00'), '十点三十分');
+      expect(n('10:00:00'), '十点');
+      expect(n('24:00'), '二十四点');
+      expect(n('24:30'), isNot(contains('点')));
+      expect(n('10:30:75'), isNot(contains('点')));
+    });
+
     test('year and time convert to the expected pinyin (review PR #73)', () async {
       expect(await service.toPinyin('2026年'), 'èr líng èr liù nián');
       expect(await service.toPinyin('2:30'), 'liǎng diǎn sān shí fēn');

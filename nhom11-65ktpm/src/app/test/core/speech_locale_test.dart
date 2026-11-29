@@ -60,6 +60,24 @@ void main() {
       expect(kSpeechLanguageUnavailableErrors, contains('error_language_unavailable'));
     });
 
+    test('markMissing() không bị lượt kiểm tra đầu (đang chạy) ghi đè', () async {
+      final slow = Completer<List<String>>();
+      var calls = 0;
+      final gate = ChineseLocaleGate(() {
+        calls++;
+        return calls == 1 ? slow.future : Future.value(['en-US']);
+      })
+        ..start();
+
+      // Recognizer báo error_language_unavailable trước khi locales() lần đầu trả về
+      gate.markMissing();
+      slow.complete(['en-US', 'zh-CN']); // kết quả cũ, không được đặt lại _missing = false
+      await Future<void>.delayed(Duration.zero);
+
+      expect(await gate.isMissing(), isTrue);
+      expect(calls, 2, reason: 'lần bấm sau kiểm tra lại locales() hiện tại');
+    });
+
     test('locales() treo thì chỉ lần bấm mic đầu chờ timeout, các lần sau không chờ lại', () async {
       final never = Completer<List<String>>();
       final gate = ChineseLocaleGate(() => never.future, timeout: const Duration(milliseconds: 200))

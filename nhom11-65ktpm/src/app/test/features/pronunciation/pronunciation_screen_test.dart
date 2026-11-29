@@ -58,6 +58,7 @@ class _FakeVoiceRecorder implements VoiceRecorder {
 
 class _FakeSpeechRecognizer implements SpeechRecognizer {
   bool initialized = false;
+  int stopCalls = 0;
   String? resultToEmit;
   String? errorToEmit;
 
@@ -83,7 +84,9 @@ class _FakeSpeechRecognizer implements SpeechRecognizer {
   }
 
   @override
-  Future<void> stop() async {}
+  Future<void> stop() async {
+    stopCalls++;
+  }
 
   Future<void> cancel() async {}
 }
@@ -312,6 +315,35 @@ void main() {
     expect(find.byType(SnackBar), findsOneWidget);
     final container = ProviderScope.containerOf(tester.element(find.byType(Scaffold).first));
     expect(container.read(pronunciationControllerProvider).errorMessage, kMissingChineseSpeechPack);
+  });
+
+  testWidgets('missing Chinese pack stops the speech recognizer too (re-review 3 #73)', (tester) async {
+    speech.errorToEmit = kMissingChineseSpeechPack;
+    await tester.pumpWidget(buildTestApp());
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byIcon(Icons.mic));
+    await tester.pumpAndSettle();
+    expect(recorder.state, RecorderState.idle);
+    expect(speech.stopCalls, greaterThan(0));
+  });
+
+  testWidgets('another snackbar covering the hint still clears the error (re-review 3 #73)', (tester) async {
+    speech.errorToEmit = kMissingChineseSpeechPack;
+    await tester.pumpWidget(buildTestApp());
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byIcon(Icons.mic));
+    await tester.pumpAndSettle();
+    final container = ProviderScope.containerOf(tester.element(find.byType(Scaffold).first));
+    expect(container.read(pronunciationControllerProvider).errorMessage, kMissingChineseSpeechPack);
+
+    // Snackbar khác (không phải snackbar lỗi của màn này) đè lên bằng hideCurrentSnackBar()
+    final messenger = ScaffoldMessenger.of(tester.element(find.byType(Scaffold).first));
+    messenger.hideCurrentSnackBar();
+    messenger.showSnackBar(const SnackBar(content: Text('Thông báo khác')));
+    await tester.pumpAndSettle();
+    expect(container.read(pronunciationControllerProvider).errorMessage, isNull);
   });
 
   testWidgets('assesses pronunciation and records pronunciation_scored learning event (#15)', (tester) async {

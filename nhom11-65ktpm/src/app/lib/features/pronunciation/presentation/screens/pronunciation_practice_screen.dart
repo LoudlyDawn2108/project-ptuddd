@@ -31,6 +31,8 @@ class PronunciationPracticeScreen extends ConsumerStatefulWidget {
 }
 
 class _PronunciationPracticeScreenState extends ConsumerState<PronunciationPracticeScreen> {
+  int _errorSnackToken = 0;
+
   @override
   void initState() {
     super.initState();
@@ -194,6 +196,9 @@ class _PronunciationPracticeScreenState extends ConsumerState<PronunciationPract
         // Snackbar đóng (tự tắt hoặc bấm "Đã hiểu") thì xoá lỗi khỏi state,
         // để lần bấm micro sau gặp lại đúng lỗi này vẫn hiện thông báo.
         final messenger = ScaffoldMessenger.of(context);
+        // Token riêng cho snackbar lỗi: chỉ khi CHÍNH màn này thay bằng snackbar lỗi mới thì
+        // snackbar cũ mới không xoá lỗi. Snackbar khác (vd. báo quyền micro) đè lên thì vẫn xoá.
+        final token = ++_errorSnackToken;
         messenger.hideCurrentSnackBar();
         messenger.showSnackBar(
           SnackBar(
@@ -209,10 +214,9 @@ class _PronunciationPracticeScreenState extends ConsumerState<PronunciationPract
               onPressed: () {},
             ),
           ),
-        ).closed.then((reason) {
-          // Bị hideCurrentSnackBar() đóng để nhường chỗ cho snackbar mới: lỗi mới đang hiện,
-          // không được xoá khỏi state.
-          if (reason == SnackBarClosedReason.hide || !context.mounted) return;
+        ).closed.then((_) {
+          // Đã được thay bằng snackbar lỗi mới hơn: lỗi mới đang hiện, không được xoá khỏi state.
+          if (token != _errorSnackToken || !mounted) return;
           if (ref.read(pronunciationControllerProvider).errorMessage == next.errorMessage) {
             controller.dismissError();
           }

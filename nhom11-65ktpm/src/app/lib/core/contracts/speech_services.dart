@@ -179,19 +179,25 @@ class ChineseLocaleGate {
   String locale = 'zh-CN';
   bool _missing = false;
   Future<void>? _firstCheck;
+  // Tăng mỗi lần bắt đầu kiểm tra hoặc markMissing(): kết quả của lượt kiểm tra cũ (còn đang
+  // chạy) không được ghi đè trạng thái mới hơn.
+  int _generation = 0;
 
   void start() => _firstCheck = _check();
 
   /// Recognizer báo thiếu ngôn ngữ khi đang nghe (lần kiểm tra đầu chưa kịp xong, hoặc máy
   /// liệt kê zh nhưng chưa tải gói): đánh dấu thiếu để lần bấm mic sau kiểm tra lại.
   void markMissing() {
+    _generation++;
     _firstCheck = null;
     _missing = true;
   }
 
   Future<void> _check() async {
+    final gen = ++_generation;
     try {
       final ids = await _fetchLocaleIds();
+      if (gen != _generation) return; // đã có markMissing() hoặc lượt kiểm tra mới hơn
       final zh = pickChineseLocale(ids);
       _missing = zh == null;
       if (zh != null) locale = zh;
