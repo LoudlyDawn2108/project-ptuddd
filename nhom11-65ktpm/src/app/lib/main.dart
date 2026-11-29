@@ -8,6 +8,7 @@ import 'core/routing/app_router.dart';
 import 'core/theme/app_scroll_behavior.dart';
 import 'core/theme/app_theme.dart';
 import 'core/widgets/glass_lens.dart';
+import 'features/flashcard/data/local_srs_service.dart';
 import 'features/pronunciation/pronunciation_providers.dart';
 
 Future<void> main() async {
@@ -17,6 +18,7 @@ Future<void> main() async {
   runApp(
     ProviderScope(
       overrides: [
+        srsServiceProvider.overrideWith((ref) => ref.watch(localSrsServiceProvider)),
         if (!AppConfig.fakeData) ...[
           pinyinServiceProvider.overrideWith((ref) => ref.watch(cedictPinyinServiceProvider)),
           voiceRecorderProvider.overrideWith((ref) => ref.watch(realVoiceRecorderProvider)),
