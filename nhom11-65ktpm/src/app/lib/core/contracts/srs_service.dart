@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'fake_implementation.dart';
 import 'lesson_repository.dart';
 import 'models/lesson.dart';
+import 'models/srs_card.dart';
 
 /// Kho thẻ ôn tập SM-2. Chủ sở hữu: **Hoa** (#20).
 ///
@@ -12,41 +15,91 @@ abstract class SrsService {
   /// Số thẻ cần ôn hôm nay.
   Future<int> dueCount();
 
+  /// Phát số lượng mới khi thẻ được thêm hoặc chấm điểm.
+  Stream<int> get dueCountChanges;
+
   /// Các từ cần ôn hôm nay (tối đa [limit]).
   Future<List<Word>> dueWords({int limit = 20});
 
+  /// Các thẻ cần ôn hôm nay (tối đa [limit]).
+  Future<List<SrsCard>> dueCards({int limit = 20});
+
   /// Thêm từ vào kho thẻ (bỏ qua từ đã có).
   Future<void> addWords(Iterable<Word> words);
+
+  /// Chấm một thẻ theo chất lượng SM-2 (0..5).
+  Future<SrsCard> reviewCard({required String cardId, required int quality});
 }
 
 final srsServiceProvider = Provider<SrsService>((ref) {
-  return FakeSrsService(ref.watch(lessonRepositoryProvider));
+  final service = FakeSrsService(ref.watch(lessonRepositoryProvider));
+  ref.onDispose(service.dispose);
+  return service;
 });
 
-/// Bản giả: coi mọi từ của 2 bài đầu là "đã học", một nửa đến hạn hôm nay.
+final srsDueCountProvider = StreamProvider<int>((ref) async* {
+  final service = ref.watch(srsServiceProvider);
+  yield await service.dueCount();
+  yield* service.dueCountChanges;
+});
+
+/// Bản giả: coi từ của 2 bài đầu là đã học và tạo đủ ba loại thẻ.
 class FakeSrsService with FakeImplementation implements SrsService {
   final LessonRepository _lessons;
   final _added = <String, Word>{};
+  final _dueCountChanges = StreamController<int>.broadcast();
 
   FakeSrsService(this._lessons);
 
-  Future<List<Word>> _due() async {
+  @override
+  Stream<int> get dueCountChanges => _dueCountChanges.stream;
+
+  Future<List<Word>> _learnedWords() async {
     final all = await _lessons.lessons();
     final learned = [for (final l in all.take(2)) ...l.words, ..._added.values];
-    final unique = {for (final w in learned) w.key: w}.values.toList();
-    return [for (var i = 0; i < unique.length; i++) if (i.isEven) unique[i]];
+    return {for (final word in learned) word.key: word}.values.toList();
+  }
+
+  Future<List<SrsCard>> _dueCards() async {
+    final words = await _learnedWords();
+    return [
+      for (var index = 0; index < words.length; index++)
+        if (index.isEven)
+          for (final type in SrsCardType.values)
+            SrsCard.newForWord(words[index], type),
+    ];
   }
 
   @override
-  Future<int> dueCount() async => (await _due()).length;
+  Future<int> dueCount() async => (await _dueCards()).length;
 
   @override
-  Future<List<Word>> dueWords({int limit = 20}) async => (await _due()).take(limit).toList();
+  Future<List<Word>> dueWords({int limit = 20}) async {
+    if (limit < 0) throw RangeError.value(limit, 'limit');
+    final words = <String, Word>{};
+    for (final card in await _dueCards()) {
+      words.putIfAbsent(card.wordKey, () => card.word);
+    }
+    return words.values.take(limit).toList();
+  }
+
+  @override
+  Future<List<SrsCard>> dueCards({int limit = 20}) async {
+    if (limit < 0) throw RangeError.value(limit, 'limit');
+    return _dueCards().then((cards) => cards.take(limit).toList());
+  }
 
   @override
   Future<void> addWords(Iterable<Word> words) async {
     for (final w in words) {
       _added[w.key] = w;
     }
+    _dueCountChanges.add(await dueCount());
   }
+
+  @override
+  Future<SrsCard> reviewCard({required String cardId, required int quality}) =>
+      throw UnsupportedError('FakeSrsService không hỗ trợ chấm thẻ.');
+
+  void dispose() => _dueCountChanges.close();
 }

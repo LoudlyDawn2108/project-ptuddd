@@ -24,7 +24,7 @@ Toàn bộ nằm trong `src/app/lib/core/contracts/`. Chỉ cần `import 'packa
 | Hợp đồng | Provider | Bản giả hiện tại | Chủ bản thật | Ai dùng |
 |---|---|---|---|---|
 | `LessonRepository` | `lessonRepositoryProvider` | `AssetLessonRepository` đọc `assets/dev/lessons/` | Hoa #18 #19 | Bài học, Flashcard, Lộ trình, Kiểm tra, AI |
-| `SrsService` | `srsServiceProvider` | `FakeSrsService` (từ của 2 bài đầu) | Hoa #20 | Trang chủ, Bài học |
+| `SrsService` | `srsServiceProvider` | `LocalSrsService` (SM-2, RAM) | Hoa #20 | Trang chủ, Bài học, Flashcard |
 | `TtsService` | `ttsServiceProvider` | *(đã thật)* `FlutterTtsService` | Khánh #12 | Phát âm, Từ vựng, Flashcard, Kiểm tra, AI |
 | `PinyinService` | `pinyinServiceProvider` | `FakePinyinService` (tra từ bài mẫu) | Khánh #12 | Phát âm, Viết chữ |
 | `SpeechRecognizer` | `speechRecognizerProvider` | *(đã thật)* `SpeechToTextRecognizer` | Khánh #11 | Phát âm, AI |
@@ -239,6 +239,8 @@ await ref.read(outboxProvider).enqueue(OutboxItem(kind: 'srs_card', payload: car
 | `pronunciation_attempt` | `POST /api/sync/push` | Khánh #14 + Đệ #25 |
 
 `id` của item (UUID) cũng là id bản ghi trên server, nhờ đó gửi lại không bị ghi trùng. `MemoryOutbox` hiện chỉ gửi `event`; bản SQLite + retry + ánh xạ các `kind` khác là việc của Đệ (#23, #25).
+
+Thẻ SRS gửi payload theo tên cột của `srs_cards`: `id`, `word_key`, `lesson_code`, `word_code`, `card_type`, `ease_factor`, `interval_days`, `repetitions`, `lapses`, `due_date`, `last_reviewed_at`, `updated_at`. `word_key` có dạng `<lesson_code>/<word_code>` để phía đồng bộ ánh xạ tới `words.id`; `card_type` là `hanzi_meaning`, `audio_hanzi` hoặc `pinyin_write`. Mỗi từ đã học tạo một thẻ cho mỗi loại. Bốn nút đánh giá dùng quality SM-2 lần lượt là 1, 3, 4 và 5 (mức Lại 0–1 và Khó 2–3 dùng giá trị đại diện ở ngưỡng đạt). Bản `LocalSrsService` hiện lưu trong RAM; thay `SrsCardStore` bằng SQLite khi #23 sẵn sàng.
 
 ---
 

@@ -31,6 +31,7 @@ export 'models/learning_event.dart';
 export 'models/lesson.dart';
 export 'models/path.dart';    
 export 'models/pronunciation.dart';
+export 'models/srs_card.dart';
 export 'models/user_profile.dart';
 export 'outbox.dart';
 export 'path_repository.dart'; 

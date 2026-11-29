@@ -1,0 +1,201 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:chailish/core/contracts/models/learning_event.dart';
+import 'package:chailish/core/contracts/models/lesson.dart';
+import 'package:chailish/core/contracts/models/srs_card.dart';
+import 'package:chailish/core/contracts/outbox.dart';
+import 'package:chailish/core/contracts/progress_service.dart';
+import 'package:chailish/core/contracts/speech_services.dart';
+import 'package:chailish/core/contracts/srs_service.dart';
+import 'package:chailish/features/flashcard/data/local_srs_service.dart';
+import 'package:chailish/features/flashcard/data/srs_card_store.dart';
+import 'package:chailish/features/flashcard/presentation/flashcard_providers.dart';
+import 'package:chailish/features/flashcard/presentation/screens/flashcard_screen.dart';
+
+void main() {
+  const word = Word(
+    code: 'ni-hao',
+    hanzi: '你好',
+    pinyin: 'nǐ hǎo',
+    meaningVi: 'xin chào',
+    lessonCode: 'hsk1-greetings-01',
+  );
+  const distractor = Word(
+    code: 'xie-xie',
+    hanzi: '谢谢',
+    pinyin: 'xièxie',
+    meaningVi: 'cảm ơn',
+    lessonCode: 'hsk1-greetings-01',
+  );
+
+  testWidgets('flips a meaning card and records a rating', (tester) async {
+    final harness = _Harness();
+    final card = SrsCard.newForWord(word, SrsCardType.hanziMeaning);
+    await harness.store.put(card);
+    await _mount(tester, harness);
+
+    expect(find.text('你好'), findsOneWidget);
+    await tester.tap(find.text('Chạm để lật thẻ'));
+    await tester.pumpAndSettle();
+    expect(find.text('xin chào'), findsOneWidget);
+
+    await tester.tap(find.text('Tốt · 4'));
+    await tester.pumpAndSettle();
+    expect(harness.progress.events.single.type, LearningEventType.srsReview);
+    expect(harness.progress.events.single.data?['quality'], 4);
+    expect(find.text('Bạn đã ôn xong hôm nay!'), findsOneWidget);
+    harness.dispose();
+  });
+
+  testWidgets('plays the audio prompt and allows selecting a Hanzi answer', (
+    tester,
+  ) async {
+    final harness = _Harness();
+    harness.wordChoices.addAll([word, distractor]);
+    await harness.store.put(SrsCard.newForWord(word, SrsCardType.audioHanzi));
+    await harness.store.put(
+      SrsCard.newForWord(distractor, SrsCardType.audioHanzi),
+    );
+    await _mount(tester, harness);
+
+    await tester.tap(find.text('Nghe phát âm'));
+    await tester.pump();
+    expect(harness.tts.spoken, ['你好']);
+
+    await tester.tap(find.text('你好'));
+    await tester.pumpAndSettle();
+    expect(find.text('Tốt · 4'), findsOneWidget);
+    harness.dispose();
+  });
+
+  testWidgets('checks a typed Hanzi answer for the pinyin card', (
+    tester,
+  ) async {
+    final harness = _Harness();
+    await harness.store.put(SrsCard.newForWord(word, SrsCardType.pinyinWrite));
+    await _mount(tester, harness);
+
+    await tester.enterText(find.byType(TextField), '你好');
+    await tester.tap(find.text('Kiểm tra'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Chính xác · 你好'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Dễ · 5'),
+      120,
+      scrollable: find
+          .descendant(
+            of: find.byType(FlashcardScreen),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
+    expect(find.text('Dễ · 5'), findsOneWidget);
+    harness.dispose();
+  });
+}
+
+Future<void> _mount(WidgetTester tester, _Harness harness) async {
+  await tester.pumpWidget(
+    ProviderScope(
+      overrides: [
+        srsServiceProvider.overrideWithValue(harness.service),
+        localSrsServiceProvider.overrideWithValue(harness.service),
+        ttsServiceProvider.overrideWithValue(harness.tts),
+        flashcardWordChoicesProvider.overrideWith(
+          (ref) async => harness.wordChoices,
+        ),
+      ],
+      child: const MaterialApp(home: FlashcardScreen()),
+    ),
+  );
+  await tester.pumpAndSettle();
+}
+
+class _Harness {
+  final store = MemorySrsCardStore();
+  final outbox = _TestOutbox();
+  final progress = _TestProgress();
+  final tts = _TestTts();
+  final wordChoices = <Word>[];
+  late final service = LocalSrsService(store, outbox, progress);
+
+  void dispose() {
+    service.dispose();
+    outbox.dispose();
+    progress.dispose();
+  }
+}
+
+class _TestOutbox implements Outbox {
+  final _changes = StreamController<int>.broadcast();
+
+  @override
+  Stream<int> get pendingChanges => _changes.stream;
+
+  @override
+  Future<void> enqueue(OutboxItem item) async {}
+
+  @override
+  Future<void> flush() async {}
+
+  @override
+  Future<int> pendingCount() async => 0;
+
+  void dispose() => _changes.close();
+}
+
+class _TestProgress implements ProgressService {
+  final _events = <LearningEvent>[];
+  final _changes = StreamController<List<LearningEvent>>.broadcast();
+
+  @override
+  List<LearningEvent> get events => List.unmodifiable(_events);
+
+  @override
+  Stream<List<LearningEvent>> get changes => _changes.stream;
+
+  @override
+  Future<void> record(LearningEvent event) async {
+    _events.add(event);
+    _changes.add(events);
+  }
+
+  @override
+  Future<void> addAll(
+    Iterable<LearningEvent> events, {
+    bool sync = false,
+  }) async {
+    _events.addAll(events);
+    _changes.add(this.events);
+  }
+
+  @override
+  Future<int> pullFromServer({int days = 90}) async => 0;
+
+  @override
+  void clearLocal() {
+    _events.clear();
+    _changes.add(events);
+  }
+
+  void dispose() => _changes.close();
+}
+
+class _TestTts implements TtsService {
+  final spoken = <String>[];
+
+  @override
+  Future<void> initialize() async {}
+
+  @override
+  Future<void> speak(String text, {bool slow = false}) async {
+    spoken.add(text);
+  }
+
+  @override
+  Future<void> stop() async {}
+}

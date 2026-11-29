@@ -1,9 +1,11 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/constants/app_constants.dart';
+import '../../../core/contracts/srs_service.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/glass.dart';
 
@@ -354,14 +356,22 @@ class _FeaturedAiCard extends StatelessWidget {
   }
 }
 
-class _FeatureCard extends StatelessWidget {
+class _FeatureCard extends ConsumerWidget {
   final _Feature feature;
 
   const _FeatureCard({required this.feature});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
+    final dueCount = feature.route == AppConstants.flashcardRoute
+        ? ref.watch(srsDueCountProvider)
+        : null;
+    final subtitle = dueCount?.when(
+      data: (count) => '$count thẻ cần ôn hôm nay',
+      loading: () => 'Đang tải thẻ ôn tập…',
+      error: (error, _) => 'Không tải được số thẻ: $error',
+    ) ?? feature.subtitle;
     return GlassCard(
       onTap: () => context.push(feature.route),
       child: Column(
@@ -371,7 +381,7 @@ class _FeatureCard extends StatelessWidget {
           const Spacer(),
           Text(feature.title, style: theme.textTheme.titleSmall?.copyWith(fontSize: 15)),
           const SizedBox(height: 2),
-          Text(feature.subtitle, style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
+          Text(subtitle, style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
         ],
       ),
     );
