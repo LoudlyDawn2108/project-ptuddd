@@ -62,7 +62,9 @@ final appRouter = GoRouter(
     ),
     GoRoute(
       path: AppConstants.writingRoute,
-      builder: (context, state) => const WritingScreen(),
+      builder: (context, state) => WritingScreen(
+        initialHanzi: state.uri.queryParameters['hanzi'],
+      ),
     ),
     GoRoute(
       path: AppConstants.flashcardRoute,
