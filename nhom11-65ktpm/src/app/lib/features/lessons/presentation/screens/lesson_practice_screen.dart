@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/constants/app_constants.dart';
 import '../../../../core/contracts/models/learning_event.dart';
 import '../../../../core/contracts/models/lesson.dart';
 import '../../../../core/contracts/models/path.dart';
@@ -20,6 +21,7 @@ class LessonPracticeScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final lessonAsync = ref.watch(lessonDetailProvider(lessonId));
+    final progressAsync = ref.watch(lessonProgressProvider);
     return GlassScaffold(
       appBar: const GlassAppBar(title: Text('Luyện Tập')),
       body: lessonAsync.when(
@@ -34,21 +36,49 @@ class LessonPracticeScreen extends ConsumerWidget {
             onPressed: () => ref.invalidate(lessonDetailProvider(lessonId)),
           ),
         ),
-        data: (lesson) {
-          if (lesson == null) {
-            return const _PracticeMessage(
-              title: 'Không tìm thấy bài học',
-              message: 'Bài học này không tồn tại hoặc đã bị gỡ.',
-            );
-          }
-          if (lesson.words.isEmpty) {
-            return const _PracticeMessage(
-              title: 'Bài học chưa có từ vựng',
-              message: 'Chưa thể tạo bài luyện tập cho nội dung này.',
-            );
-          }
-          return _LessonQuiz(lesson: lesson);
-        },
+        data: (lesson) => lesson == null
+            ? const _PracticeMessage(
+                title: 'Không tìm thấy bài học',
+                message: 'Bài học này không tồn tại hoặc đã bị gỡ.',
+              )
+            : progressAsync.when(
+                loading: () => const Center(
+                  child: CircularProgressIndicator(),
+                ),
+                error: (error, _) => _PracticeMessage(
+                  title: 'Không tải được tiến độ bài học',
+                  message: '$error',
+                  action: GlassButton(
+                    label: 'Thử lại',
+                    icon: Icons.refresh_rounded,
+                    prominent: true,
+                    onPressed: () => ref.invalidate(learningEventsProvider),
+                  ),
+                ),
+                data: (progress) {
+                  if (progress[lesson.code]?.unlocked != true) {
+                    return _PracticeMessage(
+                      title: 'Bài học đang bị khóa',
+                      message:
+                          'Hoàn thành bài học trước với ít nhất '
+                          '${kPassScore.toInt()} điểm để mở khóa.',
+                      action: GlassButton(
+                        label: 'Quay lại danh sách bài học',
+                        icon: Icons.arrow_back_rounded,
+                        prominent: true,
+                        onPressed: () => context.go(AppConstants.lessonsRoute),
+                      ),
+                    );
+                  }
+                  if (lesson.words.isEmpty) {
+                    return const _PracticeMessage(
+                      title: 'Bài học chưa có từ vựng',
+                      message: 'Chưa thể tạo bài luyện tập cho nội dung này.',
+                    );
+                  }
+                  return _LessonQuiz(lesson: lesson);
+                },
+              ),
       ),
     );
   }
@@ -73,6 +103,7 @@ class _LessonQuizState extends ConsumerState<_LessonQuiz> {
   String? _selectedAnswer;
   bool _saving = false;
   bool _completed = false;
+  bool _srsAdded = false;
   String? _saveError;
   LearningEvent? _completionEvent;
 
@@ -101,7 +132,16 @@ class _LessonQuizState extends ConsumerState<_LessonQuiz> {
     final theme = Theme.of(context);
     final pad = MediaQuery.paddingOf(context);
     if (_completed) {
-      return _PracticeResult(score: _score, onReturn: () => context.pop());
+      return _PracticeResult(
+        score: _score,
+        onReturn: () {
+          if (context.canPop()) {
+            context.pop();
+          } else {
+            context.go('${AppConstants.lessonsRoute}/${widget.lesson.id}');
+          }
+        },
+      );
     }
 
     return ListView(
@@ -231,19 +271,28 @@ class _LessonQuizState extends ConsumerState<_LessonQuiz> {
   }
 
   Future<void> _finish() async {
+    final alreadyPassed = ref.read(progressServiceProvider).events.any(
+      (event) =>
+          event.type == LearningEventType.lessonCompleted &&
+          event.refId == widget.lesson.code &&
+          (event.score ?? 0) >= kPassScore,
+    );
     setState(() {
       _saving = true;
       _saveError = null;
       _completionEvent ??= LearningEvent(
         type: LearningEventType.lessonCompleted,
-        xp: 20,
+        xp: _score >= kPassScore && !alreadyPassed ? 20 : 0,
         durationSec: DateTime.now().difference(_startedAt).inSeconds,
         score: _score,
         refId: widget.lesson.code,
       );
     });
     try {
-      await ref.read(srsServiceProvider).addWords(widget.lesson.words);
+      if (!_srsAdded) {
+        await ref.read(srsServiceProvider).addWords(widget.lesson.words);
+        _srsAdded = true;
+      }
       await ref.read(progressServiceProvider).record(_completionEvent!);
       if (mounted) setState(() => _completed = true);
     } catch (error, stackTrace) {

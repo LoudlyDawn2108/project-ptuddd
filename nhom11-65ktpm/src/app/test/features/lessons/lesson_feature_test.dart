@@ -1,8 +1,10 @@
 import 'dart:async';
 
+import 'package:chailish/core/contracts/fakes/fake_path_repository.dart';
 import 'package:chailish/core/contracts/lesson_repository.dart';
 import 'package:chailish/core/contracts/models/learning_event.dart';
 import 'package:chailish/core/contracts/models/lesson.dart';
+import 'package:chailish/core/contracts/models/path.dart';
 import 'package:chailish/core/contracts/progress_service.dart';
 import 'package:chailish/core/contracts/speech_services.dart';
 import 'package:chailish/core/contracts/srs_service.dart';
@@ -54,7 +56,40 @@ void main() {
 
     expect(state['hsk1-greetings-01']?.stars, 2);
     expect(state['hsk1-family-02']?.unlocked, isTrue);
-    expect(state['hsk2-travel-01']?.unlocked, isFalse);
+    expect(state['hsk2-travel-01']?.unlocked, isTrue);
+  });
+
+  test('empty lessons do not block later lessons in the unlock chain', () {
+    final state = buildLessonProgress(_sampleLessons, [
+      LearningEvent(
+        type: LearningEventType.lessonCompleted,
+        refId: 'hsk1-greetings-01',
+        score: 85,
+      ),
+    ]);
+
+    expect(state['hsk1-family-02']?.unlocked, isTrue);
+    expect(state['hsk2-travel-01']?.unlocked, isTrue);
+  });
+
+  test('empty lessons do not lock later roadmap nodes', () async {
+    final map = await FakePathRepository(lessons, [
+      LearningEvent(
+        type: LearningEventType.lessonCompleted,
+        refId: 'hsk1-greetings-01',
+        score: 85,
+      ),
+    ]).loadPath();
+
+    final hsk2Node = map.stages
+        .expand((stage) => stage.nodes)
+        .singleWhere((node) => node.lessonId == 3);
+    expect(hsk2Node.status, NodeStatus.completed);
+  });
+
+  test('unknown level labels are not displayed as HSK 2', () {
+    expect(lessonLevelLabel('PINYIN'), 'PINYIN');
+    expect(lessonLevelLabel('HSK3'), 'HSK 3');
   });
 
   Widget app(String initialLocation) {
@@ -114,7 +149,7 @@ void main() {
       await tester.tap(find.byKey(const Key('lesson-level-HSK2')));
       await tester.pumpAndSettle();
       expect(find.text('Du lịch cơ bản'), findsOneWidget);
-      expect(find.text('Hoàn thành bài trước để mở khóa'), findsOneWidget);
+      expect(find.text('Hoàn thành bài trước để mở khóa'), findsNothing);
 
       await tester.tap(find.byKey(const Key('lesson-level-HSK1')));
       await tester.pumpAndSettle();
@@ -159,6 +194,24 @@ void main() {
     expect(tts.spoken, ['你好']);
   });
 
+  testWidgets('locked lesson detail cannot be opened through a direct route', (
+    tester,
+  ) async {
+    await tester.pumpWidget(app('/lessons/2'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Bài học đang bị khóa'), findsOneWidget);
+  });
+
+  testWidgets('locked practice cannot be opened through a direct route', (
+    tester,
+  ) async {
+    await tester.pumpWidget(app('/lessons/3/practice'));
+    await tester.pumpAndSettle();
+    expect(find.text('Bài học đang bị khóa'), findsOneWidget);
+    expect(find.text('Bài học chưa có từ vựng'), findsNothing);
+  });
+
   testWidgets('hoàn thành luyện tập thêm từ vào SRS và ghi lesson_completed', (
     tester,
   ) async {
@@ -181,6 +234,80 @@ void main() {
     expect(event.refId, 'hsk1-greetings-01');
     expect(event.score, 100);
     expect(event.xp, 20);
+
+    await tester.tap(find.text('Quay lại bài học'));
+    await tester.pumpAndSettle();
+    expect(find.text('Đã hoàn thành bài học'), findsNothing);
+  });
+
+  testWidgets('retries do not add lesson words to SRS twice', (tester) async {
+    tester.view.physicalSize = const Size(800, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    progress.failNextRecord = true;
+    await tester.pumpWidget(app('/lessons/1/practice'));
+    await tester.pumpAndSettle();
+
+    for (final (index, answer) in ['xin chào', 'bạn', 'tôi'].indexed) {
+      await tester.tap(find.text(answer));
+      await tester.pumpAndSettle();
+      final action = index == 2 ? 'Hoàn tất bài học' : 'Câu tiếp theo';
+      await tester.tap(find.text(action));
+      await tester.pumpAndSettle();
+    }
+
+    expect(srs.addedWords, hasLength(3));
+    expect(find.textContaining('Không lưu được kết quả'), findsOneWidget);
+
+    await tester.ensureVisible(find.text('Hoàn tất bài học'));
+    await tester.tap(find.text('Hoàn tất bài học'));
+    await tester.pumpAndSettle();
+
+    expect(srs.addedWords, hasLength(3));
+    expect(progress.recordedEvents, hasLength(1));
+  });
+
+  testWidgets('replaying a passed lesson grants no additional XP', (
+    tester,
+  ) async {
+    await progress.record(
+      LearningEvent(
+        type: LearningEventType.lessonCompleted,
+        refId: 'hsk1-greetings-01',
+        score: 80,
+        xp: 20,
+      ),
+    );
+    await tester.pumpWidget(app('/lessons/1/practice'));
+    await tester.pumpAndSettle();
+
+    for (final (index, answer) in ['xin chào', 'bạn', 'tôi'].indexed) {
+      await tester.tap(find.text(answer));
+      await tester.pumpAndSettle();
+      final action = index == 2 ? 'Hoàn tất bài học' : 'Câu tiếp theo';
+      await tester.tap(find.text(action));
+      await tester.pumpAndSettle();
+    }
+
+    expect(progress.recordedEvents.last.score, 100);
+    expect(progress.recordedEvents.last.xp, 0);
+  });
+
+  testWidgets('a failed attempt grants no lesson XP', (tester) async {
+    await tester.pumpWidget(app('/lessons/1/practice'));
+    await tester.pumpAndSettle();
+
+    for (final (index, answer) in ['bạn', 'xin chào', 'xin chào'].indexed) {
+      await tester.tap(find.text(answer));
+      await tester.pumpAndSettle();
+      final action = index == 2 ? 'Hoàn tất bài học' : 'Câu tiếp theo';
+      await tester.tap(find.text(action));
+      await tester.pumpAndSettle();
+    }
+
+    expect(progress.recordedEvents.last.score, 0);
+    expect(progress.recordedEvents.last.xp, 0);
   });
 }
 
@@ -282,6 +409,7 @@ class _RecordingProgressService implements ProgressService {
   final _events = <LearningEvent>[];
   final _changes = StreamController<List<LearningEvent>>.broadcast();
   final recordedEvents = <LearningEvent>[];
+  bool failNextRecord = false;
 
   @override
   List<LearningEvent> get events => List.unmodifiable(_events);
@@ -291,6 +419,10 @@ class _RecordingProgressService implements ProgressService {
 
   @override
   Future<void> record(LearningEvent event) async {
+    if (failNextRecord) {
+      failNextRecord = false;
+      throw Exception('temporary save failure');
+    }
     recordedEvents.add(event);
     _events.add(event);
     _changes.add(events);
@@ -306,7 +438,7 @@ class _RecordingProgressService implements ProgressService {
   }
 
   @override
-  Future<int> pullFromServer({int days = 90}) async => 0;
+  Future<int> pullFromServer({int? days}) async => 0;
 
   @override
   void clearLocal() {

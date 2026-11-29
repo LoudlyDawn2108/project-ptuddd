@@ -79,6 +79,18 @@ def test_list_events_only_returns_my_events(client, auth_headers, register_user)
 
     mine = client.get("/api/events", headers=auth_headers).json()
     assert len(mine) == 2
+    first_page = client.get(
+        "/api/events",
+        params={"limit": 1, "offset": 0},
+        headers=auth_headers,
+    ).json()
+    second_page = client.get(
+        "/api/events",
+        params={"limit": 1, "offset": 1},
+        headers=auth_headers,
+    ).json()
+    assert len(first_page) == len(second_page) == 1
+    assert first_page[0]["id"] != second_page[0]["id"]
     recent = client.get(
         "/api/events",
         params={"since": (datetime.now(UTC) - timedelta(days=1)).isoformat()},

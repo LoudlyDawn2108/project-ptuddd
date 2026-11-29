@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../../../core/contracts/models/learning_event.dart';
 import '../../../../core/contracts/models/lesson.dart';
 import '../../../../core/contracts/progress_service.dart';
 import '../../../../core/constants/app_constants.dart';
@@ -18,9 +17,7 @@ class LessonListScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final lessonsAsync = ref.watch(filteredLessonsProvider);
     final allLessons = ref.watch(lessonsProvider).value ?? const <Lesson>[];
-    final events =
-        ref.watch(learningEventsProvider).value ?? const <LearningEvent>[];
-    final progress = buildLessonProgress(allLessons, events);
+    final progressAsync = ref.watch(lessonProgressProvider);
     final filter = ref.watch(lessonFilterProvider);
     final topics =
         allLessons
@@ -54,7 +51,22 @@ class LessonListScreen extends ConsumerWidget {
                 onPressed: () => ref.invalidate(lessonsProvider),
               ),
             ),
-            data: (lessons) => ListView(
+            data: (lessons) => progressAsync.when(
+              loading: () => const Center(
+                child: CircularProgressIndicator(),
+              ),
+              error: (error, _) => _LessonMessage(
+                icon: Icons.error_outline_rounded,
+                title: 'Không tải được tiến độ bài học',
+                message: '$error',
+                action: GlassButton(
+                  label: 'Thử lại',
+                  icon: Icons.refresh_rounded,
+                  prominent: true,
+                  onPressed: () => ref.invalidate(learningEventsProvider),
+                ),
+              ),
+              data: (progress) => ListView(
               padding: EdgeInsets.fromLTRB(
                 16,
                 pad.top + 8,
@@ -116,7 +128,7 @@ class LessonListScreen extends ConsumerWidget {
                             const LessonProgress(
                               bestScore: null,
                               stars: 0,
-                              unlocked: true,
+                              unlocked: false,
                             ),
                         onTap: () => context.push(
                           '${AppConstants.lessonsRoute}/${lessons[index].id}',
@@ -124,6 +136,7 @@ class LessonListScreen extends ConsumerWidget {
                       ),
                     ),
               ],
+            ),
             ),
           );
         },
@@ -196,7 +209,7 @@ class _LessonTile extends StatelessWidget {
                 Text(lesson.title, style: theme.textTheme.titleMedium),
                 const SizedBox(height: 3),
                 Text(
-                  '${lesson.level == 'HSK1' ? 'HSK 1' : 'HSK 2'}'
+                  '${lessonLevelLabel(lesson.level)}'
                   '${lesson.topic == null ? '' : ' · ${_capitalize(lesson.topic!)}'}'
                   ' · ${lesson.words.length} từ',
                   style: theme.textTheme.bodySmall?.copyWith(

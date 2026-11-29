@@ -4,6 +4,7 @@ import '../../../core/contracts/lesson_repository.dart';
 import '../../../core/contracts/models/learning_event.dart';
 import '../../../core/contracts/models/lesson.dart';
 import '../../../core/contracts/models/path.dart';
+import '../../../core/contracts/progress_service.dart';
 
 final lessonsProvider = FutureProvider<List<Lesson>>(
   (ref) => ref.watch(lessonRepositoryProvider).lessons(),
@@ -45,6 +46,11 @@ final filteredLessonsProvider = FutureProvider<List<Lesson>>((ref) async {
     return matchesLevel && matchesTopic;
   }).toList();
 });
+
+String lessonLevelLabel(String level) {
+  final hskNumber = RegExp(r'^HSK(\d+)$').firstMatch(level);
+  return hskNumber == null ? level : 'HSK ${hskNumber.group(1)}';
+}
 
 class LessonProgress {
   final double? bestScore;
@@ -96,10 +102,28 @@ Map<String, LessonProgress> buildLessonProgress(
       stars: starsForScore(score),
       unlocked: previousPassed,
     );
-    previousPassed = (score ?? 0) >= kPassScore;
+    if (lesson.words.isNotEmpty) {
+      previousPassed = (score ?? 0) >= kPassScore;
+    }
   }
   return progress;
 }
+
+final lessonProgressProvider =
+    Provider<AsyncValue<Map<String, LessonProgress>>>((ref) {
+      final lessons = ref.watch(lessonsProvider);
+      final events = ref.watch(learningEventsProvider);
+      return lessons.when(
+        data: (lessonList) => events.when(
+          data: (eventList) =>
+              AsyncData(buildLessonProgress(lessonList, eventList)),
+          error: (error, stackTrace) => AsyncError(error, stackTrace),
+          loading: () => const AsyncLoading(),
+        ),
+        error: (error, stackTrace) => AsyncError(error, stackTrace),
+        loading: () => const AsyncLoading(),
+      );
+    });
 
 int _levelOrder(String level) => switch (level) {
   'HSK1' => 1,

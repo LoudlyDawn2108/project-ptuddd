@@ -68,7 +68,10 @@ class FakePathRepository with FakeImplementation implements PathRepository {
   /// Điểm cao nhất của từng node (khóa = id node = id bài trong bản giả).
   Map<int, double> _bestScores(List<Lesson> lessons) {
     final idByCode = {for (final l in lessons) l.code: l.id};
-    final best = <int, double>{};
+    final best = <int, double>{
+      for (final lesson in lessons)
+        if (lesson.words.isEmpty) lesson.id: kPassScore,
+    };
 
     void keepMax(int nodeId, double score) {
       final old = best[nodeId];

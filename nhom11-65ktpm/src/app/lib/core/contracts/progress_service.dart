@@ -26,8 +26,9 @@ abstract class ProgressService {
   /// Phát danh sách mới mỗi khi có thay đổi.
   Stream<List<LearningEvent>> get changes;
 
-  /// Kéo sự kiện [days] ngày gần nhất từ server về (cần đăng nhập). Trả số sự kiện mới.
-  Future<int> pullFromServer({int days = 90});
+  /// Kéo sự kiện từ server (cần đăng nhập). Mặc định lấy toàn bộ lịch sử.
+  /// Có thể truyền [days] để chỉ lấy lịch sử trong khoảng gần đây.
+  Future<int> pullFromServer({int? days});
 
   /// Thêm sự kiện có sẵn (vd. dữ liệu giả từ menu dev). [sync] = có gửi lên server không.
   Future<void> addAll(Iterable<LearningEvent> events, {bool sync = false});
@@ -37,14 +38,20 @@ abstract class ProgressService {
 }
 
 final progressServiceProvider = Provider<ProgressService>((ref) {
-  final s = LocalProgressService(ref.watch(outboxProvider), ref.watch(apiClientProvider));
+  final s = LocalProgressService(
+    ref.watch(outboxProvider),
+    ref.watch(apiClientProvider),
+  );
   ref.onDispose(s.dispose);
   return s;
 });
 
 /// Danh sách sự kiện, tự cập nhật. Dùng trong widget: `ref.watch(learningEventsProvider)`.
-final learningEventsProvider = StreamProvider<List<LearningEvent>>((ref) async* {
+final learningEventsProvider = StreamProvider<List<LearningEvent>>((
+  ref,
+) async* {
   final s = ref.watch(progressServiceProvider);
+  await s.pullFromServer();
   yield s.events;
   yield* s.changes;
 });
@@ -60,7 +67,9 @@ class LocalProgressService implements ProgressService {
   LocalProgressService(this._outbox, this._api);
 
   @override
-  List<LearningEvent> get events => _byId.values.toList()..sort((a, b) => b.occurredAt.compareTo(a.occurredAt));
+  List<LearningEvent> get events =>
+      _byId.values.toList()
+        ..sort((a, b) => b.occurredAt.compareTo(a.occurredAt));
 
   @override
   Stream<List<LearningEvent>> get changes => _changes.stream;
@@ -71,34 +80,61 @@ class LocalProgressService implements ProgressService {
   Future<void> record(LearningEvent event) async {
     _byId[event.id] = event;
     _emit();
-    await _outbox.enqueue(OutboxItem(kind: 'event', id: event.id, payload: event.toJson()));
+    await _outbox.enqueue(
+      OutboxItem(kind: 'event', id: event.id, payload: event.toJson()),
+    );
   }
 
   @override
-  Future<void> addAll(Iterable<LearningEvent> events, {bool sync = false}) async {
+  Future<void> addAll(
+    Iterable<LearningEvent> events, {
+    bool sync = false,
+  }) async {
     for (final e in events) {
       _byId[e.id] = e;
-      if (sync) await _outbox.enqueue(OutboxItem(kind: 'event', id: e.id, payload: e.toJson()));
+      if (sync) {
+        await _outbox.enqueue(
+          OutboxItem(kind: 'event', id: e.id, payload: e.toJson()),
+        );
+      }
     }
     _emit();
   }
 
   @override
-  Future<int> pullFromServer({int days = 90}) async {
+  Future<int> pullFromServer({int? days}) async {
     if ((await _api.storage.getToken()) == null) return 0;
-    final since = DateTime.now().toUtc().subtract(Duration(days: days)).toIso8601String();
+    final since = days == null
+        ? null
+        : DateTime.now()
+              .toUtc()
+              .subtract(Duration(days: days))
+              .toIso8601String();
+    var added = 0;
     try {
-      final list = await _api.get('/events?since=${Uri.encodeQueryComponent(since)}&limit=1000') as List;
-      var added = 0;
-      for (final j in list) {
-        final e = LearningEvent.fromJson(j as Map<String, dynamic>);
-        if (_byId.putIfAbsent(e.id, () => e) == e) added++;
+      const pageSize = 1000;
+      var offset = 0;
+      while (true) {
+        final parameters = <String, String>{
+          'limit': '$pageSize',
+          'offset': '$offset',
+          'since': ?since,
+        };
+        final query = Uri(queryParameters: parameters).query;
+        final list = await _api.get('/events?$query') as List;
+        for (final item in list) {
+          final event = LearningEvent.fromJson(item as Map<String, dynamic>);
+          if (_byId.putIfAbsent(event.id, () => event) == event) added++;
+        }
+        if (list.length < pageSize) break;
+        offset += list.length;
       }
       if (added > 0) _emit();
       return added;
     } catch (e) {
+      if (added > 0) _emit();
       debugPrint('Progress: không kéo được sự kiện từ server ($e)');
-      return 0;
+      return added;
     }
   }
 
@@ -139,7 +175,10 @@ class ProgressSummary {
     return DateTime(l.year, l.month, l.day);
   }
 
-  factory ProgressSummary.from(Iterable<LearningEvent> events, {DateTime? now}) {
+  factory ProgressSummary.from(
+    Iterable<LearningEvent> events, {
+    DateTime? now,
+  }) {
     final today = dateOnly(now ?? DateTime.now());
     final seconds = <DateTime, int>{};
     final xp = <DateTime, int>{};
@@ -160,7 +199,9 @@ class ProgressSummary {
       if (run > longest) longest = run;
       prev = d;
     }
-    final current = days.isNotEmpty && _daysBetween(days.last, today) <= 1 ? run : 0;
+    final current = days.isNotEmpty && _daysBetween(days.last, today) <= 1
+        ? run
+        : 0;
     return ProgressSummary(
       xpTotal: total,
       currentStreak: current,
@@ -172,6 +213,9 @@ class ProgressSummary {
   }
 
   // Tính theo ngày lịch (UTC) để không lệch khi đổi giờ mùa hè.
-  static int _daysBetween(DateTime a, DateTime b) =>
-      DateTime.utc(b.year, b.month, b.day).difference(DateTime.utc(a.year, a.month, a.day)).inDays;
+  static int _daysBetween(DateTime a, DateTime b) => DateTime.utc(
+    b.year,
+    b.month,
+    b.day,
+  ).difference(DateTime.utc(a.year, a.month, a.day)).inDays;
 }

@@ -4,6 +4,8 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/contracts/models/lesson.dart';
+import '../../../../core/contracts/models/path.dart';
+import '../../../../core/contracts/progress_service.dart';
 import '../../../../core/widgets/glass.dart';
 import '../lesson_providers.dart';
 
@@ -15,6 +17,7 @@ class LessonDetailScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final lessonAsync = ref.watch(lessonDetailProvider(lessonId));
+    final progressAsync = ref.watch(lessonProgressProvider);
     return GlassScaffold(
       appBar: const GlassAppBar(title: Text('Chi Tiết Bài Học')),
       body: lessonAsync.when(
@@ -34,7 +37,36 @@ class LessonDetailScreen extends ConsumerWidget {
                 title: 'Không tìm thấy bài học',
                 message: 'Bài học này không tồn tại hoặc đã bị gỡ.',
               )
-            : _LessonContent(lesson: lesson),
+            : progressAsync.when(
+                loading: () => const Center(
+                  child: CircularProgressIndicator(),
+                ),
+                error: (error, _) => _LessonDetailMessage(
+                  title: 'Không tải được tiến độ bài học',
+                  message: '$error',
+                  action: GlassButton(
+                    label: 'Thử lại',
+                    icon: Icons.refresh_rounded,
+                    prominent: true,
+                    onPressed: () => ref.invalidate(learningEventsProvider),
+                  ),
+                ),
+                data: (progress) =>
+                    progress[lesson.code]?.unlocked == true
+                    ? _LessonContent(lesson: lesson)
+                    : _LessonDetailMessage(
+                        title: 'Bài học đang bị khóa',
+                        message:
+                            'Hoàn thành bài học trước với ít nhất '
+                            '${kPassScore.toInt()} điểm để mở khóa.',
+                        action: GlassButton(
+                          label: 'Quay lại danh sách bài học',
+                          icon: Icons.arrow_back_rounded,
+                          prominent: true,
+                          onPressed: () => context.go(AppConstants.lessonsRoute),
+                        ),
+                      ),
+              ),
       ),
     );
   }
@@ -60,7 +92,7 @@ class _LessonContent extends StatelessWidget {
               Text(lesson.title, style: theme.textTheme.headlineSmall),
               const SizedBox(height: 8),
               Text(
-                '${lesson.level == 'HSK1' ? 'HSK 1' : 'HSK 2'}'
+                '${lessonLevelLabel(lesson.level)}'
                 '${lesson.topic == null ? '' : ' · ${_capitalize(lesson.topic!)}'}'
                 ' · ${lesson.words.length} từ mới',
                 style: theme.textTheme.bodyMedium?.copyWith(

@@ -41,10 +41,17 @@ def list_events(
     since: datetime | None = None,
     type: list[str] | None = Query(default=None, description="Lọc theo loại, có thể lặp lại"),
     limit: int = Query(default=200, ge=1, le=1000),
+    offset: int = Query(default=0, ge=0),
 ) -> list[LearningEvent]:
     query = select(LearningEvent).where(LearningEvent.user_id == user.id)
     if since is not None:
         query = query.where(LearningEvent.occurred_at >= since)
     if type:
         query = query.where(LearningEvent.type.in_(type))
-    return list(db.scalars(query.order_by(LearningEvent.occurred_at.desc()).limit(limit)))
+    return list(
+        db.scalars(
+            query.order_by(LearningEvent.occurred_at.desc(), LearningEvent.id.desc())
+            .offset(offset)
+            .limit(limit)
+        )
+    )
