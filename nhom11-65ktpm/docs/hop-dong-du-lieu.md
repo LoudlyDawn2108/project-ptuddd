@@ -145,7 +145,7 @@ db.commit()
 
 Giới hạn: tối đa 200 sự kiện/lô, `xp` 0–500, `duration_sec` ≤ 4 giờ, `score` 0–100, `occurred_at` không ở tương lai.
 
-`GET /api/events?since=<ISO>&type=<loại>&type=<loại>&limit=200` → danh sách, mới nhất trước.
+`GET /api/events?since=<ISO>&type=<loại>&type=<loại>&limit=200` → danh sách, mới nhất trước và sắp xếp ổn định theo `occurred_at, id`. Phân trang keyset truyền đồng thời `before_occurred_at=<ISO>&before_id=<UUID>` từ dòng cuối trang trước; `offset` vẫn hỗ trợ cho client cũ nhưng không kết hợp với cursor.
 
 ### Các loại sự kiện và XP gợi ý
 

@@ -94,7 +94,16 @@ Map<String, LessonProgress> buildLessonProgress(
         });
 
   var previousPassed = true;
-  final progress = <String, LessonProgress>{};
+  final progress = <String, LessonProgress>{
+    for (final lesson in lessons.where(
+      (lesson) => lesson.level != 'HSK1' && lesson.level != 'HSK2',
+    ))
+      lesson.code: LessonProgress(
+        bestScore: bestScores[lesson.code],
+        stars: starsForScore(bestScores[lesson.code]),
+        unlocked: true,
+      ),
+  };
   for (final lesson in ordered) {
     final score = bestScores[lesson.code];
     progress[lesson.code] = LessonProgress(

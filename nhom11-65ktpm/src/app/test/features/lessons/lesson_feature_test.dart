@@ -92,7 +92,13 @@ void main() {
     expect(lessonLevelLabel('HSK3'), 'HSK 3');
   });
 
-  Widget app(String initialLocation) {
+  test('lessons outside the HSK1/HSK2 chain remain unlocked', () {
+    final state = buildLessonProgress(_sampleLessons, const []);
+
+    expect(state['hsk3-numbers-01']?.unlocked, isTrue);
+  });
+
+  Widget app(String initialLocation, {bool eventsLoading = false}) {
     router = GoRouter(
       initialLocation: initialLocation,
       routes: [
@@ -124,6 +130,10 @@ void main() {
         progressServiceProvider.overrideWithValue(progress),
         srsServiceProvider.overrideWithValue(srs),
         ttsServiceProvider.overrideWithValue(tts),
+        if (eventsLoading)
+          learningEventsProvider.overrideWith(
+            (ref) => const Stream<List<LearningEvent>>.empty(),
+          ),
       ],
       child: MaterialApp.router(routerConfig: router!),
     );
@@ -168,6 +178,23 @@ void main() {
       expect(find.text('Chào hỏi cơ bản'), findsNothing);
     },
   );
+
+  testWidgets('lesson list stays visible while progress events are loading', (
+    tester,
+  ) async {
+    await tester.pumpWidget(app('/lessons', eventsLoading: true));
+    for (var frame = 0; frame < 5; frame++) {
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+
+    expect(find.byKey(const Key('lesson-level-HSK1')), findsOneWidget);
+    expect(find.text('Chào hỏi cơ bản'), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(
+      find.text('Hoàn thành bài trước để mở khóa'),
+      findsAtLeastNWidgets(1),
+    );
+  });
 
   testWidgets('màn chi tiết mở thẻ từ và đọc phát âm mẫu', (tester) async {
     await tester.pumpWidget(app('/lessons/1'));
@@ -266,6 +293,46 @@ void main() {
 
     expect(srs.addedWords, hasLength(3));
     expect(progress.recordedEvents, hasLength(1));
+  });
+
+  testWidgets(
+    'does not award XP before a complete server history pull, including retry',
+    (tester) async {
+      tester.view.physicalSize = const Size(800, 1000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      progress.historyComplete = false;
+      progress.failNextRecord = true;
+      await tester.pumpWidget(app('/lessons/1/practice'));
+      await tester.pumpAndSettle();
+
+      for (final (index, answer) in ['xin chào', 'bạn', 'tôi'].indexed) {
+        await tester.tap(find.text(answer));
+        await tester.pumpAndSettle();
+        final action = index == 2 ? 'Hoàn tất bài học' : 'Câu tiếp theo';
+        await tester.tap(find.text(action));
+        await tester.pumpAndSettle();
+      }
+
+      expect(find.textContaining('Không lưu được kết quả'), findsOneWidget);
+      progress.historyComplete = true;
+      await tester.ensureVisible(find.text('Hoàn tất bài học'));
+      await tester.tap(find.text('Hoàn tất bài học'));
+      await tester.pumpAndSettle();
+
+      expect(progress.recordedEvents.single.xp, 0);
+    },
+  );
+
+  testWidgets('quiz is blocked when an answer has no distractor', (
+    tester,
+  ) async {
+    await tester.pumpWidget(app('/lessons/4/practice'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Chưa đủ đáp án để luyện tập'), findsOneWidget);
+    expect(find.text('Chọn nghĩa tiếng Việt'), findsNothing);
   });
 
   testWidgets('replaying a passed lesson grants no additional XP', (
@@ -378,6 +445,24 @@ final _sampleLessons = [
     topic: 'du lịch',
     words: const [],
   ),
+  Lesson(
+    id: 4,
+    code: 'hsk3-numbers-01',
+    level: 'HSK3',
+    order: 1,
+    title: 'Số đếm HSK 3',
+    topic: 'số đếm',
+    words: const [
+      Word(
+        code: 'shuzi',
+        hanzi: '数字',
+        pinyin: 'shù zì',
+        hanViet: 'số tự',
+        meaningVi: 'con số',
+        lessonCode: 'hsk3-numbers-01',
+      ),
+    ],
+  ),
 ];
 
 class _TestLessonRepository implements LessonRepository {
@@ -410,9 +495,16 @@ class _RecordingProgressService implements ProgressService {
   final _changes = StreamController<List<LearningEvent>>.broadcast();
   final recordedEvents = <LearningEvent>[];
   bool failNextRecord = false;
+  bool historyComplete = true;
 
   @override
   List<LearningEvent> get events => List.unmodifiable(_events);
+
+  @override
+  bool get hasCompleteServerHistory => historyComplete;
+
+  @override
+  void resetServerHistory() {}
 
   @override
   Stream<List<LearningEvent>> get changes => _changes.stream;

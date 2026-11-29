@@ -148,6 +148,12 @@ class _FakeProgressService implements ProgressService {
   final List<LearningEvent> recorded = [];
 
   @override
+  bool get hasCompleteServerHistory => false;
+
+  @override
+  void resetServerHistory() {}
+
+  @override
   Future<void> record(LearningEvent event) async {
     recorded.add(event);
   }

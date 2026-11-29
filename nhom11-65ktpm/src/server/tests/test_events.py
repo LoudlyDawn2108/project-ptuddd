@@ -99,3 +99,70 @@ def test_list_events_only_returns_my_events(client, auth_headers, register_user)
     assert len(recent) == 1
     filtered = client.get("/api/events", params={"type": "pronunciation_scored"}, headers=auth_headers).json()
     assert filtered == []
+
+
+def test_keyset_event_pages_do_not_shift_when_new_events_are_inserted(client, auth_headers):
+    occurred_at = datetime.now(UTC) - timedelta(days=1)
+    original_events = [
+        _event(
+            "srs_review",
+            id=str(uuid.UUID(int=event_id)),
+            occurred_at=occurred_at.isoformat(),
+            xp=1,
+        )
+        for event_id in range(1, 5)
+    ]
+    response = client.post(
+        "/api/events",
+        json={"events": original_events},
+        headers=auth_headers,
+    )
+    assert response.status_code == 200, response.text
+
+    first_page = client.get(
+        "/api/events",
+        params={"limit": 2},
+        headers=auth_headers,
+    ).json()
+    assert [event["id"] for event in first_page] == [
+        str(uuid.UUID(int=4)),
+        str(uuid.UUID(int=3)),
+    ]
+
+    inserted = _event(
+        "srs_review",
+        id=str(uuid.UUID(int=5)),
+        occurred_at=occurred_at.isoformat(),
+        xp=1,
+    )
+    response = client.post(
+        "/api/events",
+        json={"events": [inserted]},
+        headers=auth_headers,
+    )
+    assert response.status_code == 200, response.text
+
+    last = first_page[-1]
+    second_page = client.get(
+        "/api/events",
+        params={
+            "limit": 2,
+            "before_occurred_at": last["occurred_at"],
+            "before_id": last["id"],
+        },
+        headers=auth_headers,
+    ).json()
+    assert [event["id"] for event in second_page] == [
+        str(uuid.UUID(int=2)),
+        str(uuid.UUID(int=1)),
+    ]
+
+
+def test_keyset_cursor_requires_timestamp_and_id_together(client, auth_headers):
+    response = client.get(
+        "/api/events",
+        params={"before_id": str(uuid.uuid4())},
+        headers=auth_headers,
+    )
+
+    assert response.status_code == 422

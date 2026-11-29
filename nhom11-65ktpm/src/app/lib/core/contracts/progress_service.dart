@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../network/api_client.dart';
+import 'auth_repository.dart';
 import 'models/learning_event.dart';
 import 'outbox.dart';
 
@@ -30,6 +31,12 @@ abstract class ProgressService {
   /// Có thể truyền [days] để chỉ lấy lịch sử trong khoảng gần đây.
   Future<int> pullFromServer({int? days});
 
+  /// Chỉ true sau khi đã tải đầy đủ lịch sử server trong phiên hiện tại.
+  bool get hasCompleteServerHistory;
+
+  /// Đánh dấu trạng thái lịch sử server cần đồng bộ lại.
+  void resetServerHistory();
+
   /// Thêm sự kiện có sẵn (vd. dữ liệu giả từ menu dev). [sync] = có gửi lên server không.
   Future<void> addAll(Iterable<LearningEvent> events, {bool sync = false});
 
@@ -51,10 +58,26 @@ final learningEventsProvider = StreamProvider<List<LearningEvent>>((
   ref,
 ) async* {
   final s = ref.watch(progressServiceProvider);
-  await s.pullFromServer();
+  final currentUser = ref.watch(currentUserProvider);
+  if (currentUser.isLoading) {
+    s.resetServerHistory();
+  }
   yield s.events;
+  if (currentUser.asData?.value != null) {
+    unawaited(_pullHistory(s));
+  }
   yield* s.changes;
 });
+
+Future<void> _pullHistory(ProgressService service) async {
+  try {
+    await service.pullFromServer();
+  } catch (error, stackTrace) {
+    debugPrint(
+      'Progress: không kéo được sự kiện từ server ($error)\n$stackTrace',
+    );
+  }
+}
 
 /// Lưu sự kiện trong RAM + gửi qua Outbox. Khi #23 xong, Đệ/Phúc chuyển phần
 /// lưu trên máy sang SQLite (bảng `local_events`) mà không đổi interface.
@@ -63,8 +86,19 @@ class LocalProgressService implements ProgressService {
   final ApiClient _api;
   final _byId = <String, LearningEvent>{};
   final _changes = StreamController<List<LearningEvent>>.broadcast();
+  bool _hasCompleteServerHistory = false;
 
   LocalProgressService(this._outbox, this._api);
+
+  @override
+  bool get hasCompleteServerHistory => _hasCompleteServerHistory;
+
+  @override
+  void resetServerHistory() {
+    if (!_hasCompleteServerHistory) return;
+    _hasCompleteServerHistory = false;
+    _emit();
+  }
 
   @override
   List<LearningEvent> get events =>
@@ -103,37 +137,61 @@ class LocalProgressService implements ProgressService {
 
   @override
   Future<int> pullFromServer({int? days}) async {
-    if ((await _api.storage.getToken()) == null) return 0;
-    final since = days == null
-        ? null
-        : DateTime.now()
-              .toUtc()
-              .subtract(Duration(days: days))
-              .toIso8601String();
+    resetServerHistory();
     var added = 0;
     try {
+      if ((await _api.storage.getToken()) == null) return 0;
+      final since = days == null
+          ? null
+          : DateTime.now()
+                .toUtc()
+                .subtract(Duration(days: days))
+                .toIso8601String();
       const pageSize = 1000;
-      var offset = 0;
+      DateTime? beforeOccurredAt;
+      String? beforeId;
       while (true) {
         final parameters = <String, String>{
           'limit': '$pageSize',
-          'offset': '$offset',
           'since': ?since,
+          'before_occurred_at': ?beforeOccurredAt?.toUtc().toIso8601String(),
+          'before_id': ?beforeId,
         };
         final query = Uri(queryParameters: parameters).query;
-        final list = await _api.get('/events?$query') as List;
-        for (final item in list) {
-          final event = LearningEvent.fromJson(item as Map<String, dynamic>);
+        List<LearningEvent> page = [];
+        for (var attempt = 0; attempt < 2; attempt++) {
+          try {
+            final response = await _api.get('/events?$query') as List;
+            page = response
+                .map(
+                  (item) =>
+                      LearningEvent.fromJson(item as Map<String, dynamic>),
+                )
+                .toList();
+            break;
+          } catch (error) {
+            if (attempt == 1) rethrow;
+            debugPrint(
+              'Progress: lỗi tải trang lịch sử, đang thử lại ($error)',
+            );
+          }
+        }
+        for (final event in page) {
           if (_byId.putIfAbsent(event.id, () => event) == event) added++;
         }
-        if (list.length < pageSize) break;
-        offset += list.length;
+        if (page.length < pageSize) break;
+        beforeOccurredAt = page.last.occurredAt;
+        beforeId = page.last.id;
       }
-      if (added > 0) _emit();
+      _hasCompleteServerHistory = days == null;
+      _emit();
       return added;
-    } catch (e) {
-      if (added > 0) _emit();
-      debugPrint('Progress: không kéo được sự kiện từ server ($e)');
+    } catch (error, stackTrace) {
+      _hasCompleteServerHistory = false;
+      _emit();
+      debugPrint(
+        'Progress: không kéo được sự kiện từ server ($error)\n$stackTrace',
+      );
       return added;
     }
   }
@@ -141,6 +199,7 @@ class LocalProgressService implements ProgressService {
   @override
   void clearLocal() {
     _byId.clear();
+    _hasCompleteServerHistory = false;
     _emit();
   }
 

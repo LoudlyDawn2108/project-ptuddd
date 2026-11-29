@@ -51,93 +51,95 @@ class LessonListScreen extends ConsumerWidget {
                 onPressed: () => ref.invalidate(lessonsProvider),
               ),
             ),
-            data: (lessons) => progressAsync.when(
-              loading: () => const Center(
-                child: CircularProgressIndicator(),
-              ),
-              error: (error, _) => _LessonMessage(
-                icon: Icons.error_outline_rounded,
-                title: 'Không tải được tiến độ bài học',
-                message: '$error',
-                action: GlassButton(
-                  label: 'Thử lại',
-                  icon: Icons.refresh_rounded,
-                  prominent: true,
-                  onPressed: () => ref.invalidate(learningEventsProvider),
-                ),
-              ),
-              data: (progress) => ListView(
-              padding: EdgeInsets.fromLTRB(
-                16,
-                pad.top + 8,
-                16,
-                pad.bottom + 28,
-              ),
-              children: [
-                _LevelFilters(
-                  selected: filter.level,
-                  onSelected: (level) => ref
-                      .read(lessonFilterProvider.notifier)
-                      .selectLevel(level),
-                ),
-                if (topics.isNotEmpty) ...[
-                  const SizedBox(height: 16),
-                  Text(
-                    'Chủ đề',
-                    style: Theme.of(context).textTheme.titleMedium,
+            data: (lessons) {
+              if (progressAsync.hasError) {
+                return _LessonMessage(
+                  icon: Icons.error_outline_rounded,
+                  title: 'Không tải được tiến độ bài học',
+                  message: '${progressAsync.error}',
+                  action: GlassButton(
+                    label: 'Thử lại',
+                    icon: Icons.refresh_rounded,
+                    prominent: true,
+                    onPressed: () => ref.invalidate(learningEventsProvider),
                   ),
-                  const SizedBox(height: 8),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 4,
-                    children: [
-                      ChoiceChip(
-                        key: const Key('lesson-topic-all'),
-                        label: const Text('Tất cả'),
-                        selected: filter.topic == null,
-                        onSelected: (_) => ref
-                            .read(lessonFilterProvider.notifier)
-                            .selectTopic(null),
-                      ),
-                      for (final topic in topics)
+                );
+              }
+              final progress =
+                  progressAsync.asData?.value ??
+                  const <String, LessonProgress>{};
+              return ListView(
+                padding: EdgeInsets.fromLTRB(
+                  16,
+                  pad.top + 8,
+                  16,
+                  pad.bottom + 28,
+                ),
+                children: [
+                  _LevelFilters(
+                    selected: filter.level,
+                    onSelected: (level) => ref
+                        .read(lessonFilterProvider.notifier)
+                        .selectLevel(level),
+                  ),
+                  if (topics.isNotEmpty) ...[
+                    const SizedBox(height: 16),
+                    Text(
+                      'Chủ đề',
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 4,
+                      children: [
                         ChoiceChip(
-                          label: Text(_capitalize(topic)),
-                          selected: filter.topic == topic,
+                          key: const Key('lesson-topic-all'),
+                          label: const Text('Tất cả'),
+                          selected: filter.topic == null,
                           onSelected: (_) => ref
                               .read(lessonFilterProvider.notifier)
-                              .selectTopic(topic),
+                              .selectTopic(null),
                         ),
-                    ],
-                  ),
-                ],
-                const SizedBox(height: 20),
-                if (lessons.isEmpty)
-                  const _LessonMessage(
-                    icon: Icons.search_off_rounded,
-                    title: 'Chưa có bài học phù hợp',
-                    message: 'Thử chọn cấp độ hoặc chủ đề khác.',
-                  )
-                else
-                  for (var index = 0; index < lessons.length; index++)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 12),
-                      child: _LessonTile(
-                        lesson: lessons[index],
-                        progress:
-                            progress[lessons[index].code] ??
-                            const LessonProgress(
-                              bestScore: null,
-                              stars: 0,
-                              unlocked: false,
-                            ),
-                        onTap: () => context.push(
-                          '${AppConstants.lessonsRoute}/${lessons[index].id}',
+                        for (final topic in topics)
+                          ChoiceChip(
+                            label: Text(_capitalize(topic)),
+                            selected: filter.topic == topic,
+                            onSelected: (_) => ref
+                                .read(lessonFilterProvider.notifier)
+                                .selectTopic(topic),
+                          ),
+                      ],
+                    ),
+                  ],
+                  const SizedBox(height: 20),
+                  if (lessons.isEmpty)
+                    const _LessonMessage(
+                      icon: Icons.search_off_rounded,
+                      title: 'Chưa có bài học phù hợp',
+                      message: 'Thử chọn cấp độ hoặc chủ đề khác.',
+                    )
+                  else
+                    for (var index = 0; index < lessons.length; index++)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 12),
+                        child: _LessonTile(
+                          lesson: lessons[index],
+                          progress:
+                              progress[lessons[index].code] ??
+                              const LessonProgress(
+                                bestScore: null,
+                                stars: 0,
+                                unlocked: false,
+                              ),
+                          onTap: () => context.push(
+                            '${AppConstants.lessonsRoute}/${lessons[index].id}',
+                          ),
                         ),
                       ),
-                    ),
-              ],
-            ),
-            ),
+                ],
+              );
+            },
           );
         },
       ),

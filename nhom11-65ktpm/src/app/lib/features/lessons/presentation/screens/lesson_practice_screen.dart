@@ -42,9 +42,7 @@ class LessonPracticeScreen extends ConsumerWidget {
                 message: 'Bài học này không tồn tại hoặc đã bị gỡ.',
               )
             : progressAsync.when(
-                loading: () => const Center(
-                  child: CircularProgressIndicator(),
-                ),
+                loading: () => const Center(child: CircularProgressIndicator()),
                 error: (error, _) => _PracticeMessage(
                   title: 'Không tải được tiến độ bài học',
                   message: '$error',
@@ -98,6 +96,10 @@ class _LessonQuizState extends ConsumerState<_LessonQuiz> {
       .take(min(5, widget.lesson.words.length))
       .toList();
   final DateTime _startedAt = DateTime.now();
+  late final List<List<String>> _optionsByQuestion = [
+    for (var index = 0; index < _questions.length; index++)
+      _buildOptions(_questions[index], index),
+  ];
   int _questionIndex = 0;
   int _correctAnswers = 0;
   String? _selectedAnswer;
@@ -109,19 +111,23 @@ class _LessonQuizState extends ConsumerState<_LessonQuiz> {
 
   Word get _question => _questions[_questionIndex];
 
-  List<String> get _options {
-    final wrongAnswers = widget.lesson.words
-        .where((word) => word.code != _question.code)
+  List<String> get _options => _optionsByQuestion[_questionIndex];
+
+  List<String> _buildOptions(Word question, int questionIndex) {
+    final alternatives = widget.lesson.words
+        .where((word) => word.code != question.code)
         .map((word) => word.meaningVi)
-        .where((meaning) => meaning != _question.meaningVi)
+        .where((meaning) => meaning != question.meaningVi)
         .toSet()
-        .take(3)
         .toList();
-    final options = wrongAnswers;
-    options.insert(
-      (_questionIndex + 1) % (options.length + 1),
-      _question.meaningVi,
+    final random = Random(
+      _startedAt.microsecondsSinceEpoch ^
+          _stableStringSeed(question.code) ^
+          (questionIndex * 0x9e3779b9),
     );
+    alternatives.shuffle(random);
+    final options = <String>[question.meaningVi, ...alternatives.take(3)]
+      ..shuffle(random);
     return options;
   }
 
@@ -141,6 +147,24 @@ class _LessonQuizState extends ConsumerState<_LessonQuiz> {
             context.go('${AppConstants.lessonsRoute}/${widget.lesson.id}');
           }
         },
+      );
+    }
+    if (_optionsByQuestion.any((options) => options.length < 2)) {
+      return _PracticeMessage(
+        title: 'Chưa đủ đáp án để luyện tập',
+        message: 'Bài học cần ít nhất hai nghĩa tiếng Việt khác nhau để tạo câu hỏi.',
+        action: GlassButton(
+          label: 'Quay lại bài học',
+          icon: Icons.arrow_back_rounded,
+          prominent: true,
+          onPressed: () {
+            if (context.canPop()) {
+              context.pop();
+            } else {
+              context.go('${AppConstants.lessonsRoute}/${widget.lesson.id}');
+            }
+          },
+        ),
       );
     }
 
@@ -271,22 +295,10 @@ class _LessonQuizState extends ConsumerState<_LessonQuiz> {
   }
 
   Future<void> _finish() async {
-    final alreadyPassed = ref.read(progressServiceProvider).events.any(
-      (event) =>
-          event.type == LearningEventType.lessonCompleted &&
-          event.refId == widget.lesson.code &&
-          (event.score ?? 0) >= kPassScore,
-    );
+    _completionEvent ??= _createCompletionEvent();
     setState(() {
       _saving = true;
       _saveError = null;
-      _completionEvent ??= LearningEvent(
-        type: LearningEventType.lessonCompleted,
-        xp: _score >= kPassScore && !alreadyPassed ? 20 : 0,
-        durationSec: DateTime.now().difference(_startedAt).inSeconds,
-        score: _score,
-        refId: widget.lesson.code,
-      );
     });
     try {
       if (!_srsAdded) {
@@ -301,6 +313,28 @@ class _LessonQuizState extends ConsumerState<_LessonQuiz> {
     } finally {
       if (mounted) setState(() => _saving = false);
     }
+  }
+
+  LearningEvent _createCompletionEvent() {
+    final progress = ref.read(progressServiceProvider);
+    final alreadyPassed = progress.events.any(
+      (event) =>
+          event.type == LearningEventType.lessonCompleted &&
+          event.refId == widget.lesson.code &&
+          (event.score ?? 0) >= kPassScore,
+    );
+    return LearningEvent(
+      type: LearningEventType.lessonCompleted,
+      xp:
+          _score >= kPassScore &&
+              !alreadyPassed &&
+              progress.hasCompleteServerHistory
+          ? 20
+          : 0,
+      durationSec: DateTime.now().difference(_startedAt).inSeconds,
+      score: _score,
+      refId: widget.lesson.code,
+    );
   }
 }
 
@@ -409,3 +443,6 @@ class _PracticeMessage extends StatelessWidget {
     );
   }
 }
+
+int _stableStringSeed(String value) =>
+    value.codeUnits.fold(0, (seed, unit) => (seed * 31 + unit) & 0x7fffffff);
