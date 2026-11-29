@@ -158,12 +158,51 @@ String? pickChineseLocale(List<String> localeIds) {
   return firstZh;
 }
 
+/// Kiểm tra máy có gói nhận dạng tiếng Trung không (#11), tách riêng để test được.
+/// - Lần kiểm tra đầu chạy nền từ [start]; lần `listen` đầu tiên chờ nó tối đa [timeout],
+///   sau đó bỏ đi để các lần bấm mic sau không phải chờ lại.
+/// - Khi đang báo thiếu gói, mỗi lần [isMissing] được gọi sẽ kiểm tra lại: người dùng cài gói
+///   xong quay lại app bấm mic là dùng được ngay, không phải tắt hẳn app.
+@visibleForTesting
+class ChineseLocaleGate {
+  ChineseLocaleGate(this._fetchLocaleIds, {this.timeout = const Duration(milliseconds: 1500)});
+
+  final Future<List<String>> Function() _fetchLocaleIds;
+  final Duration timeout;
+  String locale = 'zh-CN';
+  bool _missing = false;
+  Future<void>? _firstCheck;
+
+  void start() => _firstCheck = _check();
+
+  Future<void> _check() async {
+    try {
+      final ids = await _fetchLocaleIds();
+      final zh = pickChineseLocale(ids);
+      _missing = zh == null;
+      if (zh != null) locale = zh;
+      if (_missing) debugPrint('STT: không có locale zh/cmn trong $ids');
+    } catch (_) {}
+  }
+
+  Future<bool> isMissing() async {
+    final first = _firstCheck;
+    if (first != null) {
+      _firstCheck = null;
+      await first.timeout(timeout, onTimeout: () {});
+    } else if (_missing) {
+      await _check().timeout(timeout, onTimeout: () {});
+    }
+    return _missing;
+  }
+}
+
 class SpeechToTextRecognizer implements SpeechRecognizer {
   final SpeechToText _speech = SpeechToText();
   bool _ready = false;
-  String _cachedLocale = 'zh-CN';
-  bool _missingChinese = false;
-  Future<void>? _localeCheck;
+  late final ChineseLocaleGate _localeGate = ChineseLocaleGate(
+    () async => (await _speech.locales()).map((l) => l.localeId).toList(),
+  );
   void Function(String error)? _currentOnError;
 
   @override
@@ -178,16 +217,10 @@ class SpeechToTextRecognizer implements SpeechRecognizer {
         onStatus: (s) => debugPrint('STT status: $s'),
       );
       if (_ready) {
-        _cachedLocale = 'zh-CN';
         // Truy vấn danh sách locale bất đồng bộ ở background, không chờ chặn main thread
         // giúp triệt tiêu độ trễ 2-3s và buffer underrun gây nổ rè trên máy ảo
         // Không có locale zh/cmn thì đánh dấu thiếu gói, KHÔNG lặng lẽ dùng locale khác (#11).
-        _localeCheck = _speech.locales().then((locales) {
-          final zh = pickChineseLocale(locales.map((l) => l.localeId).toList());
-          _missingChinese = zh == null;
-          if (zh != null) _cachedLocale = zh;
-          if (_missingChinese) debugPrint('STT: không có locale zh/cmn trong $locales');
-        }).catchError((_) {});
+        _localeGate.start();
       }
     } catch (e) {
       debugPrint('STT initialize exception: $e');
@@ -208,9 +241,8 @@ class SpeechToTextRecognizer implements SpeechRecognizer {
       return;
     }
 
-    // Lần đầu: chờ kết quả kiểm tra locale tối đa 1.5s
-    await _localeCheck?.timeout(const Duration(milliseconds: 1500), onTimeout: () {});
-    if (_missingChinese) {
+    // Lần đầu chờ kết quả kiểm tra locale tối đa 1.5s; đang thiếu gói thì kiểm tra lại.
+    if (await _localeGate.isMissing()) {
       onError?.call(kMissingChineseSpeechPack);
       return;
     }
@@ -225,7 +257,7 @@ class SpeechToTextRecognizer implements SpeechRecognizer {
               }
             : null,
         listenOptions: SpeechListenOptions(
-          localeId: _cachedLocale,
+          localeId: _localeGate.locale,
           partialResults: true,
           cancelOnError: false,
           listenMode: ListenMode.dictation,

@@ -69,9 +69,10 @@ class CedictPinyinService implements PinyinService {
   /// Giờ đọc theo giá trị, riêng 2 giờ là 两点.
   static String _readHour(String h) => int.parse(h) == 2 ? '两' : readNumber(int.parse(h).toString());
 
-  /// Phút/giây: 05 → 零五, 30 → 三十.
+  /// Phút/giây: 05 → 零五, 30 → 三十, 00 → 零 (8:00:20 → 八点零分二十秒).
   static String _readMinute(String m) {
     final n = int.parse(m);
+    if (n == 0) return _digits[0];
     return n < 10 ? '${_digits[0]}${_digits[n]}' : readNumber(n.toString());
   }
 
@@ -81,9 +82,12 @@ class CedictPinyinService implements PinyinService {
   static String normalize(String input) {
     var text = input.trim();
 
+    // Lookahead dùng (?!\d|\.\d) thay vì (?![\d.]): dấu chấm cuối câu không chặn việc nhận dạng
+    // (我有3.5. vẫn là 三点五), chỉ dấu chấm có chữ số theo sau mới coi là cùng một số.
+
     // 1. Ngày: 2026-11-28 / 2026/11/28 / 2026.11.28 → 二零二六年十一月二十八日
     text = text.replaceAllMapped(
-      RegExp(r'(?<![\d.\-/])(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})(?![\d.\-/])'),
+      RegExp(r'(?<![\d.\-/])(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})(?!\d|[.\-/]\d)'),
       (m) {
         final month = int.parse(m[2]!), day = int.parse(m[3]!);
         if (month < 1 || month > 12 || day < 1 || day > 31) return m[0]!;
@@ -103,12 +107,13 @@ class CedictPinyinService implements PinyinService {
       },
     );
 
-    // 3. Số điện thoại / mã số tách bằng "-" hoặc khoảng trắng (từ 7 chữ số trở lên):
-    //    091-234-5678 → 零九一二三四五六七八, đọc từng chữ số
+    // 3. Số điện thoại: bắt đầu bằng 0 hoặc +, các nhóm tách bằng "-" hoặc MỘT dấu cách,
+    //    từ 7 chữ số trở lên: 091-234-5678 → 零九一二三四五六七八, đọc từng chữ số.
+    //    Dãy số đếm cách nhau (1000 2000 3000) hoặc xuống dòng không bị coi là số điện thoại.
     text = text.replaceAllMapped(
-      RegExp(r'(?<![\d.])\d+(?:[-\s]\d+)+(?![\d.])'),
+      RegExp(r'(?<![\d.+])(?:\+\d+|0\d*)(?:[- ]\d+)+(?!\d|\.\d)'),
       (m) {
-        final digits = m[0]!.replaceAll(RegExp(r'[-\s]'), '');
+        final digits = m[0]!.replaceAll(RegExp(r'[- +]'), '');
         return digits.length >= 7 ? _readDigits(digits) : m[0]!;
       },
     );
@@ -118,13 +123,13 @@ class CedictPinyinService implements PinyinService {
 
     // 5. Số mục / phiên bản có từ 2 dấu chấm: 1.2.3 → 一点二点三
     text = text.replaceAllMapped(
-      RegExp(r'(?<![\d.])\d+(?:\.\d+){2,}(?![\d.])'),
+      RegExp(r'(?<![\d.])\d+(?:\.\d+){2,}(?!\d|\.\d)'),
       (m) => m[0]!.split('.').map(readNumber).join('点'),
     );
 
     // 6. Số thập phân: 3.5 → 三点五 (phần sau dấu chấm đọc từng chữ số)
     text = text.replaceAllMapped(
-      RegExp(r'(?<![\d.])(\d+)\.(\d+)(?![\d.])'),
+      RegExp(r'(?<![\d.])(\d+)\.(\d+)(?!\d|\.\d)'),
       (m) => '${readNumber(m[1]!)}点${_readDigits(m[2]!)}',
     );
 

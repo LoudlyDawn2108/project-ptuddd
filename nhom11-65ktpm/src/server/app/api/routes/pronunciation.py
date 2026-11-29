@@ -67,7 +67,9 @@ def _wav_duration_ms(content: bytes) -> int | None:
         chunk_id = content[pos:pos + 4]
         size = int.from_bytes(content[pos + 4:pos + 8], "little")
         body = pos + 8
-        if chunk_id == b"fmt " and size >= 12:
+        if chunk_id == b"fmt ":
+            if size < 12 or body + 12 > len(content):
+                return None  # chunk fmt thieu / file bi cat cut: khong doc duoc byte_rate
             byte_rate = int.from_bytes(content[body + 8:body + 12], "little")
         elif chunk_id == b"data":
             if not byte_rate:

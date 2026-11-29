@@ -396,3 +396,10 @@ def test_wav_duration_skips_extra_chunks():
     assert pron_route._wav_duration_ms(wav) == 1000
     assert pron_route._wav_duration_ms(with_list) == 1000
     assert pron_route._wav_duration_ms(b"not a wav file at all") is None
+
+
+def test_wav_duration_truncated_fmt_chunk_returns_none():
+    """Re-review #73: file WAV bi cat cut giua chunk fmt thi khong doan thoi luong sai."""
+    wav = _wav_bytes(1000)
+    assert pron_route._wav_duration_ms(wav[:12 + 8 + 10]) is None  # cat truoc byte_rate
+    assert pron_route._wav_duration_ms(wav[:12 + 8 + 16]) is None  # co fmt nhung khong co data

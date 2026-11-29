@@ -92,6 +92,25 @@ void main() {
       expect(n('3.14'), '三点一四');
     });
 
+    test('re-review PR #73: sentence-final dot, 00 minutes, phone-number shape', () {
+      String n(String s) => CedictPinyinService.normalize(s);
+      // Dấu chấm cuối câu không làm hỏng số thập phân / số mục / ngày
+      expect(n('我有3.5.'), '我有三点五');
+      expect(n('我有3.5。'), '我有三点五');
+      expect(n('看1.2.3.'), '看一点二点三');
+      expect(n('今天是2026-11-29.'), '今天是二零二六年十一月二十九日');
+      expect(n('电话091-234-5678.'), '电话零九一二三四五六七八');
+      // 00 phút chỉ đọc một chữ 零
+      expect(n('8:00:20'), '八点零分二十秒');
+      expect(n('8:00'), '八点');
+      // Chỉ dạng giống số điện thoại (bắt đầu bằng 0 hoặc +) mới đọc từng chữ số
+      expect(n('1000 2000 3000'), '一千 两千 三千');
+      expect(n('1000-2000-3000'), '一千两千三千');
+      expect(n('+84 912 345 678'), '八四九一二三四五六七八');
+      // Xuống dòng / nhiều dấu cách không phải dấu phân cách số điện thoại
+      expect(n('0912\n345\n678'), isNot('零九一二三四五六七八'));
+    });
+
     test('year and time convert to the expected pinyin (review PR #73)', () async {
       expect(await service.toPinyin('2026年'), 'èr líng èr liù nián');
       expect(await service.toPinyin('2:30'), 'liǎng diǎn sān shí fēn');
