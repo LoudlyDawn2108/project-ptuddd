@@ -145,13 +145,13 @@ db.commit()
 
 Giới hạn: tối đa 200 sự kiện/lô, `xp` 0–500, `duration_sec` ≤ 4 giờ, `score` 0–100, `occurred_at` không ở tương lai.
 
-`GET /api/events?since=<ISO>&type=<loại>&type=<loại>&limit=200` → danh sách, mới nhất trước.
+`GET /api/events?since=<ISO>&type=<loại>&type=<loại>&limit=200` → danh sách, mới nhất trước và sắp xếp ổn định theo `occurred_at, id`. `since` lọc theo thời điểm hoạt động trên thiết bị (`occurred_at`); đồng bộ tăng dần dùng `since_synced_at=<ISO>` để lọc theo thời điểm server nhận sự kiện (`synced_at`), tránh bỏ sót sự kiện offline được gửi muộn. Phản hồi có `synced_at` để app lưu watermark theo từng tài khoản. Phân trang keyset truyền đồng thời `before_occurred_at=<ISO>&before_id=<UUID>` từ dòng cuối trang trước; `offset` vẫn hỗ trợ cho client cũ nhưng không kết hợp với cursor.
 
 ### Các loại sự kiện và XP gợi ý
 
 | `type` | Ai ghi | `ref_id` | `score` | `data` | XP gợi ý |
 |---|---|---|---|---|---|
-| `lesson_completed` | Hoa #19 / Bảo #29 | mã bài | điểm bài | – | 20 |
+| `lesson_completed` | Hoa #19 / Bảo #29 | mã bài | điểm bài | – | lần đạt đầu tiên: 20; server bỏ qua XP của lượt không đạt và lượt đạt lại |
 | `srs_review` | Hoa #20 | `Word.key` | – | `{"quality": 0..5, "card_type": "…"}` | 1 |
 | `pronunciation_scored` | Khanh #15 | câu / từ mẫu (chữ Hán) | `overall` | `{"tones": {"1":…,"4":…}, "source": "online"}` | 2, ≥ 90 điểm: 5 |
 | `character_written` | Đệ #27 | chữ Hán | điểm chữ | `{"mode": "watch/trace/free", "wrong_strokes": n, "hints": n}` | 2 |
@@ -161,6 +161,8 @@ Giới hạn: tối đa 200 sự kiện/lô, `xp` 0–500, `duration_sec` ≤ 4 
 | `study_session` | bất kỳ | – | – | – | 0 (chỉ cộng phút học) |
 
 `duration_sec` cộng vào số phút học trong ngày (mục tiêu học mỗi ngày, biểu đồ cột #33). Cần loại sự kiện mới thì thêm vào `EventType` (server) + `LearningEventType` (app) + bảng này trong cùng một PR.
+
+Với `lesson_completed`, app gửi XP dự kiến 20 khi điểm đạt từ 70 trở lên và máy chưa biết lần đạt trước; server là nguồn quyết định cuối cùng và chỉ cộng 20 XP cho lần đạt đầu tiên theo mã bài của mỗi tài khoản. Vì vậy app có thể ghi sự kiện đạt ngay cả khi offline hoặc chưa tải xong lịch sử.
 
 ---
 

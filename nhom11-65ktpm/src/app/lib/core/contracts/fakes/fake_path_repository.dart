@@ -113,7 +113,7 @@ class FakePathRepository with FakeImplementation implements PathRepository {
 
     return buildPathMap(
       stages,
-      _bestScores(nodeIdByLessonCode, legacyNodeCodeById),
+      _bestScores(nodeIdByLessonCode, legacyNodeCodeById, lessons),
     );
   }
 
@@ -121,8 +121,12 @@ class FakePathRepository with FakeImplementation implements PathRepository {
   Map<int, double> _bestScores(
     Map<String, int> nodeIdByLessonCode,
     Map<int, String> legacyNodeCodeById,
+    List<Lesson> lessons,
   ) {
-    final best = <int, double>{};
+    final best = <int, double>{
+      for (final lesson in lessons)
+        if (lesson.words.isEmpty) nodeIdByLessonCode[lesson.code]!: kPassScore,
+    };
 
     void keepMax(int nodeId, double score) {
       final old = best[nodeId];

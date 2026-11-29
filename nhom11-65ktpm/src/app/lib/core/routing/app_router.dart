@@ -4,6 +4,9 @@ import '../../features/home/presentation/home_screen.dart';
 import '../../features/auth/presentation/screens/login_screen.dart';
 import '../../features/roadmap/presentation/screens/roadmap_screen.dart';
 import '../../features/lessons/presentation/screens/lesson_list_screen.dart';
+import '../../features/lessons/presentation/screens/lesson_detail_screen.dart';
+import '../../features/lessons/presentation/screens/lesson_practice_screen.dart';
+import '../../features/lessons/presentation/screens/word_detail_screen.dart';
 import '../../features/pronunciation/presentation/screens/pronunciation_screen.dart';
 import '../../features/writing/presentation/screens/writing_screen.dart';
 import '../../features/flashcard/presentation/screens/flashcard_screen.dart';
@@ -30,6 +33,25 @@ final appRouter = GoRouter(
     GoRoute(
       path: AppConstants.lessonsRoute,
       builder: (context, state) => const LessonListScreen(),
+    ),
+    GoRoute(
+      path: AppConstants.lessonDetailRoute,
+      builder: (context, state) => LessonDetailScreen(
+        lessonId: int.tryParse(state.pathParameters['id'] ?? '') ?? -1,
+      ),
+    ),
+    GoRoute(
+      path: AppConstants.lessonWordRoute,
+      builder: (context, state) => WordDetailScreen(
+        lessonId: int.tryParse(state.pathParameters['id'] ?? '') ?? -1,
+        wordCode: state.pathParameters['code'] ?? '',
+      ),
+    ),
+    GoRoute(
+      path: AppConstants.lessonPracticeRoute,
+      builder: (context, state) => LessonPracticeScreen(
+        lessonId: int.tryParse(state.pathParameters['id'] ?? '') ?? -1,
+      ),
     ),
     GoRoute(
       path: AppConstants.pronunciationRoute,

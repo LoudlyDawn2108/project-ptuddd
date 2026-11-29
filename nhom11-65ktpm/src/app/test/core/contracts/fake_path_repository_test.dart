@@ -13,7 +13,15 @@ void main() {
       level: 'HSK1',
       order: 1,
       title: 'Chào hỏi',
-      words: [],
+      words: [
+        Word(
+          code: 'ni-hao',
+          hanzi: '你好',
+          pinyin: 'nǐ hǎo',
+          meaningVi: 'xin chào',
+          lessonCode: 'hsk1-greetings-01',
+        ),
+      ],
     ),
     Lesson(
       id: 2,
@@ -21,7 +29,15 @@ void main() {
       level: 'HSK1',
       order: 2,
       title: 'Gia đình',
-      words: [],
+      words: [
+        Word(
+          code: 'jia',
+          hanzi: '家',
+          pinyin: 'jiā',
+          meaningVi: 'nhà',
+          lessonCode: 'hsk1-family-01',
+        ),
+      ],
     ),
   ];
   const remoteLessons = [
@@ -31,7 +47,15 @@ void main() {
       level: 'HSK1',
       order: 1,
       title: 'Chào hỏi',
-      words: [],
+      words: [
+        Word(
+          code: 'ni-hao',
+          hanzi: '你好',
+          pinyin: 'nǐ hǎo',
+          meaningVi: 'xin chào',
+          lessonCode: 'hsk1-greetings-01',
+        ),
+      ],
     ),
     Lesson(
       id: 47,
@@ -39,7 +63,15 @@ void main() {
       level: 'HSK1',
       order: 2,
       title: 'Gia đình',
-      words: [],
+      words: [
+        Word(
+          code: 'jia',
+          hanzi: '家',
+          pinyin: 'jiā',
+          meaningVi: 'nhà',
+          lessonCode: 'hsk1-family-01',
+        ),
+      ],
     ),
   ];
   final events = [

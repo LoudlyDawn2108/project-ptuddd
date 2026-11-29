@@ -46,6 +46,7 @@ class EventOut(BaseModel):
     id: uuid.UUID
     type: str
     occurred_at: datetime
+    synced_at: datetime
     xp: int
     duration_sec: int
     score: float | None

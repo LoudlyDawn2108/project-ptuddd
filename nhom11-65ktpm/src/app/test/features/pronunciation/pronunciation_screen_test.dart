@@ -158,6 +158,12 @@ class _FakeProgressService implements ProgressService {
   final List<LearningEvent> recorded = [];
 
   @override
+  bool get hasCompleteServerHistory => false;
+
+  @override
+  void resetServerHistory() {}
+
+  @override
   Future<void> record(LearningEvent event) async {
     recorded.add(event);
   }
@@ -169,7 +175,7 @@ class _FakeProgressService implements ProgressService {
   Stream<List<LearningEvent>> get changes => const Stream.empty();
 
   @override
-  Future<int> pullFromServer({int days = 90}) async => 0;
+  Future<int> pullFromServer({int? days, String? accountId}) async => 0;
 
   @override
   Future<void> addAll(Iterable<LearningEvent> events, {bool sync = false}) async {
