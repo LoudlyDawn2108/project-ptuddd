@@ -5,10 +5,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/constants/app_constants.dart';
-import '../../../core/contracts/auth_repository.dart';
-import '../../../core/contracts/srs_service.dart';
+import '../../../core/contracts/contracts.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/glass.dart';
+import '../domain/daily_plan.dart';
+import 'daily_plan_providers.dart';
 
 class _Feature {
   final String title;
@@ -40,14 +41,23 @@ const _features = [
   ),
 ];
 
-class HomeScreen extends StatefulWidget {
+const Map<String, String> _avatarPresetGlyphs = {
+  'preset:panda': '熊',
+  'preset:dragon': '龙',
+  'preset:lotus': '莲',
+  'preset:tea': '茶',
+  'preset:sky': '云',
+  'preset:star': '星',
+};
+
+class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
 
   @override
-  State<HomeScreen> createState() => _HomeScreenState();
+  ConsumerState<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends State<HomeScreen> {
+class _HomeScreenState extends ConsumerState<HomeScreen> {
   final _scroll = ScrollController();
 
   /// 0 → 1 khi tiêu đề lớn cuộn khuất: hiện dần thanh kính + tiêu đề nhỏ (kiểu iOS).
@@ -68,9 +78,35 @@ class _HomeScreenState extends State<HomeScreen> {
     super.dispose();
   }
 
+  void _openNextNode(BuildContext context, DailyPlanNextNode? node) {
+    if (node == null) {
+      context.push(AppConstants.roadmapRoute);
+      return;
+    }
+    if (node.lessonId != null) {
+      context.push('${AppConstants.lessonsRoute}/${node.lessonId}');
+      return;
+    }
+    context.push(
+      '/stage-quiz/${node.id}?level=HSK1&title=${Uri.encodeComponent(node.title)}',
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final now = ref.watch(homeClockProvider)();
+    final user = ref.watch(currentUserProvider).asData?.value;
+    final events = ref.watch(learningEventsProvider).asData?.value ?? const <LearningEvent>[];
+    final dueAsync = ref.watch(srsDueCountProvider);
+    final fallbackPlan = DailyPlanData.fromLocal(
+      user: user,
+      events: events,
+      now: now,
+      dueCardsCount: dueAsync.asData?.value,
+    );
+    final plan = ref.watch(dailyPlanProvider).asData?.value ?? fallbackPlan;
+
     return GlassScaffold(
       appBar: GlassAppBar(
         backgroundOpacity: _collapse,
@@ -83,27 +119,28 @@ class _HomeScreenState extends State<HomeScreen> {
               tooltip: 'Menu dev',
               onPressed: () => context.push(AppConstants.devMenuRoute),
             ),
-          GlassIconButton(icon: CupertinoIcons.bell, tooltip: 'Thông báo', onPressed: () {}),
-          Consumer(
-            builder: (context, ref, _) {
-              final user = ref.watch(currentUserProvider).asData?.value;
-              return GlassIconButton(
-                icon: user != null ? CupertinoIcons.person_crop_circle_fill : CupertinoIcons.person_crop_circle,
-                tooltip: user != null ? 'Hồ sơ' : 'Tài khoản',
-                onPressed: () => context.push(user != null ? AppConstants.profileRoute : AppConstants.loginRoute),
-              );
-            },
+          GlassIconButton(
+            icon: CupertinoIcons.bell,
+            tooltip: 'Thông báo',
+            onPressed: () => context.push(AppConstants.settingsRoute),
+          ),
+          GlassIconButton(
+            icon: user != null ? CupertinoIcons.person_crop_circle_fill : CupertinoIcons.person_crop_circle,
+            tooltip: user != null ? 'Hồ sơ' : 'Tài khoản',
+            onPressed: () => context.push(user != null ? AppConstants.profileRoute : AppConstants.loginRoute),
           ),
         ],
       ),
       body: Builder(
         builder: (context) {
           final pad = MediaQuery.paddingOf(context);
-          return ListView(
+          return SingleChildScrollView(
             controller: _scroll,
             physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
             padding: EdgeInsets.fromLTRB(16, pad.top + 4, 16, pad.bottom + 24),
-            children: [
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
               // Tiêu đề lớn kiểu iOS
               EntranceAnimation(
                 child: Column(
@@ -121,11 +158,51 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               ),
               const SizedBox(height: 20),
-              const EntranceAnimation(index: 1, child: _StreakHero(streakDays: 3, goalProgress: 0.6)),
-              const SizedBox(height: 28),
-              EntranceAnimation(index: 2, child: Text('Tính Năng Cốt Lõi', style: theme.textTheme.titleLarge)),
+              EntranceAnimation(
+                index: 1,
+                child: _StreakHero(
+                  greeting: '${timeOfDayGreeting(now)}, ${user?.shownName ?? 'Học viên'}!',
+                  avatarUrl: user?.avatarUrl,
+                  displayName: user?.shownName ?? 'Học viên',
+                  streakDays: plan.streakDays,
+                  xpTotal: plan.xpTotal,
+                  minutesToday: plan.minutesToday,
+                  dailyGoalMinutes: plan.dailyGoalMinutes,
+                  goalProgress: plan.goalProgress,
+                ),
+              ),
+              if (!plan.placementDone) ...[
+                const SizedBox(height: 14),
+                EntranceAnimation(
+                  index: 2,
+                  child: _PlacementBanner(
+                    onTap: () => context.push(AppConstants.placementTestRoute),
+                  ),
+                ),
+              ],
+              const SizedBox(height: 24),
+              EntranceAnimation(
+                index: 3,
+                child: Text('Kế Hoạch Học Hôm Nay', style: theme.textTheme.titleLarge),
+              ),
               const SizedBox(height: 12),
-              EntranceAnimation(index: 3, child: _FeaturedAiCard(onTap: () => context.push(AppConstants.aiChatRoute))),
+              EntranceAnimation(
+                index: 4,
+                child: _DailyPlanSection(
+                  plan: plan,
+                  onTapNextNode: () => _openNextNode(context, plan.nextNode),
+                  onTapDueCards: () => context.push(AppConstants.flashcardRoute),
+                  onTapWeakHanzi: (hanzi) => context.push(
+                    hanzi == null
+                        ? AppConstants.writingRoute
+                        : '${AppConstants.writingRoute}?hanzi=${Uri.encodeComponent(hanzi)}',
+                  ),
+                ),
+              ),
+              const SizedBox(height: 28),
+              EntranceAnimation(index: 5, child: Text('Tính Năng Cốt Lõi', style: theme.textTheme.titleLarge)),
+              const SizedBox(height: 12),
+              EntranceAnimation(index: 6, child: _FeaturedAiCard(onTap: () => context.push(AppConstants.aiChatRoute))),
               const SizedBox(height: 12),
               GridView.count(
                 crossAxisCount: 2,
@@ -138,14 +215,14 @@ class _HomeScreenState extends State<HomeScreen> {
                 children: [
                   for (var i = 0; i < _features.length; i++)
                     EntranceAnimation(
-                      index: 4 + i,
+                      index: 7 + i,
                       child: _FeatureCard(feature: _features[i]),
                     ),
                 ],
               ),
               const SizedBox(height: 12),
               EntranceAnimation(
-                index: 8,
+                index: 12,
                 child: GlassCard(
                   onTap: () => context.push(AppConstants.statisticsRoute),
                   child: Row(
@@ -158,7 +235,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           children: [
                             Text('Thống Kê Tiến Độ', style: theme.textTheme.titleMedium),
                             Text(
-                              'Biểu đồ & Xếp hạng',
+                              'Biểu đồ thời gian học & thanh điệu',
                               style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
                             ),
                           ],
@@ -169,7 +246,69 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                 ),
               ),
-            ],
+              const SizedBox(height: 12),
+              EntranceAnimation(
+                index: 13,
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: GlassCard(
+                        key: const Key('home-badges-card'),
+                        onTap: () => context.push(AppConstants.badgesRoute),
+                        child: Row(
+                          children: [
+                            const CookieIcon(icon: Icons.workspace_premium_outlined, color: AppColors.warningOrange, lobes: 7),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text('Huy Hiệu', style: theme.textTheme.titleSmall),
+                                  Text(
+                                    'Thành tựu',
+                                    style: theme.textTheme.bodySmall?.copyWith(
+                                      color: theme.colorScheme.onSurfaceVariant,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: GlassCard(
+                        key: const Key('home-leaderboard-card'),
+                        onTap: () => context.push(AppConstants.leaderboardRoute),
+                        child: Row(
+                          children: [
+                            const CookieIcon(icon: Icons.leaderboard_outlined, color: AppColors.sky, lobes: 6),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text('Xếp Hạng', style: theme.textTheme.titleSmall),
+                                  Text(
+                                    'Top XP tuần',
+                                    style: theme.textTheme.bodySmall?.copyWith(
+                                      color: theme.colorScheme.onSurfaceVariant,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              ],
+            ),
           );
         },
       ),
@@ -177,13 +316,35 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 }
 
-/// Thẻ nổi bật kiểu Expressive: nền gradient đỏ son, chuỗi ngày học đếm lên,
-/// vòng mục tiêu hôm nay chạy bằng lò xo.
+/// Thẻ nổi bật kiểu Expressive: nền gradient đỏ son, lời chào theo giờ,
+/// chuỗi ngày học + XP + vòng mục tiêu hôm nay.
 class _StreakHero extends StatelessWidget {
+  final String greeting;
+  final String? avatarUrl;
+  final String displayName;
   final int streakDays;
+  final int xpTotal;
+  final int minutesToday;
+  final int dailyGoalMinutes;
   final double goalProgress;
 
-  const _StreakHero({required this.streakDays, required this.goalProgress});
+  const _StreakHero({
+    required this.greeting,
+    required this.avatarUrl,
+    required this.displayName,
+    required this.streakDays,
+    required this.xpTotal,
+    required this.minutesToday,
+    required this.dailyGoalMinutes,
+    required this.goalProgress,
+  });
+
+  String _avatarGlyph() {
+    final preset = _avatarPresetGlyphs[avatarUrl];
+    if (preset != null) return preset;
+    final trimmed = displayName.trim();
+    return trimmed.isNotEmpty ? trimmed.characters.first.toUpperCase() : '学';
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -231,49 +392,107 @@ class _StreakHero extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text(
-                            'Xin chào, Học viên!',
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontSize: 22,
-                              fontWeight: FontWeight.w600,
-                              fontFamily: 'serif',
-                              fontFamilyFallback: ['Noto Serif', 'Georgia'],
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          const Text(
-                            'Mục tiêu: 15 phút học mỗi ngày',
-                            style: TextStyle(color: Colors.white70, fontSize: 13),
-                          ),
-                          const SizedBox(height: 16),
-                          GlassSurface(
-                            borderRadius: BorderRadius.circular(100),
-                            tint: const Color(0x33FFFFFF),
-                            shadow: false,
-                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                TweenAnimationBuilder<double>(
-                                  tween: Tween(begin: 0.3, end: 1),
-                                  duration: const Duration(milliseconds: 1100),
-                                  curve: Curves.elasticOut,
-                                  builder: (context, s, child) => Transform.scale(scale: s, child: child),
-                                  child: const Icon(Icons.local_fire_department, color: AppColors.manilla, size: 22),
+                          Row(
+                            children: [
+                              Container(
+                                width: 34,
+                                height: 34,
+                                alignment: Alignment.center,
+                                decoration: const BoxDecoration(
+                                  color: Color(0x33FFFFFF),
+                                  shape: BoxShape.circle,
                                 ),
-                                const SizedBox(width: 6),
-                                TweenAnimationBuilder<int>(
-                                  tween: IntTween(begin: 0, end: streakDays),
-                                  duration: const Duration(milliseconds: 700),
-                                  curve: Curves.easeOutCubic,
-                                  builder: (context, v, _) => Text(
-                                    '$v ngày liên tiếp',
-                                    style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
+                                child: Text(
+                                  _avatarGlyph(),
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontWeight: FontWeight.w700,
+                                    fontSize: 16,
                                   ),
                                 ),
-                              ],
-                            ),
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Text(
+                                  greeting,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 20,
+                                    fontWeight: FontWeight.w600,
+                                    fontFamily: 'serif',
+                                    fontFamilyFallback: ['Noto Serif', 'Georgia'],
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            'Mục tiêu: $dailyGoalMinutes phút học mỗi ngày',
+                            style: const TextStyle(color: Colors.white70, fontSize: 13),
+                          ),
+                          const SizedBox(height: 14),
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 8,
+                            children: [
+                              GlassSurface(
+                                borderRadius: BorderRadius.circular(100),
+                                tint: const Color(0x33FFFFFF),
+                                shadow: false,
+                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    TweenAnimationBuilder<double>(
+                                      tween: Tween(begin: 0.3, end: 1),
+                                      duration: const Duration(milliseconds: 1100),
+                                      curve: Curves.elasticOut,
+                                      builder: (context, s, child) => Transform.scale(scale: s, child: child),
+                                      child: const Icon(Icons.local_fire_department, color: AppColors.manilla, size: 20),
+                                    ),
+                                    const SizedBox(width: 5),
+                                    TweenAnimationBuilder<int>(
+                                      tween: IntTween(begin: 0, end: streakDays),
+                                      duration: const Duration(milliseconds: 700),
+                                      curve: Curves.easeOutCubic,
+                                      builder: (context, v, _) => Text(
+                                        '$v ngày liên tiếp',
+                                        style: const TextStyle(
+                                          color: Colors.white,
+                                          fontWeight: FontWeight.w700,
+                                          fontSize: 13,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              GlassSurface(
+                                key: const Key('home-xp-pill'),
+                                borderRadius: BorderRadius.circular(100),
+                                tint: const Color(0x33FFFFFF),
+                                shadow: false,
+                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    const Icon(Icons.bolt_rounded, color: AppColors.manilla, size: 18),
+                                    const SizedBox(width: 4),
+                                    Text(
+                                      '$xpTotal XP',
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                        fontWeight: FontWeight.w700,
+                                        fontSize: 13,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
                           ),
                         ],
                       ),
@@ -299,7 +518,8 @@ class _StreakHero extends StatelessWidget {
                               ),
                             ),
                             Text(
-                              '${(v * 15).round()}′',
+                              '$minutesToday′',
+                              key: const Key('home-minutes-today'),
                               style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w800),
                             ),
                           ],
@@ -313,6 +533,200 @@ class _StreakHero extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _PlacementBanner extends StatelessWidget {
+  final VoidCallback onTap;
+
+  const _PlacementBanner({required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return GlassCard(
+      key: const Key('home-placement-banner'),
+      onTap: onTap,
+      padding: const EdgeInsets.all(16),
+      child: Row(
+        children: [
+          const CookieIcon(icon: Icons.quiz_outlined, color: AppColors.sky, size: 46, lobes: 8),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Kiểm Tra Trình Độ Đầu Vào', style: theme.textTheme.titleSmall),
+                const SizedBox(height: 2),
+                Text(
+                  'Đánh giá nhanh 15 câu để gợi ý lộ trình HSK phù hợp',
+                  style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          GlassSurface(
+            borderRadius: BorderRadius.circular(100),
+            tint: theme.colorScheme.primary.withValues(alpha: 0.14),
+            shadow: false,
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            child: Text(
+              'Làm ngay',
+              style: theme.textTheme.labelMedium?.copyWith(
+                color: theme.colorScheme.primary,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _DailyPlanSection extends StatelessWidget {
+  final DailyPlanData plan;
+  final VoidCallback onTapNextNode;
+  final VoidCallback onTapDueCards;
+  final ValueChanged<String?> onTapWeakHanzi;
+
+  const _DailyPlanSection({
+    required this.plan,
+    required this.onTapNextNode,
+    required this.onTapDueCards,
+    required this.onTapWeakHanzi,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final nextNode = plan.nextNode;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (plan.pathAvailable) ...[
+          GlassCard(
+            key: const Key('daily-plan-next-lesson'),
+            onTap: onTapNextNode,
+            padding: const EdgeInsets.all(16),
+            child: Row(
+              children: [
+                const CookieIcon(icon: Icons.play_arrow_rounded, color: AppColors.clay, size: 46, lobes: 8),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Bài học tiếp theo', style: theme.textTheme.labelMedium?.copyWith(
+                        color: theme.colorScheme.primary,
+                        fontWeight: FontWeight.w700,
+                      )),
+                      const SizedBox(height: 2),
+                      Text(
+                        nextNode?.title ?? 'Khám phá bản đồ lộ trình HSK',
+                        style: theme.textTheme.titleSmall,
+                      ),
+                    ],
+                  ),
+                ),
+                Icon(CupertinoIcons.chevron_forward, size: 18, color: theme.colorScheme.onSurfaceVariant),
+              ],
+            ),
+          ),
+          const SizedBox(height: 10),
+        ],
+        if (plan.dueCardsCount != null) ...[
+          GlassCard(
+            key: const Key('daily-plan-srs'),
+            onTap: onTapDueCards,
+            padding: const EdgeInsets.all(16),
+            child: Row(
+              children: [
+                const CookieIcon(icon: Icons.style_outlined, color: AppColors.secondaryDark, size: 46, lobes: 6),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Ôn tập Flashcard hôm nay', style: theme.textTheme.titleSmall),
+                      const SizedBox(height: 2),
+                      Text(
+                        plan.dueCardsCount! > 0
+                            ? '${plan.dueCardsCount} thẻ từ vựng cần ôn hôm nay'
+                            : 'Đã hoàn thành tất cả thẻ đến hạn hôm nay',
+                        style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                      ),
+                    ],
+                  ),
+                ),
+                Icon(CupertinoIcons.chevron_forward, size: 18, color: theme.colorScheme.onSurfaceVariant),
+              ],
+            ),
+          ),
+          const SizedBox(height: 10),
+        ],
+        GlassCard(
+          key: const Key('daily-plan-weak-hanzi'),
+          onTap: plan.weakHanzi.isEmpty ? () => onTapWeakHanzi(null) : null,
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  const CookieIcon(icon: Icons.brush_outlined, color: AppColors.heather, size: 44, lobes: 7),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('Chữ Hán cần viết lại', style: theme.textTheme.titleSmall),
+                        const SizedBox(height: 2),
+                        Text(
+                          plan.weakHanzi.isNotEmpty
+                              ? 'Chạm vào chữ dưới 70 điểm để luyện viết ngay'
+                              : 'Chưa có chữ viết yếu (< 70 điểm). Bấm để luyện viết thêm.',
+                          style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              if (plan.weakHanzi.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final hanzi in plan.weakHanzi)
+                      Pressable(
+                        key: Key('weak-hanzi-$hanzi'),
+                        onTap: () => onTapWeakHanzi(hanzi),
+                        child: GlassSurface(
+                          borderRadius: BorderRadius.circular(14),
+                          tint: AppColors.heather.withValues(alpha: 0.16),
+                          shadow: false,
+                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                          child: Text(
+                            hanzi,
+                            style: theme.textTheme.titleMedium?.copyWith(
+                              color: theme.colorScheme.onSurface,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ],
+            ],
+          ),
+        ),
+      ],
     );
   }
 }
@@ -352,9 +766,9 @@ class _FeaturedAiCard extends StatelessWidget {
             tint: AppColors.clayDeep.withValues(alpha: 0.92),
             shadow: false,
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-            child: Text(
+            child: const Text(
               'Bắt đầu',
-              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
+              style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
             ),
           ),
         ],
@@ -375,10 +789,11 @@ class _FeatureCard extends ConsumerWidget {
         ? ref.watch(srsDueCountProvider)
         : null;
     final subtitle = dueCount?.when(
-      data: (count) => '$count thẻ cần ôn hôm nay',
-      loading: () => 'Đang tải thẻ ôn tập…',
-      error: (_, _) => 'Không tải được số thẻ ôn tập',
-    ) ?? feature.subtitle;
+          data: (count) => '$count thẻ cần ôn hôm nay',
+          loading: () => 'Đang tải thẻ ôn tập…',
+          error: (_, _) => 'Không tải được số thẻ ôn tập',
+        ) ??
+        feature.subtitle;
     return GlassCard(
       onTap: () => context.push(feature.route),
       child: Column(
