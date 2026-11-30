@@ -11,6 +11,7 @@ import '../../features/auth/presentation/screens/profile_screen.dart';
 import '../../features/auth/presentation/screens/register_screen.dart';
 import '../../features/auth/presentation/screens/settings_screen.dart';
 import '../../features/roadmap/presentation/screens/roadmap_screen.dart';
+import '../../features/stage_quiz/presentation/screens/stage_quiz_screen.dart';
 import '../../features/placement/presentation/screens/placement_screen.dart';
 import '../../features/lessons/presentation/screens/lesson_list_screen.dart';
 import '../../features/lessons/presentation/screens/lesson_detail_screen.dart';
@@ -86,6 +87,14 @@ GoRouter createAppRouter({
     GoRoute(
       path: AppConstants.roadmapRoute,
       builder: (context, state) => const RoadmapScreen(),
+    ),
+    GoRoute(
+      path: AppConstants.stageQuizRoute,
+      builder: (context, state) => StageQuizScreen(
+        nodeId: int.tryParse(state.pathParameters['nodeId'] ?? '') ?? -1,
+        stageLevel: state.uri.queryParameters['level'] ?? 'HSK1',
+        stageTitle: state.uri.queryParameters['title'],
+      ),
     ),
     GoRoute(
       path: AppConstants.placementTestRoute,
