@@ -14,6 +14,7 @@ class AppConstants {
   static const String userIdKey = 'chailish_user_id';
   static const String userEmailKey = 'chailish_user_email';
   static const String scoringModeKey = 'chailish_scoring_mode';
+  static const String seenBadgesKey = 'chailish_seen_badges';
 
   // Route names
   static const String homeRoute = '/';
@@ -23,6 +24,7 @@ class AppConstants {
   static const String profileRoute = '/profile';
   static const String settingsRoute = '/settings';
   static const String roadmapRoute = '/roadmap';
+  static const String placementTestRoute = '/placement-test';
   static const String lessonsRoute = '/lessons';
   static const String lessonDetailRoute = '/lessons/:id';
   static const String lessonWordRoute = '/lessons/:id/words/:code';
@@ -32,5 +34,6 @@ class AppConstants {
   static const String flashcardRoute = '/flashcard';
   static const String aiChatRoute = '/ai-chat';
   static const String statisticsRoute = '/statistics';
+  static const String badgesRoute = '/badges';
   static const String devMenuRoute = '/dev';
 }

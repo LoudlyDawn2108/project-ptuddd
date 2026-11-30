@@ -1,0 +1,195 @@
+{
+  "schemaVersion": 1,
+  "questions": [
+    {
+      "id": "pl-pinyin-01",
+      "type": "listen_choice",
+      "level": "PINYIN",
+      "promptVi": "Nghe và chọn âm tiết đúng thanh điệu:",
+      "hanzi": null,
+      "pinyin": null,
+      "ttsText": "妈",
+      "options": ["mā", "má", "mǎ", "mà"],
+      "correctIndex": 0,
+      "explanationVi": "Thanh 1 (mā) đọc cao và đều: mā (mẹ)."
+    },
+    {
+      "id": "pl-pinyin-02",
+      "type": "listen_choice",
+      "level": "PINYIN",
+      "promptVi": "Nghe và chọn phiên âm Pinyin đúng:",
+      "hanzi": null,
+      "pinyin": null,
+      "ttsText": "好",
+      "options": ["hāo", "háo", "hǎo", "hào"],
+      "correctIndex": 2,
+      "explanationVi": "好 đọc là hǎo (thanh 3: xuống thấp rồi lên nhẹ)."
+    },
+    {
+      "id": "pl-pinyin-03",
+      "type": "hanzi_pinyin",
+      "level": "PINYIN",
+      "promptVi": "Chọn phiên âm Pinyin đúng cho chữ Hán sau:",
+      "hanzi": "十",
+      "pinyin": null,
+      "ttsText": null,
+      "options": ["shí", "sí", "shì", "xí"],
+      "correctIndex": 0,
+      "explanationVi": "十 (số 10) đọc là shí với thanh mẫu uốn lưỡi sh và thanh 2."
+    },
+    {
+      "id": "pl-pinyin-04",
+      "type": "read_tf",
+      "level": "PINYIN",
+      "promptVi": "Phiên âm Pinyin dưới đây của chữ Hán có đúng không?",
+      "hanzi": "女",
+      "pinyin": "nǔ",
+      "ttsText": null,
+      "options": ["Đúng", "Sai"],
+      "correctIndex": 1,
+      "explanationVi": "Sai. Chữ 女 (nữ) đọc là nǚ với vận mẫu ü (có hai chấm), không phải nǔ."
+    },
+    {
+      "id": "pl-pinyin-05",
+      "type": "listen_choice",
+      "level": "PINYIN",
+      "promptVi": "Nghe và chọn Pinyin đúng của từ vừa phát:",
+      "hanzi": null,
+      "pinyin": null,
+      "ttsText": "水",
+      "options": ["shuǐ", "suǐ", "xuǐ", "shuì"],
+      "correctIndex": 0,
+      "explanationVi": "水 (nước) đọc là shuǐ: thanh mẫu uốn lưỡi sh, vận mẫu uei viết tắt là ui và thanh 3."
+    },
+    {
+      "id": "pl-hsk1-01",
+      "type": "hanzi_pinyin",
+      "level": "HSK1",
+      "promptVi": "Chọn phiên âm đúng của từ sau:",
+      "hanzi": "谢谢",
+      "pinyin": null,
+      "ttsText": null,
+      "options": ["xièxie", "zàijiàn", "nǐ hǎo", "lǎoshī"],
+      "correctIndex": 0,
+      "explanationVi": "谢谢 (xièxie) có nghĩa là 'cảm ơn', âm tiết thứ hai đọc thanh nhẹ."
+    },
+    {
+      "id": "pl-hsk1-02",
+      "type": "listen_choice",
+      "level": "HSK1",
+      "promptVi": "Nghe câu sau và chọn nghĩa tiếng Việt đúng:",
+      "hanzi": null,
+      "pinyin": null,
+      "ttsText": "我是学生",
+      "options": [
+        "Tôi là học sinh.",
+        "Tôi là giáo viên.",
+        "Bạn là học sinh à?",
+        "Tôi rất khỏe."
+      ],
+      "correctIndex": 0,
+      "explanationVi": "我是学生 (Wǒ shì xuésheng) nghĩa là 'Tôi là học sinh.'."
+    },
+    {
+      "id": "pl-hsk1-03",
+      "type": "fill_blank",
+      "level": "HSK1",
+      "promptVi": "Chọn từ thích hợp điền vào chỗ trống:",
+      "hanzi": "今天天气____热。",
+      "pinyin": "Jīntiān tiānqì ____ rè.",
+      "ttsText": null,
+      "options": ["很", "是", "吗", "有"],
+      "correctIndex": 0,
+      "explanationVi": "Tính từ làm vị ngữ (热 nóng) thường đi với phó từ mức độ 很: 天气很热."
+    },
+    {
+      "id": "pl-hsk1-04",
+      "type": "read_tf",
+      "level": "HSK1",
+      "promptVi": "Câu sau có nghĩa là 'Bây giờ là mấy giờ?' — Đúng hay Sai?",
+      "hanzi": "现在几点？",
+      "pinyin": "Xiànzài jǐ diǎn?",
+      "ttsText": null,
+      "options": ["Đúng", "Sai"],
+      "correctIndex": 0,
+      "explanationVi": "Đúng. 现在 (bây giờ) + 几点 (mấy giờ) dùng để hỏi giờ hiện tại."
+    },
+    {
+      "id": "pl-hsk1-05",
+      "type": "fill_blank",
+      "level": "HSK1",
+      "promptVi": "Chọn động từ thích hợp điền vào chỗ trống:",
+      "hanzi": "我坐火车____北京。",
+      "pinyin": "Wǒ zuò huǒchē ____ Běijīng.",
+      "ttsText": null,
+      "options": ["去", "吃", "看", "喝"],
+      "correctIndex": 0,
+      "explanationVi": "Mẫu câu 坐 + phương tiện + 去 + địa điểm: Tôi đi tàu hỏa tới Bắc Kinh."
+    },
+    {
+      "id": "pl-hsk2-01",
+      "type": "hanzi_pinyin",
+      "level": "HSK2",
+      "promptVi": "Chọn phiên âm Pinyin đúng của từ sau:",
+      "hanzi": "图书馆",
+      "pinyin": null,
+      "ttsText": null,
+      "options": ["túshūguǎn", "fúwùyuán", "bīnguǎn", "xíngli"],
+      "correctIndex": 0,
+      "explanationVi": "图书馆 (túshūguǎn) nghĩa là 'thư viện'."
+    },
+    {
+      "id": "pl-hsk2-02",
+      "type": "listen_choice",
+      "level": "HSK2",
+      "promptVi": "Nghe và chọn ý nghĩa đúng của câu:",
+      "hanzi": null,
+      "pinyin": null,
+      "ttsText": "我姐姐已经到机场了。",
+      "options": [
+        "Chị gái tôi đã đến sân bay rồi.",
+        "Em trai tôi sắp đi bệnh viện.",
+        "Mẹ tôi đang ở siêu thị.",
+        "Bố tôi chuẩn bị về nhà."
+      ],
+      "correctIndex": 0,
+      "explanationVi": "我姐姐已经到机场了 (Wǒ jiějie yǐjīng dào jīchǎng le): Chị gái tôi đã đến sân bay rồi."
+    },
+    {
+      "id": "pl-hsk2-03",
+      "type": "fill_blank",
+      "level": "HSK2",
+      "promptVi": "Chọn liên từ phù hợp điền vào chỗ trống:",
+      "hanzi": "虽然今天下雨，____我还是去上课。",
+      "pinyin": "Suīrán jīntiān xiàyǔ, ____ wǒ háishi qù shàngkè.",
+      "ttsText": null,
+      "options": ["但是", "所以", "因为", "如果"],
+      "correctIndex": 0,
+      "explanationVi": "Cấu trúc nhượng bộ 虽然…, 但是… (Tuy…, nhưng…)."
+    },
+    {
+      "id": "pl-hsk2-04",
+      "type": "read_tf",
+      "level": "HSK2",
+      "promptVi": "Câu sau có nghĩa là 'Vì ngày mai thi nên tối nay tôi phải ôn tập chăm chỉ.' — Đúng hay Sai?",
+      "hanzi": "因为明天考试，所以我今晚要认真复习。",
+      "pinyin": "Yīnwèi míngtiān kǎoshì, suǒyǐ wǒ jīnwǎn yào rènzhēn fùxí.",
+      "ttsText": null,
+      "options": ["Đúng", "Sai"],
+      "correctIndex": 0,
+      "explanationVi": "Đúng. 因为…所以… (Vì… nên…), 考试 (thi), 认真复习 (ôn tập chăm chỉ)."
+    },
+    {
+      "id": "pl-hsk2-05",
+      "type": "fill_blank",
+      "level": "HSK2",
+      "promptVi": "Chọn giới từ thích hợp để chỉ khoảng cách:",
+      "hanzi": "学校____我家不远，走路十分钟就到。",
+      "pinyin": "Xuéxiào ____ wǒ jiā bù yuǎn, zǒulù shí fēnzhōng jiù dào.",
+      "ttsText": null,
+      "options": ["离", "把", "对", "给"],
+      "correctIndex": 0,
+      "explanationVi": "Cấu trúc A 离 B (不)远 diễn tả khoảng cách từ A đến B: Trường cách nhà tôi không xa."
+    }
+  ]
+}

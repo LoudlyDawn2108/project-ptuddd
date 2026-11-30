@@ -11,6 +11,7 @@ import '../../features/auth/presentation/screens/profile_screen.dart';
 import '../../features/auth/presentation/screens/register_screen.dart';
 import '../../features/auth/presentation/screens/settings_screen.dart';
 import '../../features/roadmap/presentation/screens/roadmap_screen.dart';
+import '../../features/placement/presentation/screens/placement_screen.dart';
 import '../../features/lessons/presentation/screens/lesson_list_screen.dart';
 import '../../features/lessons/presentation/screens/lesson_detail_screen.dart';
 import '../../features/lessons/presentation/screens/lesson_practice_screen.dart';
@@ -21,6 +22,7 @@ import '../../features/flashcard/presentation/screens/flashcard_screen.dart';
 import '../../features/ai_chat/presentation/screens/ai_chat_screen.dart';
 import '../../features/ai_chat/presentation/screens/ai_chat_summary_screen.dart';
 import '../../features/statistics/presentation/screens/statistics_screen.dart';
+import '../../features/badges/presentation/screens/badges_screen.dart';
 import '../../features/dev/dev_menu_screen.dart';
 
 final appRouter = createAppRouter();
@@ -86,6 +88,10 @@ GoRouter createAppRouter({
       builder: (context, state) => const RoadmapScreen(),
     ),
     GoRoute(
+      path: AppConstants.placementTestRoute,
+      builder: (context, state) => const PlacementTestScreen(),
+    ),
+    GoRoute(
       path: AppConstants.lessonsRoute,
       builder: (context, state) => const LessonListScreen(),
     ),
@@ -117,7 +123,9 @@ GoRouter createAppRouter({
     ),
     GoRoute(
       path: AppConstants.writingRoute,
-      builder: (context, state) => const WritingScreen(),
+      builder: (context, state) => WritingScreen(
+        initialHanzi: state.uri.queryParameters['hanzi'],
+      ),
     ),
     GoRoute(
       path: AppConstants.flashcardRoute,
@@ -138,6 +146,10 @@ GoRouter createAppRouter({
     GoRoute(
       path: AppConstants.statisticsRoute,
       builder: (context, state) => const StatisticsScreen(),
+    ),
+    GoRoute(
+      path: AppConstants.badgesRoute,
+      builder: (context, state) => const BadgesScreen(),
     ),
     GoRoute(
       path: AppConstants.devMenuRoute,

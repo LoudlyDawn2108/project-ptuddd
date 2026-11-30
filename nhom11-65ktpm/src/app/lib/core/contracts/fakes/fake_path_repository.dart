@@ -134,6 +134,37 @@ class FakePathRepository with FakeImplementation implements PathRepository {
     }
 
     for (final e in _events) {
+      if (e.type == LearningEventType.placementCompleted) {
+        final assigned = e.data?['level'] as String?;
+        if (assigned == 'HSK1' || assigned == 'HSK2') {
+          final ordered = [...lessons]
+            ..sort((a, b) {
+              int rank(String x) {
+                final i = _levelOrder.indexOf(x);
+                return i < 0 ? _levelOrder.length : i;
+              }
+
+              final r = rank(a.level).compareTo(rank(b.level));
+              if (r != 0) return r;
+              final order = a.order.compareTo(b.order);
+              return order != 0 ? order : a.code.compareTo(b.code);
+            });
+          final pinyinLessons = ordered.where((l) => l.level == 'PINYIN');
+          for (final l in pinyinLessons) {
+            final id = nodeIdByLessonCode[l.code];
+            if (id != null) keepMax(id, kPassScore);
+          }
+          final hsk1Lessons = ordered.where((l) => l.level == 'HSK1').toList();
+          final unlockHsk1Count = assigned == 'HSK2'
+              ? hsk1Lessons.length
+              : (hsk1Lessons.length > 3 ? 3 : (hsk1Lessons.length > 1 ? hsk1Lessons.length - 1 : 0));
+          for (var i = 0; i < unlockHsk1Count; i++) {
+            final id = nodeIdByLessonCode[hsk1Lessons[i].code];
+            if (id != null) keepMax(id, kPassScore);
+          }
+        }
+        continue;
+      }
       final score = e.score;
       final ref = e.refId;
       if (score == null || ref == null) continue;

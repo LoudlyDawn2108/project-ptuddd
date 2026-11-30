@@ -3,7 +3,10 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../config/app_config.dart';
 import '../network/api_client.dart';
+import '../storage/database_helper.dart';
+import '../storage/sqlite_outbox.dart';
 import 'fake_implementation.dart';
 import 'models/learning_event.dart';
 
@@ -42,7 +45,13 @@ abstract class Outbox {
 }
 
 final outboxProvider = Provider<Outbox>((ref) {
-  final o = MemoryOutbox(ref.watch(apiClientProvider));
+  final api = ref.watch(apiClientProvider);
+  if (AppConfig.fakeData) {
+    final o = MemoryOutbox(api);
+    ref.onDispose(o.dispose);
+    return o;
+  }
+  final o = SQLiteOutbox(ref.watch(databaseProvider), api);
   ref.onDispose(o.dispose);
   return o;
 });

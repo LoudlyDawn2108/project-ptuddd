@@ -2,18 +2,23 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/config/app_config.dart';
 import '../../../core/contracts/models/learning_event.dart';
 import '../../../core/contracts/models/lesson.dart';
 import '../../../core/contracts/models/srs_card.dart';
 import '../../../core/contracts/outbox.dart';
 import '../../../core/contracts/progress_service.dart';
 import '../../../core/contracts/srs_service.dart';
+import '../../../core/storage/database_helper.dart';
 import '../domain/sm2.dart';
 import 'srs_card_store.dart';
 
 final localSrsServiceProvider = Provider<LocalSrsService>((ref) {
+  final store = AppConfig.fakeData
+      ? MemorySrsCardStore()
+      : SqliteSrsCardStore(ref.watch(databaseProvider));
   final service = LocalSrsService(
-    MemorySrsCardStore(),
+    store,
     ref.watch(outboxProvider),
     ref.watch(progressServiceProvider),
   );
