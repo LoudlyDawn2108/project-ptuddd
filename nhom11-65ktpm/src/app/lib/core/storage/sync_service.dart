@@ -55,10 +55,9 @@ class SyncService {
     this._api,
     this._databaseHelper, {
     LocalUserRepository? userRepository,
-    ProgressService? progressService,
+    this._progressService,
     bool attachLifecycle = true,
-  }) : _userRepository = userRepository ?? LocalUserRepository(_databaseHelper),
-       _progressService = progressService {
+  }) : _userRepository = userRepository ?? LocalUserRepository(_databaseHelper) {
     if (attachLifecycle) {
       try {
         _lifecycleListener = AppLifecycleListener(onResume: _onAppResumed);

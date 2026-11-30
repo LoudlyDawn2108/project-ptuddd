@@ -1,7 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:chailish/core/contracts/models/learning_event.dart';
 import 'package:chailish/core/contracts/models/lesson.dart';
 import 'package:chailish/core/contracts/models/srs_card.dart';
 import 'package:chailish/core/contracts/outbox.dart';
@@ -11,7 +10,6 @@ import 'package:chailish/core/storage/database_helper.dart';
 import 'package:chailish/core/storage/local_user_repository.dart';
 import 'package:chailish/core/storage/secure_storage_service.dart';
 import 'package:chailish/core/storage/sqlite_outbox.dart';
-import 'package:chailish/core/storage/sync_service.dart';
 import 'package:chailish/features/flashcard/data/srs_card_store.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -36,7 +34,10 @@ void main() {
     setUp(() {
       FlutterSecureStorage.setMockInitialValues({});
       databaseHelper = DatabaseHelper(
-        databaseOpener: () => databaseFactory.openDatabase(inMemoryDatabasePath),
+        databaseOpener: () => databaseFactory.openDatabase(
+          inMemoryDatabasePath,
+          options: OpenDatabaseOptions(singleInstance: false),
+        ),
       );
       storage = SecureStorageService(const FlutterSecureStorage());
       userRepository = LocalUserRepository(databaseHelper);
@@ -71,6 +72,7 @@ void main() {
                 'longest_streak': 1,
               }),
               200,
+              headers: {'content-type': 'application/json; charset=utf-8'},
             );
           }
           final items = body['items'] as List;
@@ -136,7 +138,7 @@ void main() {
       );
     });
 
-    testWidgets('AppLifecycleListener tự động flush khi app resume', (tester) async {
+    test('AppLifecycleListener tự động flush khi app resume', () async {
       await storage.saveToken('token');
       final sent = <String>[];
 
@@ -152,6 +154,7 @@ void main() {
               'synced_at': DateTime.now().toUtc().toIso8601String(),
             }),
             200,
+            headers: {'content-type': 'application/json; charset=utf-8'},
           );
         }),
       );
@@ -168,32 +171,29 @@ void main() {
         outbox.dispose();
       });
 
-      await tester.runAsync(() async {
-        final db = await databaseHelper.database;
-        await db.insert('sync_outbox', {
-          'id': 'resume-item-1',
-          'kind': 'writing_attempt',
-          'payload': jsonEncode({'hanzi': '口', 'mode': 'trace', 'score': 95}),
-          'created_at': DateTime.now().toUtc().toIso8601String(),
-          'attempts': 0,
-        });
+      final db = await databaseHelper.database;
+      await db.insert('sync_outbox', {
+        'id': 'resume-item-1',
+        'kind': 'writing_attempt',
+        'payload': jsonEncode({'hanzi': '口', 'mode': 'trace', 'score': 95}),
+        'created_at': DateTime.now().toUtc().toIso8601String(),
+        'attempts': 0,
       });
 
-      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
-      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      final binding = TestWidgetsFlutterBinding.instance;
+      binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
 
-      await tester.runAsync(() async {
-        final deadline = DateTime.now().add(const Duration(seconds: 2));
-        while (DateTime.now().isBefore(deadline)) {
-          if (sent.isNotEmpty && await outbox.pendingCount() == 0) {
-            break;
-          }
-          await Future<void>.delayed(const Duration(milliseconds: 20));
+      final deadline = DateTime.now().add(const Duration(seconds: 2));
+      while (DateTime.now().isBefore(deadline)) {
+        if (sent.isNotEmpty && await outbox.pendingCount() == 0) {
+          break;
         }
-      });
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+      }
 
       expect(sent, ['/api/sync/push']);
-      expect(await tester.runAsync(outbox.pendingCount), 0);
+      expect(await outbox.pendingCount(), 0);
     });
 
     test(
@@ -285,6 +285,7 @@ void main() {
                 'synced_at': now.toIso8601String(),
               }),
               200,
+              headers: {'content-type': 'application/json; charset=utf-8'},
             );
           }),
         );
