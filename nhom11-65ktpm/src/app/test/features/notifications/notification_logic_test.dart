@@ -193,10 +193,13 @@ void main() {
       await tester.pumpAndSettle();
 
       await tester.ensureVisible(find.byKey(const Key('settings-daily-reminder-switch')));
+      await tester.ensureVisible(find.byKey(const Key('settings-daily-reminder-switch')));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('settings-daily-reminder-switch')));
       await tester.pumpAndSettle();
 
       await tester.ensureVisible(find.byKey(const Key('settings-streak-warning-switch')));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('settings-streak-warning-switch')));
       await tester.pumpAndSettle();
 

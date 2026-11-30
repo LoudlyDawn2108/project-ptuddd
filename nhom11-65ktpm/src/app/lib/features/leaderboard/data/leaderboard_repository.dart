@@ -227,7 +227,9 @@ class LeaderboardPeriodNotifier extends Notifier<LeaderboardPeriod> {
 
 final leaderboardProvider = FutureProvider<LeaderboardData>((ref) async {
   final period = ref.watch(leaderboardPeriodProvider);
-  final user = ref.watch(currentUserProvider).asData?.value;
+  final user = await ref
+      .watch(currentUserProvider.future)
+      .then<UserProfile?>((value) => value, onError: (_, _) => null);
   return ref
       .watch(leaderboardRepositoryProvider)
       .fetchLeaderboard(period: period, currentUser: user);

@@ -142,11 +142,62 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               const SizedBox(height: 24),
               EntranceAnimation(
                 index: 2,
-                child: Text('Thông Báo Nhắc Học', style: theme.textTheme.titleLarge),
+                child: Text('Tài Khoản', style: theme.textTheme.titleLarge),
               ),
               const SizedBox(height: 10),
               EntranceAnimation(
                 index: 3,
+                child: GlassCard(
+                  thick: true,
+                  padding: const EdgeInsets.all(18),
+                  child: user != null
+                      ? Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Text(user.shownName, style: theme.textTheme.titleMedium),
+                            const SizedBox(height: 2),
+                            Text(
+                              user.email,
+                              style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                            ),
+                            const SizedBox(height: 16),
+                            GlassButton(
+                              key: const Key('settings-logout-btn'),
+                              label: _loggingOut ? 'Đang đăng xuất...' : 'Đăng Xuất',
+                              icon: Icons.logout_rounded,
+                              expand: true,
+                              onPressed: _loggingOut ? null : _logout,
+                            ),
+                          ],
+                        )
+                      : Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Text(
+                              'Bạn đang học ở chế độ khách (chưa đăng nhập).',
+                              style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                            ),
+                            const SizedBox(height: 14),
+                            GlassButton(
+                              key: const Key('settings-login-btn'),
+                              label: 'Đăng Nhập',
+                              icon: Icons.login_rounded,
+                              prominent: true,
+                              expand: true,
+                              onPressed: () => context.push(AppConstants.loginRoute),
+                            ),
+                          ],
+                        ),
+                ),
+              ),
+              const SizedBox(height: 24),
+              EntranceAnimation(
+                index: 4,
+                child: Text('Thông Báo Nhắc Học', style: theme.textTheme.titleLarge),
+              ),
+              const SizedBox(height: 10),
+              EntranceAnimation(
+                index: 5,
                 child: GlassCard(
                   thick: true,
                   padding: const EdgeInsets.all(16),
@@ -194,57 +245,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       ),
                     ],
                   ),
-                ),
-              ),
-              const SizedBox(height: 24),
-              EntranceAnimation(
-                index: 4,
-                child: Text('Tài Khoản', style: theme.textTheme.titleLarge),
-              ),
-              const SizedBox(height: 10),
-              EntranceAnimation(
-                index: 5,
-                child: GlassCard(
-                  thick: true,
-                  padding: const EdgeInsets.all(18),
-                  child: user != null
-                      ? Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Text(user.shownName, style: theme.textTheme.titleMedium),
-                            const SizedBox(height: 2),
-                            Text(
-                              user.email,
-                              style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
-                            ),
-                            const SizedBox(height: 16),
-                            GlassButton(
-                              key: const Key('settings-logout-btn'),
-                              label: _loggingOut ? 'Đang đăng xuất...' : 'Đăng Xuất',
-                              icon: Icons.logout_rounded,
-                              expand: true,
-                              onPressed: _loggingOut ? null : _logout,
-                            ),
-                          ],
-                        )
-                      : Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Text(
-                              'Bạn đang học ở chế độ khách (chưa đăng nhập).',
-                              style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
-                            ),
-                            const SizedBox(height: 14),
-                            GlassButton(
-                              key: const Key('settings-login-btn'),
-                              label: 'Đăng Nhập',
-                              icon: Icons.login_rounded,
-                              prominent: true,
-                              expand: true,
-                              onPressed: () => context.push(AppConstants.loginRoute),
-                            ),
-                          ],
-                        ),
                 ),
               ),
               const SizedBox(height: 24),
