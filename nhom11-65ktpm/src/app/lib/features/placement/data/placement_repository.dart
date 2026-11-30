@@ -5,7 +5,6 @@ import '../../../core/config/app_config.dart';
 import '../../../core/contracts/models/quiz.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/storage/secure_storage_service.dart';
-import '../domain/placement_evaluator.dart';
 
 /// Phản hồi từ `POST /api/placement-test`.
 class PlacementSubmitResponse {
@@ -59,7 +58,6 @@ class PlacementRepository {
 
   Future<PlacementSubmitResponse?> submitResult({
     required Map<String, int> answers,
-    required PlacementEvaluationResult evaluation,
     required int durationSec,
     required String eventId,
   }) async {
@@ -70,7 +68,7 @@ class PlacementRepository {
     try {
       final response = await _api.post(
         '/placement-test',
-        body: {
+       body: {
           'answers': [
             for (final entry in answers.entries)
               {
@@ -78,11 +76,9 @@ class PlacementRepository {
                 'selected_index': entry.value,
               },
           ],
-          'breakdown': evaluation.toBreakdownJson(),
-          'score': evaluation.scorePercent,
           'duration_sec': durationSec,
           'event_id': eventId,
-        },
+      },
       );
       if (response is Map<String, dynamic>) {
         return PlacementSubmitResponse.fromJson(response);

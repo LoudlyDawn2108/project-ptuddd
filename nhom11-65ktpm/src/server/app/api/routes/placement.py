@@ -76,15 +76,6 @@ def evaluate_level_from_breakdown(
         return "HSK1"
     return "beginner"
 
-
-def evaluate_level_from_score(score: float) -> PlacementLevel:
-    if score >= 75.0:
-        return "HSK2"
-    if score >= 40.0:
-        return "HSK1"
-    return "beginner"
-
-
 def _unlock_path_for_level(
     db: Session,
     user: User,
@@ -225,80 +216,110 @@ def submit_placement_test(
     user: CurrentUser,
     db: DbSession,
 ) -> PlacementTestOut:
-    correct_count: int | None = None
-    total_questions: int | None = None
-    breakdown_out: PlacementBreakdownOut | None = None
 
-    if body.answers:
-        questions = _load_placement_questions()
-        by_id = {q["id"]: q for q in questions}
-        seen_ids: set[str] = set()
-        counts = {
-            "PINYIN": [0, sum(1 for q in questions if q["level"] == "PINYIN")],
-            "HSK1": [0, sum(1 for q in questions if q["level"] == "HSK1")],
-            "HSK2": [0, sum(1 for q in questions if q["level"] == "HSK2")],
-        }
-        for ans in body.answers:
-            q = by_id.get(ans.question_id)
-            if q is None:
-                raise HTTPException(
-                    status_code=422,
-                    detail=f"Không tìm thấy câu hỏi '{ans.question_id}'.",
-                )
-            if ans.question_id in seen_ids:
-                raise HTTPException(
-                    status_code=422,
-                    detail=f"Câu hỏi '{ans.question_id}' bị gửi lặp lại.",
-                )
-            seen_ids.add(ans.question_id)
-            if ans.selected_index == q["correctIndex"]:
-                counts[q["level"]][0] += 1
+    questions = _load_placement_questions()
 
-        pinyin_c, pinyin_t = counts["PINYIN"]
-        hsk1_c, hsk1_t = counts["HSK1"]
-        hsk2_c, hsk2_t = counts["HSK2"]
-        correct_count = pinyin_c + hsk1_c + hsk2_c
-        total_questions = pinyin_t + hsk1_t + hsk2_t
-        score = round((correct_count * 100.0) / total_questions, 1) if total_questions else 0.0
-        breakdown_out = PlacementBreakdownOut(
-            pinyin_correct=pinyin_c,
-            pinyin_total=pinyin_t,
-            hsk1_correct=hsk1_c,
-            hsk1_total=hsk1_t,
-            hsk2_correct=hsk2_c,
-            hsk2_total=hsk2_t,
+    if not questions:
+        raise HTTPException(
+            status_code=500,
+            detail="Ngân hàng câu hỏi kiểm tra đầu vào đang trống.",
         )
-        assigned_level = evaluate_level_from_breakdown(
-            pinyin_c, pinyin_t, hsk1_c, hsk1_t, hsk2_c, hsk2_t
+
+    by_id = {q["id"]: q for q in questions}
+
+    if len(by_id) != len(questions):
+        raise HTTPException(
+            status_code=500,
+            detail="Ngân hàng câu hỏi có mã câu hỏi bị trùng.",
         )
-    elif body.breakdown is not None:
-        bd = body.breakdown
-        correct_count = bd.pinyin_correct + bd.hsk1_correct + bd.hsk2_correct
-        total_questions = bd.pinyin_total + bd.hsk1_total + bd.hsk2_total
-        score = (
-            round(float(body.score), 1)
-            if body.score is not None
-            else round((correct_count * 100.0) / total_questions, 1)
+
+    answers_by_id = {}
+
+    for ans in body.answers:
+        q = by_id.get(ans.question_id)
+
+        if q is None:
+            raise HTTPException(
+                status_code=422,
+                detail=f"Không tìm thấy câu hỏi '{ans.question_id}'.",
+            )
+
+        if ans.question_id in answers_by_id:
+            raise HTTPException(
+                status_code=422,
+                detail=f"Câu hỏi '{ans.question_id}' bị gửi lặp lại.",
+            )
+
+        options = q.get("options", [])
+
+        if not isinstance(options, list) or not options:
+            raise HTTPException(
+                status_code=500,
+                detail=f"Câu hỏi '{ans.question_id}' không có danh sách đáp án hợp lệ.",
+            )
+
+        if ans.selected_index >= len(options):
+            raise HTTPException(
+                status_code=422,
+                detail=f"Lựa chọn của câu '{ans.question_id}' không hợp lệ.",
+            )
+
+        answers_by_id[ans.question_id] = ans.selected_index
+
+    missing_ids = set(by_id) - set(answers_by_id)
+
+    if missing_ids:
+        raise HTTPException(
+            status_code=422,
+            detail="Bạn cần trả lời đầy đủ tất cả câu hỏi.",
         )
-        breakdown_out = PlacementBreakdownOut(
-            pinyin_correct=bd.pinyin_correct,
-            pinyin_total=bd.pinyin_total,
-            hsk1_correct=bd.hsk1_correct,
-            hsk1_total=bd.hsk1_total,
-            hsk2_correct=bd.hsk2_correct,
-            hsk2_total=bd.hsk2_total,
-        )
-        assigned_level = evaluate_level_from_breakdown(
-            bd.pinyin_correct,
-            bd.pinyin_total,
-            bd.hsk1_correct,
-            bd.hsk1_total,
-            bd.hsk2_correct,
-            bd.hsk2_total,
-        )
-    else:
-        score = round(float(body.score or 0.0), 1)
-        assigned_level = evaluate_level_from_score(score)
+
+    counts = {
+        "PINYIN": [0, 0],
+        "HSK1": [0, 0],
+        "HSK2": [0, 0],
+    }
+
+    for q in questions:
+        level = q["level"]
+
+        if level not in counts:
+            raise HTTPException(
+                status_code=500,
+                detail=f"Cấp độ câu hỏi '{level}' không hợp lệ.",
+            )
+
+        counts[level][1] += 1
+
+        if answers_by_id[q["id"]] == q["correctIndex"]:
+            counts[level][0] += 1
+
+    pinyin_c, pinyin_t = counts["PINYIN"]
+    hsk1_c, hsk1_t = counts["HSK1"]
+    hsk2_c, hsk2_t = counts["HSK2"]
+
+    correct_count = pinyin_c + hsk1_c + hsk2_c
+    total_questions = pinyin_t + hsk1_t + hsk2_t
+
+    score = round(correct_count * 100.0 / total_questions, 1)
+
+    breakdown_out = PlacementBreakdownOut(
+        pinyin_correct=pinyin_c,
+        pinyin_total=pinyin_t,
+        hsk1_correct=hsk1_c,
+        hsk1_total=hsk1_t,
+        hsk2_correct=hsk2_c,
+        hsk2_total=hsk2_t,
+    )
+
+    assigned_level = evaluate_level_from_breakdown(
+        pinyin_c,
+        pinyin_t,
+        hsk1_c,
+        hsk1_t,
+        hsk2_c,
+        hsk2_t,
+    )
 
     now = datetime.now(UTC)
     user.level = assigned_level
