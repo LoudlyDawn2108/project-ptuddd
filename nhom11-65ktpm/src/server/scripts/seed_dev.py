@@ -287,7 +287,11 @@ def _leaderboard_demo_events(user: User, lessons: list[Lesson], target_xp: int) 
         chunk = min(remaining, 80 if seq % 2 == 0 else 45)
         remaining -= chunk
         seq += 1
-        event_type = EventType.QUIZ_COMPLETED if seq % 2 == 1 else EventType.AI_SESSION_FINISHED
+        event_type = (
+            EventType.PRONUNCIATION_SCORED
+            if seq % 2 == 1
+            else EventType.AI_SESSION_FINISHED
+        )
         events.append(
             NewEvent(
                 id=uuid.uuid5(uuid.NAMESPACE_URL, f"chailish:leaderboard:{user.email}:{seq}"),
@@ -296,7 +300,7 @@ def _leaderboard_demo_events(user: User, lessons: list[Lesson], target_xp: int) 
                 xp=chunk,
                 duration_sec=300,
                 score=88.0,
-                ref_id=lesson_ref,
+                ref_id=f"lb-{user.email}-{seq}" if event_type == EventType.AI_SESSION_FINISHED else lesson_ref,
             )
         )
     return events
