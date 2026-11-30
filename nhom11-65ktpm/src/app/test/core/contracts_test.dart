@@ -202,12 +202,36 @@ void main() {
     });
   });
 
+
   test('mọi provider hợp đồng mặc định khởi tạo được', () {
     FlutterSecureStorage.setMockInitialValues({});
+
+    // Giả lập kênh flutter_tts để không gọi plugin thật khi dispose.
+    const ttsChannel = MethodChannel('flutter_tts');
+
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(
+      ttsChannel,
+      (MethodCall call) async {
+        return 1;
+      },
+    );
+
     final container = ProviderContainer();
-    addTearDown(container.dispose);
+
+    addTearDown(() {
+      container.dispose();
+
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(ttsChannel, null);
+    });
+
     for (final c in contractEntries) {
-      expect(container.read(c.provider), isNotNull, reason: c.name);
+      expect(
+        container.read(c.provider),
+        isNotNull,
+        reason: c.name,
+      );
     }
   });
 }
