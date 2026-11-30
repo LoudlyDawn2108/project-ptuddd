@@ -10,6 +10,9 @@ import '../storage/sqlite_outbox.dart';
 import 'fake_implementation.dart';
 import 'models/learning_event.dart';
 
+export '../storage/sync_service.dart'
+    show SyncPullResult, SyncService, syncServiceProvider;
+
 /// Một thay đổi cần gửi lên server.
 ///
 /// [kind] quyết định gửi tới đâu (bản thật của Đệ ánh xạ kind → endpoint):

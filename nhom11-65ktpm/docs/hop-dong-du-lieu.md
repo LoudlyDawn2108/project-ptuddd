@@ -248,9 +248,33 @@ await ref.read(outboxProvider).enqueue(OutboxItem(kind: 'srs_card', payload: car
 | `writing_attempt` | `POST /api/sync/push` | Đệ #27 #25 |
 | `pronunciation_attempt` | `POST /api/sync/push` | Khanh #14 + Đệ #25 |
 
-`id` của item (UUID) cũng là id bản ghi trên server, nhờ đó gửi lại không bị ghi trùng. `MemoryOutbox` hiện chỉ gửi `event`; bản SQLite + retry + ánh xạ các `kind` khác là việc của Đệ (#23, #25).
+`id` của item (UUID) cũng là id bản ghi trên server, nhờ đó gửi lại không bị ghi trùng. `MemoryOutbox` là bản giả trên RAM (chỉ gửi `event`); bản thật `SQLiteOutbox` (#23, #25) lưu bền vững vào `sync_outbox`, gom lô theo `kind` (`event` ≤ 200 → `/events`, các `kind` khác → `/sync/push`) và retry theo exponential backoff (`2s, 4s, 8s...`, tối đa 5 phút). `SyncService` (#25) tự flush khi app resume (`AppLifecycleListener`), cung cấp `onNetworkRestored()` và `pullAll()` để kéo snapshot về SQLite (`local_user`, `local_srs_cards`, `local_writing_attempts`, `local_events`).
 
-Thẻ SRS gửi payload theo tên cột của `srs_cards`: `id`, `word_key`, `lesson_code`, `word_code`, `card_type`, `ease_factor`, `interval_days`, `repetitions`, `lapses`, `due_date`, `last_reviewed_at`, `updated_at`. `word_key` có dạng `<lesson_code>/<word_code>` để phía đồng bộ ánh xạ tới `words.id`; `card_type` là `hanzi_meaning`, `audio_hanzi` hoặc `pinyin_write`. Mỗi từ đã học tạo một thẻ cho mỗi loại. Bốn nút đánh giá dùng quality SM-2 lần lượt là 1, 3, 4 và 5 (mức Lại 0–1 và Khó 2–3 dùng giá trị đại diện ở ngưỡng đạt). Bản `LocalSrsService` hiện lưu trong RAM; thay `SrsCardStore` bằng SQLite khi #23 sẵn sàng.
+Thẻ SRS gửi payload theo tên cột của `srs_cards`: `id`, `word_key`, `lesson_code`, `word_code`, `card_type`, `ease_factor`, `interval_days`, `repetitions`, `lapses`, `due_date`, `last_reviewed_at`, `updated_at`. `word_key` có dạng `<lesson_code>/<word_code>` để phía đồng bộ ánh xạ tới `words.id`; `card_type` là `hanzi_meaning`, `audio_hanzi` hoặc `pinyin_write`. Mỗi từ đã học tạo một thẻ cho mỗi loại. Bốn nút đánh giá dùng quality SM-2 lần lượt là 1, 3, 4 và 5 (mức Lại 0–1 và Khó 2–3 dùng giá trị đại diện ở ngưỡng đạt).
+
+### API Đồng bộ (#25)
+
+`POST /api/sync/push` (Bearer token):
+
+```json
+{
+  "items": [
+    {
+      "id": "6f1c...-uuid-v4",
+      "kind": "srs_card",
+      "payload": { "word_key": "hsk1-greetings-01/ni-hao", "card_type": "hanzi_meaning", "due_date": "2026-12-01" }
+    }
+  ]
+}
+```
+
+- Hỗ trợ `kind`: `srs_card`, `writing_attempt`, `pronunciation_attempt`. `kind` lạ hoặc thiếu trường bắt buộc trả `422`.
+- Xử lý idempotent: `srs_card` upsert theo `id` hoặc `(user_id, word_id, card_type)`; `writing_attempt` upsert `WritingAttempt` theo `id` (`hanzi`, `mode`, `wrong_strokes`, `hints_used`, `score`, `duration_ms`, `stroke_errors`); `pronunciation_attempt` upsert `Attempt` theo `id`.
+- Phản hồi: `{ "accepted": 1, "updated": 0, "synced_at": "2026-11-30T08:00:00Z" }`.
+
+`GET /api/sync/pull?since=<ISO>` (Bearer token):
+
+- Trả về dữ liệu hiện có của người dùng: `user`, `xp_total`, `streak` (`current_streak`, `longest_streak`, `last_active_date`), `srs_cards`, `writing_attempts`, `events`, `synced_at`. Nếu truyền `since`, chỉ lọc các bản ghi đồng bộ/cập nhật từ thời điểm đó trở đi.
 
 ---
 

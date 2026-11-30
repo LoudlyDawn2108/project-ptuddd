@@ -1,13 +1,18 @@
+import 'dart:async';
+import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:sqflite/sqflite.dart' as sqflite;
 
 import '../../../../core/contracts/contracts.dart';
+import '../../../../core/storage/database_helper.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/glass.dart';
+import '../../domain/stroke_matcher.dart';
 import '../painters/hanzi_canvas_painter.dart';
 import '../widgets/hanzi_writing_canvas.dart';
 import '../writing_providers.dart';
@@ -33,11 +38,20 @@ class _WritingScreenState extends ConsumerState<WritingScreen>
   String? _selectedHanzi;
   String? _lastAnimatedKey;
 
-  /// Completed strokes in normalized 1024x1024 screen coordinates so Wave 2 (#27)
-  /// can plug directly into stroke verification.
+  /// Completed strokes in normalized 1024x1024 screen coordinates.
   final List<List<Offset>> _userStrokes = [];
   List<Offset> _activeStroke = [];
   int? _hintStrokeIndex;
+
+  final StrokeMatcher _strokeMatcher = const StrokeMatcher();
+  int _wrongStrokes = 0;
+  int _hintsUsed = 0;
+  final List<Map<String, dynamic>> _strokeErrors = [];
+  DateTime? _attemptStartedAt;
+  String? _feedbackMessage;
+  bool _feedbackIsError = false;
+  double? _completedScore;
+  bool _attemptRecorded = false;
 
   late final AnimationController _playbackController = AnimationController(
     vsync: this,
@@ -119,6 +133,14 @@ class _WritingScreenState extends ConsumerState<WritingScreen>
     _activeStroke = [];
     _hintStrokeIndex = null;
     _hintController.reset();
+    _wrongStrokes = 0;
+    _hintsUsed = 0;
+    _strokeErrors.clear();
+    _attemptStartedAt = null;
+    _feedbackMessage = null;
+    _feedbackIsError = false;
+    _completedScore = null;
+    _attemptRecorded = false;
   }
 
   void _selectCharacter(String hanzi) {
@@ -128,6 +150,19 @@ class _WritingScreenState extends ConsumerState<WritingScreen>
       _lastAnimatedKey = null;
       _clearDrawingState();
     });
+  }
+
+  void _selectNextCharacter(List<String> stripCharacters, String current) {
+    if (stripCharacters.isEmpty) return;
+    final index = stripCharacters.indexOf(current);
+    final next = index >= 0 && index + 1 < stripCharacters.length
+        ? stripCharacters[index + 1]
+        : stripCharacters.first;
+    if (next == current) {
+      _clearAllStrokes();
+    } else {
+      _selectCharacter(next);
+    }
   }
 
   void _setMode(WritingMode nextMode, HanziStrokes? strokes) {
@@ -170,10 +205,19 @@ class _WritingScreenState extends ConsumerState<WritingScreen>
     });
   }
 
-  void _handleStrokeStart(Offset normalized) {
+  void _handleStrokeStart(Offset normalized, HanziStrokes? strokes) {
+    if (_mode == WritingMode.watch ||
+        strokes == null ||
+        _completedScore != null ||
+        _userStrokes.length >= strokes.strokeCount) {
+      return;
+    }
+    _attemptStartedAt ??= DateTime.now();
     setState(() {
       _hintStrokeIndex = null;
       _hintController.reset();
+      _feedbackMessage = null;
+      _feedbackIsError = false;
       _activeStroke = [normalized];
     });
   }
@@ -187,12 +231,176 @@ class _WritingScreenState extends ConsumerState<WritingScreen>
     });
   }
 
-  void _handleStrokeEnd() {
+  void _handleStrokeEnd(HanziStrokes? strokes, String hanzi) {
     if (_activeStroke.isEmpty) return;
+    if (_mode == WritingMode.watch ||
+        strokes == null ||
+        _completedScore != null ||
+        _userStrokes.length >= strokes.strokeCount) {
+      setState(() {
+        _activeStroke = [];
+      });
+      return;
+    }
+
+    final expectedIndex = _userStrokes.length;
+    final match = _strokeMatcher.matchStroke(
+      userStroke: _activeStroke,
+      strokes: strokes,
+      expectedIndex: expectedIndex,
+    );
+
+    if (match.isMatch) {
+      final completedStroke = List<Offset>.unmodifiable(_activeStroke);
+      double? finishedScore;
+      List<Map<String, dynamic>>? errorsSnapshot;
+      setState(() {
+        _userStrokes.add(completedStroke);
+        _activeStroke = [];
+        _hintStrokeIndex = null;
+        _hintController.reset();
+        _feedbackMessage = null;
+        _feedbackIsError = false;
+        if (_userStrokes.length >= strokes.strokeCount) {
+          finishedScore = StrokeMatcher.scoreCharacter(
+            strokes.strokeCount,
+            _wrongStrokes,
+            _hintsUsed,
+          );
+          _completedScore = finishedScore;
+          if (!_attemptRecorded) {
+            _attemptRecorded = true;
+            errorsSnapshot = [
+              for (final err in _strokeErrors) Map<String, dynamic>.from(err),
+            ];
+          }
+        }
+      });
+
+      if (finishedScore != null && errorsSnapshot != null) {
+        unawaited(
+          _recordCompletedAttempt(
+            hanzi: hanzi,
+            mode: _mode,
+            wrongStrokes: _wrongStrokes,
+            hintsUsed: _hintsUsed,
+            score: finishedScore!,
+            strokeErrors: errorsSnapshot!,
+          ),
+        );
+      }
+      return;
+    }
+
+    final errorMessage = switch (match.status) {
+      StrokeMatchStatus.wrongDirection => 'Sai hướng nét!',
+      StrokeMatchStatus.wrongOrder => 'Sai thứ tự nét!',
+      StrokeMatchStatus.offPath => 'Nét chưa khớp mẫu, thử lại!',
+      StrokeMatchStatus.matched => null,
+    };
+
     setState(() {
-      _userStrokes.add(List<Offset>.unmodifiable(_activeStroke));
       _activeStroke = [];
+      _wrongStrokes++;
+      _strokeErrors.add({
+        'stroke': expectedIndex,
+        'error': match.errorCode ?? 'off_path',
+      });
+      _feedbackMessage = errorMessage;
+      _feedbackIsError = true;
+      _hintStrokeIndex = expectedIndex;
     });
+    _hintController.forward(from: 0);
+  }
+
+  Future<void> _recordCompletedAttempt({
+    required String hanzi,
+    required WritingMode mode,
+    required int wrongStrokes,
+    required int hintsUsed,
+    required double score,
+    required List<Map<String, dynamic>> strokeErrors,
+  }) async {
+    final startedAt = _attemptStartedAt;
+    final durationMs = startedAt == null
+        ? 0
+        : DateTime.now()
+            .difference(startedAt)
+            .inMilliseconds
+            .clamp(0, 14400000);
+    final durationSec = (durationMs ~/ 1000).clamp(0, 14400);
+    final now = DateTime.now().toUtc();
+    final attemptId = newUuid();
+
+    final progress = ref.read(progressServiceProvider);
+    final outbox = ref.read(outboxProvider);
+    final dbHelper = ref.read(databaseProvider);
+
+    try {
+      await progress.record(
+        LearningEvent(
+          type: LearningEventType.characterWritten,
+          xp: 2,
+          durationSec: durationSec,
+          score: score,
+          refId: hanzi,
+          data: {
+            'mode': mode.name,
+            'wrong_strokes': wrongStrokes,
+            'hints': hintsUsed,
+          },
+        ),
+      );
+    } catch (error) {
+      debugPrint('WritingScreen: không ghi được sự kiện học tập ($error)');
+    }
+
+    try {
+      await outbox.enqueue(
+        OutboxItem(
+          id: attemptId,
+          kind: 'writing_attempt',
+          createdAt: now,
+          payload: {
+            'id': attemptId,
+            'hanzi': hanzi,
+            'mode': mode.name,
+            'wrong_strokes': wrongStrokes,
+            'hints_used': hintsUsed,
+            'score': score,
+            'duration_ms': durationMs,
+            'stroke_errors': strokeErrors,
+            'created_at': now.toIso8601String(),
+          },
+        ),
+      );
+    } catch (error) {
+      debugPrint('WritingScreen: không đưa được writing_attempt vào outbox ($error)');
+    }
+
+    try {
+      final db = await dbHelper.openIfAvailable();
+      if (db != null) {
+        await db.insert(
+          'local_writing_attempts',
+          {
+            'id': attemptId,
+            'hanzi': hanzi,
+            'mode': mode.name,
+            'wrong_strokes': wrongStrokes,
+            'hints_used': hintsUsed,
+            'score': score,
+            'duration_ms': durationMs,
+            'stroke_errors':
+                strokeErrors.isEmpty ? null : jsonEncode(strokeErrors),
+            'created_at': now.toIso8601String(),
+          },
+          conflictAlgorithm: sqflite.ConflictAlgorithm.replace,
+        );
+      }
+    } catch (error) {
+      debugPrint('WritingScreen: không lưu được local_writing_attempts ($error)');
+    }
   }
 
   void _undoLastStroke() {
@@ -201,22 +409,36 @@ class _WritingScreenState extends ConsumerState<WritingScreen>
       _userStrokes.removeLast();
       _hintStrokeIndex = null;
       _hintController.reset();
+      _feedbackMessage = null;
+      _feedbackIsError = false;
+      _completedScore = null;
     });
   }
 
   void _clearAllStrokes() {
-    if (_userStrokes.isEmpty && _hintStrokeIndex == null) return;
+    if (_userStrokes.isEmpty &&
+        _hintStrokeIndex == null &&
+        _wrongStrokes == 0 &&
+        _feedbackMessage == null &&
+        _completedScore == null) {
+      return;
+    }
     setState(() {
       _clearDrawingState();
     });
   }
 
   void _showNextStrokeHint(HanziStrokes? strokes) {
-    if (strokes == null || strokes.strokeCount == 0) return;
+    if (strokes == null ||
+        strokes.strokeCount == 0 ||
+        _completedScore != null) {
+      return;
+    }
     final nextIndex = _userStrokes.length < strokes.strokeCount
         ? _userStrokes.length
         : 0;
     setState(() {
+      _hintsUsed++;
       _hintStrokeIndex = nextIndex;
     });
     _hintController.forward(from: 0);
@@ -369,42 +591,84 @@ class _WritingScreenState extends ConsumerState<WritingScreen>
                               ).value;
                               return SizedBox.square(
                                 dimension: maxSide,
-                                child: HanziWritingCanvas(
-                                  hanziStrokes: strokes,
-                                  mode: _mode,
-                                  gridStyle: _gridStyle,
-                                  playbackProgress: progress,
-                                  userStrokes: _userStrokes,
-                                  activeStroke: _activeStroke,
-                                  hintStrokeIndex: _hintStrokeIndex,
-                                  hintProgress:
-                                      _hintStrokeIndex == null ? 0.0 : hintCurve,
-                                  onStrokeStart: _handleStrokeStart,
-                                  onStrokeUpdate: _handleStrokeUpdate,
-                                  onStrokeEnd: _handleStrokeEnd,
+                                child: Stack(
+                                  fit: StackFit.expand,
+                                  children: [
+                                    HanziWritingCanvas(
+                                      hanziStrokes: strokes,
+                                      mode: _mode,
+                                      gridStyle: _gridStyle,
+                                      playbackProgress: progress,
+                                      userStrokes: _userStrokes,
+                                      activeStroke: _activeStroke,
+                                      hintStrokeIndex: _hintStrokeIndex,
+                                      hintProgress: _hintStrokeIndex == null
+                                          ? 0.0
+                                          : hintCurve,
+                                      onStrokeStart: (pt) =>
+                                          _handleStrokeStart(pt, strokes),
+                                      onStrokeUpdate: _handleStrokeUpdate,
+                                      onStrokeEnd: () =>
+                                          _handleStrokeEnd(strokes, selected),
+                                    ),
+                                    if (_feedbackMessage != null &&
+                                        _completedScore == null)
+                                      Positioned(
+                                        left: 12,
+                                        right: 12,
+                                        bottom: 12,
+                                        child: IgnorePointer(
+                                          child: Center(
+                                            child: _StrokeFeedbackBanner(
+                                              key: const Key('writing-feedback'),
+                                              message: _feedbackMessage!,
+                                              isError: _feedbackIsError,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                  ],
                                 ),
                               );
                             },
                           );
                         }
 
-                        final controls = _WritingControlsBar(
-                          mode: _mode,
-                          hasStrokes: strokes != null && strokes.strokeCount > 0,
-                          canUndo: _userStrokes.isNotEmpty,
-                          isPlaying: _playbackController.isAnimating,
-                          onPlayPause: strokes == null
-                              ? null
-                              : () => _togglePlayPause(strokes.strokeCount),
-                          onReplay: strokes == null
-                              ? null
-                              : () => _replayPlayback(strokes.strokeCount),
-                          onStartTrace: () =>
-                              _setMode(WritingMode.trace, strokes),
-                          onUndo: _undoLastStroke,
-                          onClear: _clearAllStrokes,
-                          onHint: () => _showNextStrokeHint(strokes),
-                        );
+                        final Widget controls =
+                            _mode != WritingMode.watch &&
+                                _completedScore != null
+                            ? _WritingCompletionBar(
+                                score: _completedScore!,
+                                wrongStrokes: _wrongStrokes,
+                                hintsUsed: _hintsUsed,
+                                onRetry: _clearAllStrokes,
+                                onNext: () => _selectNextCharacter(
+                                  stripCharacters,
+                                  selected,
+                                ),
+                              )
+                            : _WritingControlsBar(
+                                mode: _mode,
+                                hasStrokes:
+                                    strokes != null && strokes.strokeCount > 0,
+                                canUndo: _userStrokes.isNotEmpty,
+                                isPlaying: _playbackController.isAnimating,
+                                onPlayPause: strokes == null
+                                    ? null
+                                    : () => _togglePlayPause(
+                                        strokes.strokeCount,
+                                      ),
+                                onReplay: strokes == null
+                                    ? null
+                                    : () => _replayPlayback(
+                                        strokes.strokeCount,
+                                      ),
+                                onStartTrace: () =>
+                                    _setMode(WritingMode.trace, strokes),
+                                onUndo: _undoLastStroke,
+                                onClear: _clearAllStrokes,
+                                onHint: () => _showNextStrokeHint(strokes),
+                              );
 
                         if (compact) {
                           return SingleChildScrollView(
@@ -992,6 +1256,163 @@ class _WritingMessageView extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _StrokeFeedbackBanner extends StatelessWidget {
+  final String message;
+  final bool isError;
+
+  const _StrokeFeedbackBanner({
+    super.key,
+    required this.message,
+    required this.isError,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final bg = isError
+        ? scheme.errorContainer.withValues(alpha: 0.92)
+        : scheme.tertiaryContainer.withValues(alpha: 0.92);
+    final fg = isError ? scheme.onErrorContainer : scheme.onTertiaryContainer;
+
+    return GlassSurface(
+      thick: true,
+      shadowScale: 0.5,
+      borderRadius: BorderRadius.circular(100),
+      tint: bg,
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            isError ? Icons.warning_amber_rounded : Icons.check_circle_outline,
+            size: 16,
+            color: fg,
+          ),
+          const SizedBox(width: 6),
+          Flexible(
+            child: Text(
+              message,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.labelMedium?.copyWith(
+                color: fg,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _WritingCompletionBar extends StatelessWidget {
+  final double score;
+  final int wrongStrokes;
+  final int hintsUsed;
+  final VoidCallback onRetry;
+  final VoidCallback onNext;
+
+  const _WritingCompletionBar({
+    required this.score,
+    required this.wrongStrokes,
+    required this.hintsUsed,
+    required this.onRetry,
+    required this.onNext,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final roundedScore = score.round();
+
+    return GlassCard(
+      key: const Key('writing-completion-card'),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      tint: scheme.tertiary.withValues(alpha: 0.14),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            children: [
+              Icon(
+                Icons.check_circle_rounded,
+                color: scheme.tertiary,
+                size: 22,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      'Hoàn thành!',
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        color: scheme.onSurface,
+                      ),
+                    ),
+                    Text(
+                      'Sai: $wrongStrokes · Gợi ý: $hintsUsed',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              GlassSurface(
+                shadow: false,
+                borderRadius: BorderRadius.circular(100),
+                tint: scheme.primary.withValues(alpha: 0.16),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 6,
+                ),
+                child: Text(
+                  '$roundedScore/100 điểm',
+                  key: const Key('writing-score'),
+                  style: theme.textTheme.labelLarge?.copyWith(
+                    color: scheme.primary,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                child: GlassButton(
+                  key: const Key('writing-retry'),
+                  label: 'Viết lại',
+                  icon: Icons.replay_rounded,
+                  expand: true,
+                  onPressed: onRetry,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: GlassButton(
+                  key: const Key('writing-next-char'),
+                  label: 'Chữ tiếp theo',
+                  icon: Icons.arrow_forward_rounded,
+                  prominent: true,
+                  expand: true,
+                  onPressed: onNext,
+                ),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }
