@@ -209,7 +209,8 @@ def test_seed_creates_progress_for_every_path_node(db_session):
 
     assert len(progress_by_node) == len(nodes) == 32
     assert progress_by_node[nodes[0].id].status == "completed"
-    assert progress_by_node[nodes[1].id].status == "in_progress"
+    # demo_events emits a passing lesson_completed event for lessons[1], promoting nodes[1]
+    assert progress_by_node[nodes[1].id].status == "completed"
     assert all(progress_by_node[node.id].status == "locked" for node in nodes[2:])
 
 

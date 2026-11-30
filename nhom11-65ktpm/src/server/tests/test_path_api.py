@@ -323,7 +323,8 @@ def test_complete_stage_test_unlocks_next_stage_and_awards_xp_once(
     me_after_first = client.get("/api/me", headers=auth_headers)
     assert me_after_first.status_code == 200
     xp_after_first = me_after_first.json()["xp_total"]
-    assert xp_after_first == 50
+    # lesson_completed on n1 (+20 XP) + first pass of stage_test n_test (+50 XP)
+    assert xp_after_first == 70
 
     # Làm lại đạt điểm cao hơn: cập nhật best_score nhưng không cộng XP lần 2.
     retry_res = client.post(
