@@ -9,6 +9,8 @@ import '../../../../core/contracts/pronunciation_scorer.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/glass.dart';
+import '../../../notifications/notification_scheduler_logic.dart';
+import '../../../notifications/notification_service.dart';
 
 class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key});
@@ -19,6 +21,56 @@ class SettingsScreen extends ConsumerStatefulWidget {
 
 class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   bool _loggingOut = false;
+
+  Future<void> _toggleDailyReminder(bool enabled) async {
+    final ok = await ref
+        .read(notificationSettingsProvider.notifier)
+        .setDailyReminderEnabled(enabled);
+    if (!mounted) return;
+    if (!ok) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Vui lòng cấp quyền thông báo trong cài đặt thiết bị để bật nhắc học.'),
+        ),
+      );
+    }
+  }
+
+  Future<void> _toggleStreakWarning(bool enabled) async {
+    final ok = await ref
+        .read(notificationSettingsProvider.notifier)
+        .setStreakWarningEnabled(enabled);
+    if (!mounted) return;
+    if (!ok) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Vui lòng cấp quyền thông báo trong cài đặt thiết bị để bật cảnh báo Streak.'),
+        ),
+      );
+    }
+  }
+
+  Future<void> _pickReminderTime(String currentReminderTime) async {
+    final parsed = parseReminderTime(currentReminderTime);
+    final picked = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay(hour: parsed.hour, minute: parsed.minute),
+    );
+    if (picked == null || !mounted) return;
+    final formatted =
+        '${picked.hour.toString().padLeft(2, '0')}:${picked.minute.toString().padLeft(2, '0')}';
+    await ref.read(notificationSettingsProvider.notifier).setReminderTime(formatted);
+
+    final user = ref.read(currentUserProvider).asData?.value;
+    if (user != null) {
+      try {
+        await ref.read(authRepositoryProvider).updateProfile(reminderTime: formatted);
+        ref.invalidate(currentUserProvider);
+      } catch (_) {
+        // Nếu offline vẫn giữ giờ nhắc đã lưu trên máy.
+      }
+    }
+  }
 
   Future<void> _logout() async {
     if (_loggingOut) return;
@@ -40,6 +92,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scoringMode = ref.watch(scoringModeProvider);
+    final notifSettings = ref.watch(notificationSettingsProvider);
     final user = ref.watch(currentUserProvider).asData?.value;
 
     return GlassScaffold(
@@ -140,11 +193,68 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               const SizedBox(height: 24),
               EntranceAnimation(
                 index: 4,
-                child: Text('Giới Thiệu', style: theme.textTheme.titleLarge),
+                child: Text('Thông Báo Nhắc Học', style: theme.textTheme.titleLarge),
               ),
               const SizedBox(height: 10),
               EntranceAnimation(
                 index: 5,
+                child: GlassCard(
+                  thick: true,
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      _NotificationToggleRow(
+                        icon: CupertinoIcons.bell,
+                        color: AppColors.clay,
+                        title: 'Nhắc Học Hằng Ngày',
+                        subtitle: 'Nhắc lúc ${notifSettings.reminderTime} mỗi ngày',
+                        switchKey: const Key('settings-daily-reminder-switch'),
+                        value: notifSettings.dailyReminderEnabled,
+                        onChanged: _toggleDailyReminder,
+                        trailingAction: Pressable(
+                          key: const Key('settings-reminder-time-btn'),
+                          onTap: () => _pickReminderTime(notifSettings.reminderTime),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                            decoration: ShapeDecoration(
+                              color: theme.colorScheme.primary.withValues(alpha: 0.14),
+                              shape: const StadiumBorder(),
+                            ),
+                            child: Text(
+                              notifSettings.reminderTime,
+                              style: theme.textTheme.labelMedium?.copyWith(
+                                color: theme.colorScheme.primary,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      Divider(height: 1, color: theme.colorScheme.outlineVariant),
+                      const SizedBox(height: 10),
+                      _NotificationToggleRow(
+                        icon: CupertinoIcons.flame,
+                        color: AppColors.warningOrange,
+                        title: 'Cảnh Báo Giữ Streak',
+                        subtitle: 'Nhắc lúc 20:00 nếu hôm nay bạn chưa học bài nào',
+                        switchKey: const Key('settings-streak-warning-switch'),
+                        value: notifSettings.streakWarningEnabled,
+                        onChanged: _toggleStreakWarning,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 24),
+              EntranceAnimation(
+                index: 6,
+                child: Text('Giới Thiệu', style: theme.textTheme.titleLarge),
+              ),
+              const SizedBox(height: 10),
+              EntranceAnimation(
+                index: 7,
                 child: GlassCard(
                   padding: const EdgeInsets.all(18),
                   child: Column(
@@ -247,6 +357,68 @@ class _ScoringModeOption extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+class _NotificationToggleRow extends StatelessWidget {
+  final IconData icon;
+  final Color color;
+  final String title;
+  final String subtitle;
+  final Key switchKey;
+  final bool value;
+  final ValueChanged<bool> onChanged;
+  final Widget? trailingAction;
+
+  const _NotificationToggleRow({
+    required this.icon,
+    required this.color,
+    required this.title,
+    required this.subtitle,
+    required this.switchKey,
+    required this.value,
+    required this.onChanged,
+    this.trailingAction,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Row(
+      children: [
+        CookieIcon(icon: icon, color: color, size: 42, lobes: 9),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Flexible(child: Text(title, style: theme.textTheme.titleSmall)),
+                  if (trailingAction != null) ...[
+                    const SizedBox(width: 8),
+                    trailingAction!,
+                  ],
+                ],
+              ),
+              const SizedBox(height: 2),
+              Text(
+                subtitle,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(width: 8),
+        Switch(
+          key: switchKey,
+          value: value,
+          onChanged: onChanged,
+        ),
+      ],
     );
   }
 }

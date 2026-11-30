@@ -53,6 +53,18 @@ def get_current_user(
 
 CurrentUser = Annotated[User, Depends(get_current_user)]
 
+
+def get_optional_current_user(
+    db: DbSession,
+    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer_scheme)],
+) -> User | None:
+    if credentials is None:
+        return None
+    return get_current_user(db, credentials)
+
+
+OptionalCurrentUser = Annotated[User | None, Depends(get_optional_current_user)]
+
 ModelT = TypeVar("ModelT")
 
 
