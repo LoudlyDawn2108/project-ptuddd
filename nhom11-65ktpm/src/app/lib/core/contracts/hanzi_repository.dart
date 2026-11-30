@@ -3,13 +3,14 @@ import 'dart:ui' show Offset;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../features/writing/data/asset_hanzi_repository.dart';
+import '../config/app_config.dart';
 import 'fake_implementation.dart';
 import 'models/hanzi.dart';
 
 /// Dữ liệu nét chữ Hán. Chủ sở hữu: **Đệ** (#26 vẽ, #27 kiểm tra nét).
 ///
-/// Bản thật gợi ý: đóng gói phần `graphics.txt` của Make Me a Hanzi cho các chữ
-/// trong HSK 1–2 vào assets (hoặc lấy từ bảng `characters` trên server).
+/// Bản thật đọc từ `assets/data/hanzi_strokes.json` (Make Me a Hanzi).
 abstract class HanziRepository {
   /// Null nếu không có dữ liệu cho chữ này.
   Future<HanziStrokes?> strokes(String hanzi);
@@ -18,7 +19,9 @@ abstract class HanziRepository {
   Future<List<String>> available();
 }
 
-final hanziRepositoryProvider = Provider<HanziRepository>((ref) => FakeHanziRepository());
+final hanziRepositoryProvider = Provider<HanziRepository>(
+  (ref) => AppConfig.fakeData ? FakeHanziRepository() : AssetHanziRepository(),
+);
 
 /// Bản giả: 7 chữ đơn giản (一 二 三 十 人 大 口) với nét vẽ tay, cùng hệ toạ độ
 /// Make Me a Hanzi. Nét là dải rộng ~70 đơn vị quanh đường trung tâm.

@@ -2,7 +2,7 @@
 
 from fastapi import APIRouter
 
-from app.api.routes import ai, auth, events, health, lessons, me, path, pronunciation
+from app.api.routes import ai, auth, events, health, lessons, me, path, placement, pronunciation, statistics
 
 api_router = APIRouter()
 api_router.include_router(health.router)
@@ -12,4 +12,6 @@ api_router.include_router(lessons.router)
 api_router.include_router(ai.router)
 api_router.include_router(events.router)
 api_router.include_router(path.router)
+api_router.include_router(placement.router)
 api_router.include_router(pronunciation.router)
+api_router.include_router(statistics.router)

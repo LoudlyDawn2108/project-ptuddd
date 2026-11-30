@@ -227,6 +227,43 @@ void main() {
     expect(firstIds.values.toSet(), hasLength(2));
     expect(reorderedIds, firstIds);
   });
+
+  test('placement_completed unlocks prior lessons for HSK1', () async {
+    final fiveLessons = [
+      for (var i = 1; i <= 5; i++)
+        Lesson(
+          id: i,
+          code: 'hsk1-l0$i',
+          level: 'HSK1',
+          order: i,
+          title: 'Bài $i',
+          words: const [
+            Word(
+              code: 'w1',
+              hanzi: '你',
+              pinyin: 'nǐ',
+              meaningVi: 'bạn',
+              lessonCode: 'hsk1-l01',
+            ),
+          ],
+        ),
+    ];
+    final path = await FakePathRepository(_Lessons(fiveLessons), [
+      LearningEvent(
+        type: LearningEventType.placementCompleted,
+        score: 60,
+        data: {'level': 'HSK1'},
+      ),
+    ]).loadPath();
+    final statuses = path.stages.single.nodes.map((n) => n.status).toList();
+    expect(statuses, [
+      NodeStatus.completed,
+      NodeStatus.completed,
+      NodeStatus.completed,
+      NodeStatus.available,
+      NodeStatus.locked,
+    ]);
+  });
 }
 
 class _Lessons implements LessonRepository {
