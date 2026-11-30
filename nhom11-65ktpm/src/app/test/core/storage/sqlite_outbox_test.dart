@@ -39,14 +39,26 @@ void main() {
         storage: storage,
         client: MockClient((request) async {
           sent.add(request);
-          final events = jsonDecode(request.body)['events'] as List;
+          final body = jsonDecode(request.body) as Map<String, dynamic>;
+          if (request.url.path.endsWith('/events')) {
+            final events = body['events'] as List;
+            return http.Response(
+              jsonEncode({
+                'accepted': events.length,
+                'duplicates': 0,
+                'xp_total': events.length,
+                'current_streak': 1,
+                'longest_streak': 1,
+              }),
+              200,
+            );
+          }
+          final items = body['items'] as List;
           return http.Response(
             jsonEncode({
-              'accepted': events.length,
-              'duplicates': 0,
-              'xp_total': events.length,
-              'current_streak': 1,
-              'longest_streak': 1,
+              'accepted': items.length,
+              'updated': 0,
+              'synced_at': DateTime.now().toUtc().toIso8601String(),
             }),
             200,
           );
@@ -113,7 +125,7 @@ void main() {
       expect(payload['repetitions'], 2);
     });
 
-    test('event được gửi lên API theo lô và xoá sau khi thành công', () async {
+    test('event được gửi lên API theo lô ≤ 200 và xoá sau khi thành công', () async {
       final outbox = SQLiteOutbox(databaseHelper, api);
       addTearDown(outbox.dispose);
 
@@ -142,35 +154,180 @@ void main() {
       expect(await outbox.pendingCount(), 0);
     });
 
-    test('chưa đăng nhập thì giữ lại item trong hàng đợi', () async {
+    test('chưa đăng nhập thì giữ lại item trong hàng đợi không báo lỗi', () async {
       final outbox = SQLiteOutbox(databaseHelper, api);
       addTearDown(outbox.dispose);
 
       await outbox.enqueue(
         OutboxItem(kind: 'event', payload: {'id': 'event-3'}),
       );
-      await outbox.flush();
-
-      expect(sent, isEmpty);
-      expect(await outbox.pendingCount(), 1);
-    });
-
-    test('kind khác event vẫn được giữ lại cho #25', () async {
-      await storage.saveToken('token');
-      final outbox = SQLiteOutbox(databaseHelper, api);
-      addTearDown(outbox.dispose);
-
       await outbox.enqueue(
-        OutboxItem(kind: 'writing_attempt', payload: {'id': 'writing-1'}),
-      );
-      await outbox.enqueue(
-        OutboxItem(kind: 'srs_card', payload: {'id': 'card-1'}),
+        OutboxItem(kind: 'srs_card', payload: {'id': 'card-3'}),
       );
       await outbox.flush();
 
       expect(sent, isEmpty);
       expect(await outbox.pendingCount(), 2);
     });
+
+    test(
+      'gom nhóm theo kind: event tới /events; srs_card, writing_attempt, pronunciation_attempt tới /sync/push',
+      () async {
+        final outbox = SQLiteOutbox(databaseHelper, api);
+        addTearDown(outbox.dispose);
+
+        await outbox.enqueue(
+          OutboxItem(
+            id: 'ev-1',
+            kind: 'event',
+            payload: {'id': 'ev-1', 'type': 'study_session'},
+          ),
+        );
+        await outbox.enqueue(
+          OutboxItem(
+            id: 'srs-1',
+            kind: 'srs_card',
+            payload: {'word_key': 'hsk1-greetings-01/ni-hao'},
+          ),
+        );
+        await outbox.enqueue(
+          OutboxItem(
+            id: 'srs-2',
+            kind: 'srs_card',
+            payload: {'word_key': 'hsk1-greetings-01/xiexie'},
+          ),
+        );
+        await outbox.enqueue(
+          OutboxItem(
+            id: 'w-1',
+            kind: 'writing_attempt',
+            payload: {'hanzi': '好', 'mode': 'free', 'score': 90},
+          ),
+        );
+        await outbox.enqueue(
+          OutboxItem(
+            id: 'p-1',
+            kind: 'pronunciation_attempt',
+            payload: {
+              'reference_text': '你好',
+              'mode': 'offline',
+              'overall_score': 88,
+            },
+          ),
+        );
+
+        await storage.saveToken('token');
+        await outbox.flush();
+
+        expect(await outbox.pendingCount(), 0);
+        expect(sent, hasLength(4));
+        expect(sent[0].url.path, '/api/events');
+        expect((jsonDecode(sent[0].body)['events'] as List), hasLength(1));
+
+        final syncRequests = sent.skip(1).toList();
+        expect(
+          syncRequests.every((req) => req.url.path == '/api/sync/push'),
+          isTrue,
+        );
+        final byKind = <String, List<dynamic>>{};
+        for (final req in syncRequests) {
+          final items = jsonDecode(req.body)['items'] as List;
+          final kind = (items.first as Map)['kind'] as String;
+          byKind[kind] = items;
+        }
+        expect(byKind['srs_card'], hasLength(2));
+        expect(byKind['writing_attempt'], hasLength(1));
+        expect(byKind['pronunciation_attempt'], hasLength(1));
+      },
+    );
+
+    test('defaultBackoff tăng theo cấp số nhân 2s, 4s, 8s... tối đa 5 phút', () {
+      expect(SQLiteOutbox.defaultBackoff(1), const Duration(seconds: 2));
+      expect(SQLiteOutbox.defaultBackoff(2), const Duration(seconds: 4));
+      expect(SQLiteOutbox.defaultBackoff(3), const Duration(seconds: 8));
+      expect(SQLiteOutbox.defaultBackoff(4), const Duration(seconds: 16));
+      expect(SQLiteOutbox.defaultBackoff(8), const Duration(seconds: 256));
+      expect(SQLiteOutbox.defaultBackoff(9), const Duration(minutes: 5));
+      expect(SQLiteOutbox.defaultBackoff(20), const Duration(minutes: 5));
+    });
+
+    test(
+      'retry backoff tránh gọi API liên tục khi lỗi và cho phép cấu hình backoffCalculator',
+      () async {
+        await storage.saveToken('token');
+        var now = DateTime.utc(2026, 11, 30, 8, 0, 0);
+        var fail = true;
+        var calls = 0;
+
+        final flakeyApi = ApiClient(
+          baseUrl: 'http://x/api',
+          storage: storage,
+          client: MockClient((request) async {
+            calls++;
+            if (fail) {
+              return http.Response(jsonEncode({'detail': 'err'}), 500);
+            }
+            return http.Response(
+              jsonEncode({
+                'accepted': 1,
+                'updated': 0,
+                'synced_at': now.toIso8601String(),
+              }),
+              200,
+            );
+          }),
+        );
+
+        final backoffCalls = <int>[];
+        final outbox = SQLiteOutbox(
+          databaseHelper,
+          flakeyApi,
+          clock: () => now,
+          backoffCalculator: (attempts) {
+            backoffCalls.add(attempts);
+            return Duration(seconds: attempts * 5);
+          },
+        );
+        addTearDown(outbox.dispose);
+
+        await outbox.enqueue(
+          OutboxItem(
+            id: 'w-retry',
+            kind: 'writing_attempt',
+            payload: {'hanzi': '你', 'mode': 'trace', 'score': 85},
+          ),
+        );
+        await outbox.flush();
+
+        expect(calls, 1);
+        expect(backoffCalls, [1]);
+        expect(outbox.nextRetryAtFor('w-retry'), now.add(const Duration(seconds: 5)));
+
+        // Gọi flush ngay lập tức khi chưa hết thời gian backoff -> không gọi API.
+        now = now.add(const Duration(seconds: 3));
+        await outbox.flush();
+        expect(calls, 1);
+
+        // Hết 5s -> thử lại (lần 2 vẫn lỗi, backoff tăng lên 10s).
+        now = now.add(const Duration(seconds: 2));
+        await outbox.flush();
+        expect(calls, 2);
+        expect(backoffCalls, [1, 2]);
+        expect(outbox.nextRetryAtFor('w-retry'), now.add(const Duration(seconds: 10)));
+
+        // Gọi trước 10s -> bị bỏ qua.
+        now = now.add(const Duration(seconds: 9));
+        await outbox.flush();
+        expect(calls, 2);
+
+        // Đủ 10s và server ổn định -> gửi thành công và xoá khỏi hàng đợi.
+        fail = false;
+        now = now.add(const Duration(seconds: 1));
+        await outbox.flush();
+        expect(calls, 3);
+        expect(await outbox.pendingCount(), 0);
+      },
+    );
 
     test('API thất bại thì giữ dữ liệu và tăng attempts', () async {
       await storage.saveToken('token');

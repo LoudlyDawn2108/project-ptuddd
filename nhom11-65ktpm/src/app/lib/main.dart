@@ -30,11 +30,12 @@ Future<void> main() async {
   );
 }
 
-class ChaiLishApp extends StatelessWidget {
+class ChaiLishApp extends ConsumerWidget {
   const ChaiLishApp({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    ref.watch(syncServiceProvider);
     return MaterialApp.router(
       title: 'ChaiLish',
       debugShowCheckedModeBanner: false,
