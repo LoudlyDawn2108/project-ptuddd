@@ -156,12 +156,9 @@ void main() {
         client: MockClient((_) async => throw StateError('must not call')),
       );
       final repo = PlacementRepository(api, storage);
-      final questions = await repo.loadQuestions();
-      final eval = PlacementEvaluator.evaluate(questions, {});
 
       final res = await repo.submitResult(
         answers: {},
-        evaluation: eval,
         durationSec: 30,
         eventId: '00000000-0000-4000-8000-000000000001',
       );
@@ -203,13 +200,9 @@ void main() {
       );
       final repo = PlacementRepository(api, storage);
       final questions = await repo.loadQuestions();
-      final eval = PlacementEvaluator.evaluate(questions, {
-        for (final q in questions.take(9)) q.id: q.correctIndex,
-      });
 
       final res = await repo.submitResult(
         answers: {for (final q in questions.take(9)) q.id: q.correctIndex},
-        evaluation: eval,
         durationSec: 65,
         eventId: '00000000-0000-4000-8000-000000000002',
       );

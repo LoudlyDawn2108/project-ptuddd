@@ -348,57 +348,62 @@ class _PlacementQuizBodyState extends ConsumerState<_PlacementQuizBody> {
   }
 
   Future<void> _finish() async {
-    setState(() {
-      _submitting = true;
-    });
-    final evaluation = PlacementEvaluator.evaluate(widget.questions, _answers);
-    final durationSec = DateTime.now().difference(_startedAt).inSeconds;
-    final eventId = newUuid();
+  setState(() {
+    _submitting = true;
+  });
 
-    try {
-      await ref.read(progressServiceProvider).record(
-        LearningEvent(
-          id: eventId,
-          type: LearningEventType.placementCompleted,
-          xp: 0,
+  final evaluation =
+      PlacementEvaluator.evaluate(widget.questions, _answers);
+  final durationSec = DateTime.now().difference(_startedAt).inSeconds;
+  final eventId = newUuid();
+
+  PlacementSubmitResponse? serverResult;
+
+  try {
+    serverResult = await ref
+        .read(placementRepositoryProvider)
+        .submitResult(
+          answers: Map<String, int>.unmodifiable(_answers),
           durationSec: durationSec,
-          score: evaluation.scorePercent,
-          data: {
-            'level': evaluation.assignedLevel,
-            'breakdown': evaluation.toBreakdownJson(),
-          },
-        ),
+          eventId: eventId,
+        );
+  } catch (e) {
+    debugPrint('Không đồng bộ được kết quả kiểm tra đầu vào: $e');
+  }
+
+  if (serverResult != null) {
+    try {
+      await ref.read(progressServiceProvider).addAll(
+        [
+          LearningEvent(
+            id: eventId,
+            type: LearningEventType.placementCompleted,
+            xp: 0,
+            durationSec: durationSec,
+            score: serverResult.score,
+            data: {
+              'level': serverResult.assignedLevel,
+            },
+          ),
+        ],
+        sync: false,
       );
     } catch (e) {
-      debugPrint('Không ghi được sự kiện placement_completed: $e');
+      debugPrint('Không lưu được kết quả placement cục bộ: $e');
     }
 
-    PlacementSubmitResponse? serverResult;
-    try {
-      serverResult = await ref
-          .read(placementRepositoryProvider)
-          .submitResult(
-            answers: Map<String, int>.unmodifiable(_answers),
-            evaluation: evaluation,
-            durationSec: durationSec,
-            eventId: eventId,
-          );
-    } catch (e) {
-      debugPrint('Không đồng bộ được kết quả kiểm tra đầu vào: $e');
-    }
-
-    if (serverResult != null) {
-      ref.invalidate(currentUserProvider);
-      ref.invalidate(pathRepositoryProvider);
-    }
-
-    if (!mounted) return;
-    setState(() {
-      _submitting = false;
-      _evaluation = evaluation;
-      _serverResult = serverResult;
-    });
+    ref.invalidate(currentUserProvider);
+    ref.invalidate(pathRepositoryProvider);
   }
+
+  if (!mounted) return;
+
+  setState(() {
+    _submitting = false;
+    _evaluation = evaluation;
+    _serverResult = serverResult;
+  });
+}
 
   void _restart() {
     ref.read(ttsServiceProvider).stop();
