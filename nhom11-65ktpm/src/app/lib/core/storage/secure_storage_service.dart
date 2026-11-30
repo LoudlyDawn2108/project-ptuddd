@@ -35,6 +35,14 @@ class SecureStorageService {
     return await _storage.read(key: AppConstants.userIdKey);
   }
 
+  Future<String?> readString(String key) async {
+    return await _storage.read(key: key);
+  }
+
+  Future<void> writeString(String key, String value) async {
+    await _storage.write(key: key, value: value);
+  }
+
   Future<void> clearAuth() async {
     await _storage.delete(key: AppConstants.tokenKey);
     await _storage.delete(key: AppConstants.refreshTokenKey);

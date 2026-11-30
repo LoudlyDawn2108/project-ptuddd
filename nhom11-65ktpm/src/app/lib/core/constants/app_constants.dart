@@ -13,6 +13,7 @@ class AppConstants {
   static const String refreshTokenKey = 'chailish_refresh_token';
   static const String userIdKey = 'chailish_user_id';
   static const String userEmailKey = 'chailish_user_email';
+  static const String seenBadgesKey = 'chailish_seen_badges';
 
   // Route names
   static const String homeRoute = '/';
@@ -29,5 +30,6 @@ class AppConstants {
   static const String flashcardRoute = '/flashcard';
   static const String aiChatRoute = '/ai-chat';
   static const String statisticsRoute = '/statistics';
+  static const String badgesRoute = '/badges';
   static const String devMenuRoute = '/dev';
 }
