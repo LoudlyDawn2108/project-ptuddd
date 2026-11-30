@@ -17,10 +17,17 @@ final dailyPlanProvider = FutureProvider<DailyPlanData>((ref) async {
 
   // Đọc độc lập từng nguồn: nguồn nào lỗi thì ẩn/fallback phần đó, không làm hỏng Trang chủ.
   PathNode? nextPathNode;
+  String? nextStageLevel;
   var pathAvailable = true;
   try {
     final pathMap = await ref.watch(pathRepositoryProvider).loadPath();
     nextPathNode = pathMap.nextNode();
+    for (final stage in pathMap.stages) {
+      if (stage.nodes.any((n) => n.id == nextPathNode?.id)) {
+        nextStageLevel = stage.level;
+        break;
+      }
+    }
   } catch (_) {
     pathAvailable = false;
   }
@@ -33,6 +40,7 @@ final dailyPlanProvider = FutureProvider<DailyPlanData>((ref) async {
     events: events,
     now: now,
     nextNode: nextPathNode,
+    nextNodeStageLevel: nextStageLevel,
     pathAvailable: pathAvailable,
     dueCardsCount: dueCount,
   );

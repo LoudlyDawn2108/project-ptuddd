@@ -47,21 +47,26 @@ class DailyPlanNextNode {
   final int? lessonId;
   final int xpReward;
 
+  /// Trình độ của chặng chứa node (HSK1/HSK2). Bài kiểm tra chặng cần biết để lấy đúng đề.
+  final String? stageLevel;
+
   const DailyPlanNextNode({
     required this.id,
     required this.title,
     this.nodeType = 'lesson',
     this.lessonId,
     this.xpReward = 20,
+    this.stageLevel,
   });
 
-  factory DailyPlanNextNode.fromPathNode(PathNode node) {
+  factory DailyPlanNextNode.fromPathNode(PathNode node, {String? stageLevel}) {
     return DailyPlanNextNode(
       id: node.id,
       title: node.title,
       nodeType: node.lessonId == null ? 'stage_test' : 'lesson',
       lessonId: node.lessonId,
       xpReward: node.xpReward,
+      stageLevel: stageLevel,
     );
   }
 
@@ -72,6 +77,7 @@ class DailyPlanNextNode {
       nodeType: json['node_type'] as String? ?? 'lesson',
       lessonId: (json['lesson_id'] as num?)?.toInt(),
       xpReward: (json['xp_reward'] as num?)?.toInt() ?? 20,
+      stageLevel: json['stage_level'] as String?,
     );
   }
 }
@@ -113,6 +119,7 @@ class DailyPlanData {
     required List<LearningEvent> events,
     required DateTime now,
     PathNode? nextNode,
+    String? nextNodeStageLevel,
     bool pathAvailable = true,
     int? dueCardsCount,
   }) {
@@ -133,7 +140,9 @@ class DailyPlanData {
       minutesToday: summary.minutesOn(now),
       dailyGoalMinutes: goal,
       placementDone: (user?.placementDone ?? false) || hasLocalPlacement,
-      nextNode: nextNode == null ? null : DailyPlanNextNode.fromPathNode(nextNode),
+      nextNode: nextNode == null
+          ? null
+          : DailyPlanNextNode.fromPathNode(nextNode, stageLevel: nextNodeStageLevel),
       dueCardsCount: dueCardsCount,
       weakHanzi: extractWeakHanzi(events),
       pathAvailable: pathAvailable,

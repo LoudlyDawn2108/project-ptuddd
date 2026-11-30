@@ -9,6 +9,8 @@ class DailyPlanNextNodeOut(BaseModel):
     node_type: str
     lesson_id: int | None = None
     xp_reward: int = Field(default=20, ge=0)
+    # Trình độ của chặng chứa node (HSK1/HSK2): bài kiểm tra chặng cần biết để lấy đúng đề.
+    stage_level: str | None = None
 
 
 class DailyPlanOut(BaseModel):

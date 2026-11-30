@@ -17,6 +17,8 @@ router = APIRouter(prefix="/daily-plan", tags=["home"])
 
 _WEAK_HANZI_THRESHOLD = 70.0
 _MAX_WEAK_HANZI = 6
+# Chỉ xét các lần luyện viết gần đây: không quét toàn bộ lịch sử ở mỗi lần mở Trang chủ.
+_RECENT_WRITING_EVENTS = 300
 
 
 @router.get(
@@ -67,6 +69,7 @@ def read_daily_plan(user: CurrentUser, db: DbSession) -> DailyPlanOut:
                         node_type=node.node_type,
                         lesson_id=node.lesson_id,
                         xp_reward=node.xp_reward,
+                        stage_level=stage.level,
                     )
                     break
             if next_node_out is not None:
@@ -83,6 +86,7 @@ def read_daily_plan(user: CurrentUser, db: DbSession) -> DailyPlanOut:
             LearningEvent.score.is_not(None),
         )
         .order_by(LearningEvent.occurred_at.desc(), LearningEvent.id.desc())
+        .limit(_RECENT_WRITING_EVENTS)
     ).all()
     seen_hanzi: set[str] = set()
     weak_hanzi: list[str] = []

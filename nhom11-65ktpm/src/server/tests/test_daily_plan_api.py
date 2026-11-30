@@ -201,4 +201,5 @@ def test_daily_plan_returns_streak_due_cards_next_node_and_weak_hanzi(
     assert body["next_node"]["id"] == node2.id
     assert body["next_node"]["title"] == lesson2.title
     assert body["next_node"]["lesson_id"] == lesson2.id
+    assert body["next_node"]["stage_level"] == "HSK1"
     assert body["weak_hanzi"] == ["好", "口"]

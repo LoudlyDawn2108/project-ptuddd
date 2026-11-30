@@ -87,8 +87,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       context.push('${AppConstants.lessonsRoute}/${node.lessonId}');
       return;
     }
+    // Lấy trình độ theo chặng chứa node (giống Bản đồ lộ trình), không cố định HSK1.
+    final level = Uri.encodeQueryComponent(node.stageLevel ?? 'HSK1');
     context.push(
-      '/stage-quiz/${node.id}?level=HSK1&title=${Uri.encodeComponent(node.title)}',
+      '/stage-quiz/${node.id}?level=$level&title=${Uri.encodeComponent(node.title)}',
     );
   }
 
@@ -105,7 +107,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       now: now,
       dueCardsCount: dueAsync.asData?.value,
     );
-    final plan = ref.watch(dailyPlanProvider).asData?.value ?? fallbackPlan;
+    final planAsync = ref.watch(dailyPlanProvider);
+    final plan = planAsync.asData?.value ?? fallbackPlan;
 
     return GlassScaffold(
       appBar: GlassAppBar(
@@ -171,7 +174,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   goalProgress: plan.goalProgress,
                 ),
               ),
-              if (!plan.placementDone) ...[
+              // Chỉ hiện khi đã có kế hoạch thật: lúc đang tải, fallback chưa biết người dùng
+              // đã làm bài đầu vào chưa nên banner sẽ nháy lên rồi biến mất.
+              if (planAsync.hasValue && !plan.placementDone) ...[
                 const SizedBox(height: 14),
                 EntranceAnimation(
                   index: 2,

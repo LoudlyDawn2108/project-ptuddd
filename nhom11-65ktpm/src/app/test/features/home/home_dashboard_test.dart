@@ -90,6 +90,19 @@ void main() {
 
       expect(extractWeakHanzi(events), ['好', '口']);
     });
+
+    test('DailyPlanNextNode.fromApiJson đọc stage_level của chặng', () {
+      final node = DailyPlanNextNode.fromApiJson({
+        'id': 9,
+        'title': 'Kiểm tra chặng HSK 2',
+        'node_type': 'stage_test',
+        'lesson_id': null,
+        'xp_reward': 50,
+        'stage_level': 'HSK2',
+      });
+      expect(node.stageLevel, 'HSK2');
+      expect(node.lessonId, isNull);
+    });
   });
 
   group('HomeScreen Dashboard UI', () {
@@ -210,6 +223,66 @@ void main() {
 
       expect(navigated, ['/writing?hanzi=%E5%A5%BD']);
       expect(find.text('WRITING:好'), findsOneWidget);
+    });
+
+    testWidgets('bài kiểm tra chặng HSK2 mở stage-quiz với level=HSK2, không cố định HSK1', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(1200, 2600);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+
+      const pathMap = PathMap(
+        stages: [
+          PathStage(
+            id: 2,
+            title: 'HSK 2',
+            order: 2,
+            level: 'HSK2',
+            nodes: [
+              PathNode(id: 205, title: 'Kiểm tra chặng HSK 2', order: 5, status: NodeStatus.available),
+            ],
+          ),
+        ],
+        nextNodeId: 205,
+        totalNodes: 1,
+        completedNodes: 0,
+      );
+      final navigated = <String>[];
+      final router = GoRouter(
+        initialLocation: AppConstants.homeRoute,
+        routes: [
+          GoRoute(path: AppConstants.homeRoute, builder: (_, _) => const HomeScreen()),
+          GoRoute(
+            path: AppConstants.stageQuizRoute,
+            builder: (_, state) {
+              navigated.add(state.uri.toString());
+              return const Scaffold(body: Text('STAGE_QUIZ'));
+            },
+          ),
+        ],
+      );
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            homeClockProvider.overrideWithValue(() => DateTime(2026, 11, 30, 9)),
+            currentUserProvider.overrideWith((ref) async => null),
+            learningEventsProvider.overrideWith((ref) => Stream.value(const <LearningEvent>[])),
+            pathRepositoryProvider.overrideWithValue(_FakePathRepo(map: pathMap)),
+            srsDueCountProvider.overrideWith((ref) => Stream.value(0)),
+          ],
+          child: MaterialApp.router(theme: AppTheme.lightTheme, routerConfig: router),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Kiểm tra chặng HSK 2'));
+      await tester.pumpAndSettle();
+
+      expect(navigated, hasLength(1));
+      expect(Uri.parse(navigated.single).queryParameters['level'], 'HSK2');
+      expect(find.text('STAGE_QUIZ'), findsOneWidget);
     });
 
     testWidgets('khi đã đăng nhập gọi GET /daily-plan và ẩn banner đầu vào nếu placement_done = true', (
