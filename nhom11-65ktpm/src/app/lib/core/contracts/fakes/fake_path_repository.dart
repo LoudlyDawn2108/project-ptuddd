@@ -19,6 +19,9 @@ class FakePathRepository with FakeImplementation implements PathRepository {
   final List<LearningEvent> _events;
 
   static const _levelOrder = ['PINYIN', 'HSK1', 'HSK2'];
+  static const _stageTestLevels = {'HSK1', 'HSK2'};
+  static const _stageTestTitle = 'Kiểm tra cuối chặng';
+  static const _stageTestXpReward = 50;
   static const _levelTitles = {
     'PINYIN': 'Ngữ âm Pinyin',
     'HSK1': 'HSK 1',
@@ -79,16 +82,30 @@ class FakePathRepository with FakeImplementation implements PathRepository {
       });
 
     final stages = <PathStage>[];
-    final nodeIdByLessonCode = <String, int>{};
+    final nodeIdByCode = <String, int>{};
+    final stageTestNodeIdByLevel = <String, int>{};
     final legacyNodeCodeById = <int, String>{};
     final stableNodeIds = _stableNodeIds(lessons.map((lesson) => lesson.code));
+    final usedNodeIds = stableNodeIds.values.toSet();
+    final allNodeIds = Set<int>.of(usedNodeIds);
+
+    int allocateStageTestId(String code) {
+      var id = _stableNodeId(code);
+      while (!usedNodeIds.add(id)) {
+        id = (id + 1) & 0x7fffffff;
+        if (id == 0) id = 1;
+      }
+      allNodeIds.add(id);
+      return id;
+    }
+
     var legacyNodeId = 1;
     for (var i = 0; i < levels.length; i++) {
       final level = levels[i];
       final nodes = <PathNode>[];
       for (final lesson in byLevel[level]!) {
         final nodeId = stableNodeIds[lesson.code]!;
-        nodeIdByLessonCode[lesson.code] = nodeId;
+        nodeIdByCode[lesson.code] = nodeId;
         legacyNodeCodeById[legacyNodeId++] = lesson.code;
         nodes.add(
           PathNode(
@@ -97,6 +114,23 @@ class FakePathRepository with FakeImplementation implements PathRepository {
             order: lesson.order,
             lessonId: lesson.id,
             lessonCode: lesson.code,
+          ),
+        );
+      }
+      if (_stageTestLevels.contains(level) &&
+          nodes.every((node) => node.lessonId != null)) {
+        final stageTestCode = 'stage-test-${level.toLowerCase()}';
+        final stageTestId = allocateStageTestId(stageTestCode);
+        stageTestNodeIdByLevel[level] = stageTestId;
+        nodeIdByCode[stageTestCode] = stageTestId;
+        nodes.add(
+          PathNode(
+            id: stageTestId,
+            title: _stageTestTitle,
+            order: (nodes.isEmpty ? 0 : nodes.last.order) + 1,
+            lessonId: null,
+            lessonCode: null,
+            xpReward: _stageTestXpReward,
           ),
         );
       }
@@ -113,19 +147,27 @@ class FakePathRepository with FakeImplementation implements PathRepository {
 
     return buildPathMap(
       stages,
-      _bestScores(nodeIdByLessonCode, legacyNodeCodeById, lessons),
+      _bestScores(
+        nodeIdByCode: nodeIdByCode,
+        stageTestNodeIdByLevel: stageTestNodeIdByLevel,
+        allNodeIds: allNodeIds,
+        legacyNodeCodeById: legacyNodeCodeById,
+        lessons: lessons,
+      ),
     );
   }
 
   /// Tiến độ bài học được nhận diện bằng mã nội dung, không dùng serverId.
-  Map<int, double> _bestScores(
-    Map<String, int> nodeIdByLessonCode,
-    Map<int, String> legacyNodeCodeById,
-    List<Lesson> lessons,
-  ) {
+  Map<int, double> _bestScores({
+    required Map<String, int> nodeIdByCode,
+    required Map<String, int> stageTestNodeIdByLevel,
+    required Set<int> allNodeIds,
+    required Map<int, String> legacyNodeCodeById,
+    required List<Lesson> lessons,
+  }) {
     final best = <int, double>{
       for (final lesson in lessons)
-        if (lesson.words.isEmpty) nodeIdByLessonCode[lesson.code]!: kPassScore,
+        if (lesson.words.isEmpty) nodeIdByCode[lesson.code]!: kPassScore,
     };
 
     void keepMax(int nodeId, double score) {
@@ -151,7 +193,7 @@ class FakePathRepository with FakeImplementation implements PathRepository {
             });
           final pinyinLessons = ordered.where((l) => l.level == 'PINYIN');
           for (final l in pinyinLessons) {
-            final id = nodeIdByLessonCode[l.code];
+            final id = nodeIdByCode[l.code];
             if (id != null) keepMax(id, kPassScore);
           }
           final hsk1Lessons = ordered.where((l) => l.level == 'HSK1').toList();
@@ -159,8 +201,14 @@ class FakePathRepository with FakeImplementation implements PathRepository {
               ? hsk1Lessons.length
               : (hsk1Lessons.length > 3 ? 3 : (hsk1Lessons.length > 1 ? hsk1Lessons.length - 1 : 0));
           for (var i = 0; i < unlockHsk1Count; i++) {
-            final id = nodeIdByLessonCode[hsk1Lessons[i].code];
+            final id = nodeIdByCode[hsk1Lessons[i].code];
             if (id != null) keepMax(id, kPassScore);
+          }
+          if (assigned == 'HSK2') {
+            final hsk1StageTestId = stageTestNodeIdByLevel['HSK1'];
+            if (hsk1StageTestId != null) {
+              keepMax(hsk1StageTestId, kPassScore);
+            }
           }
         }
         continue;
@@ -170,11 +218,11 @@ class FakePathRepository with FakeImplementation implements PathRepository {
       if (score == null || ref == null) continue;
       switch (e.type) {
         case LearningEventType.lessonCompleted:
-          final id = nodeIdByLessonCode[ref];
+          final id = nodeIdByCode[ref];
           if (id != null) keepMax(id, score);
           break;
         case LearningEventType.quizCompleted:
-          final nodeId = nodeIdByLessonCode[ref];
+          final nodeId = nodeIdByCode[ref];
           if (nodeId != null) {
             keepMax(nodeId, score);
             break;
@@ -185,10 +233,8 @@ class FakePathRepository with FakeImplementation implements PathRepository {
           if (legacyId != null) {
             final legacyCode = legacyNodeCodeById[legacyId];
             final resolvedId = legacyCode == null
-                ? (nodeIdByLessonCode.values.contains(legacyId)
-                      ? legacyId
-                      : null)
-                : nodeIdByLessonCode[legacyCode];
+                ? (allNodeIds.contains(legacyId) ? legacyId : null)
+                : nodeIdByCode[legacyCode];
             if (resolvedId != null) keepMax(resolvedId, score);
           }
         default:

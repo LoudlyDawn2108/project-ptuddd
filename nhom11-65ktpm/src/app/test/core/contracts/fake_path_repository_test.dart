@@ -99,9 +99,13 @@ void main() {
     expect(local.stages.single.nodes.map((node) => node.lessonCode), [
       'hsk1-greetings-01',
       'hsk1-family-01',
+      null,
     ]);
-    expect(remote.stages.single.nodes.first.status, NodeStatus.completed);
-    expect(remote.stages.single.nodes.last.status, NodeStatus.available);
+    expect(remote.stages.single.nodes[0].status, NodeStatus.completed);
+    expect(remote.stages.single.nodes[1].status, NodeStatus.available);
+    expect(remote.stages.single.nodes.last.status, NodeStatus.locked);
+    expect(remote.stages.single.nodes.last.title, 'Kiểm tra cuối chặng');
+    expect(remote.stages.single.nodes.last.xpReward, 50);
   });
 
   test(
@@ -113,7 +117,7 @@ void main() {
       ).loadPath();
       final initialIds = {
         for (final node in initial.stages.single.nodes)
-          node.lessonCode!: node.id,
+          if (node.lessonCode != null) node.lessonCode!: node.id,
       };
       final changedLessons = [
         const Lesson(
@@ -217,11 +221,12 @@ void main() {
       const [],
     ).loadPath();
     final firstIds = {
-      for (final node in first.stages.single.nodes) node.lessonCode!: node.id,
+      for (final node in first.stages.single.nodes)
+        if (node.lessonCode != null) node.lessonCode!: node.id,
     };
     final reorderedIds = {
       for (final node in reordered.stages.single.nodes)
-        node.lessonCode!: node.id,
+        if (node.lessonCode != null) node.lessonCode!: node.id,
     };
 
     expect(firstIds.values.toSet(), hasLength(2));
@@ -262,7 +267,155 @@ void main() {
       NodeStatus.completed,
       NodeStatus.available,
       NodeStatus.locked,
+      NodeStatus.locked,
     ]);
+  });
+
+  test('HSK1 and HSK2 stages include stage_test node while PINYIN does not', () async {
+    const multiLevelLessons = [
+      Lesson(
+        id: 1,
+        code: 'pinyin-tones-01',
+        level: 'PINYIN',
+        order: 1,
+        title: 'Thanh điệu',
+        words: [
+          Word(
+            code: 'ma',
+            hanzi: '妈',
+            pinyin: 'mā',
+            meaningVi: 'mẹ',
+            lessonCode: 'pinyin-tones-01',
+          ),
+        ],
+      ),
+      Lesson(
+        id: 2,
+        code: 'hsk1-greetings-01',
+        level: 'HSK1',
+        order: 1,
+        title: 'Chào hỏi',
+        words: [
+          Word(
+            code: 'ni-hao',
+            hanzi: '你好',
+            pinyin: 'nǐ hǎo',
+            meaningVi: 'xin chào',
+            lessonCode: 'hsk1-greetings-01',
+          ),
+        ],
+      ),
+      Lesson(
+        id: 3,
+        code: 'hsk2-family-01',
+        level: 'HSK2',
+        order: 1,
+        title: 'Gia đình HSK2',
+        words: [
+          Word(
+            code: 'ba-ba',
+            hanzi: '爸爸',
+            pinyin: 'bàba',
+            meaningVi: 'bố',
+            lessonCode: 'hsk2-family-01',
+          ),
+        ],
+      ),
+    ];
+
+    final initial = await FakePathRepository(
+      _Lessons(multiLevelLessons),
+      const [],
+    ).loadPath();
+
+    expect(initial.stages.map((s) => s.level), ['PINYIN', 'HSK1', 'HSK2']);
+    expect(initial.stages[0].nodes, hasLength(1));
+    expect(initial.stages[1].nodes, hasLength(2));
+    expect(initial.stages[1].nodes.last.lessonId, isNull);
+    expect(initial.stages[1].nodes.last.title, 'Kiểm tra cuối chặng');
+    expect(initial.stages[1].nodes.last.xpReward, 50);
+    expect(initial.stages[2].nodes, hasLength(2));
+    expect(initial.stages[2].nodes.last.lessonId, isNull);
+    expect(initial.stages[2].nodes.last.title, 'Kiểm tra cuối chặng');
+    expect(initial.stages[2].nodes.last.xpReward, 50);
+
+    final hsk1StageTestId = initial.stages[1].nodes.last.id;
+    final afterHsk1StageTest = await FakePathRepository(
+      _Lessons(multiLevelLessons),
+      [
+        LearningEvent(
+          type: LearningEventType.lessonCompleted,
+          refId: 'pinyin-tones-01',
+          score: 90,
+        ),
+        LearningEvent(
+          type: LearningEventType.lessonCompleted,
+          refId: 'hsk1-greetings-01',
+          score: 88,
+        ),
+        LearningEvent(
+          type: LearningEventType.quizCompleted,
+          refId: '$hsk1StageTestId',
+          score: 80,
+        ),
+      ],
+    ).loadPath();
+
+    expect(afterHsk1StageTest.stages[1].nodes.last.status, NodeStatus.completed);
+    expect(afterHsk1StageTest.stages[2].nodes.first.status, NodeStatus.available);
+    expect(afterHsk1StageTest.nextNodeId, afterHsk1StageTest.stages[2].nodes.first.id);
+  });
+
+  test('placement_completed HSK2 unlocks HSK1 stage_test and opens HSK2', () async {
+    const multiLevelLessons = [
+      Lesson(
+        id: 1,
+        code: 'hsk1-greetings-01',
+        level: 'HSK1',
+        order: 1,
+        title: 'Chào hỏi',
+        words: [
+          Word(
+            code: 'ni-hao',
+            hanzi: '你好',
+            pinyin: 'nǐ hǎo',
+            meaningVi: 'xin chào',
+            lessonCode: 'hsk1-greetings-01',
+          ),
+        ],
+      ),
+      Lesson(
+        id: 2,
+        code: 'hsk2-family-01',
+        level: 'HSK2',
+        order: 1,
+        title: 'Gia đình HSK2',
+        words: [
+          Word(
+            code: 'ba-ba',
+            hanzi: '爸爸',
+            pinyin: 'bàba',
+            meaningVi: 'bố',
+            lessonCode: 'hsk2-family-01',
+          ),
+        ],
+      ),
+    ];
+
+    final path = await FakePathRepository(
+      _Lessons(multiLevelLessons),
+      [
+        LearningEvent(
+          type: LearningEventType.placementCompleted,
+          score: 85,
+          data: {'level': 'HSK2'},
+        ),
+      ],
+    ).loadPath();
+
+    expect(path.stages[0].nodes.every((n) => n.status == NodeStatus.completed), isTrue);
+    expect(path.stages[1].nodes.first.status, NodeStatus.available);
+    expect(path.stages[1].nodes.last.status, NodeStatus.locked);
   });
 }
 

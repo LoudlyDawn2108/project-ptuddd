@@ -8,7 +8,7 @@
 
 Dữ liệu tạo ra:
 - Các khóa học và bài học được nạp, kiểm định từ `data/lessons/<cấp>/lesson-*.json`.
-- Lộ trình HSK1 gồm các bài HSK1 và bài kiểm tra cuối chặng.
+- Lộ trình HSK1 (`hsk1-stage-1`) và HSK2 (`hsk2-stage-2`) gồm các bài học theo chặng và bài kiểm tra cuối chặng.
 - Tài khoản demo (xem DEMO_USERS) kèm tiến độ lộ trình, thẻ flashcard đến hạn hôm nay
   và 30 ngày sự kiện học tập giả (`learning_events`), từ đó tự tính thống kê ngày,
   streak và XP như dữ liệu thật.
@@ -59,12 +59,19 @@ def seed_content(db: Session, *, prune_lessons: bool = False) -> list[Lesson]:
     return load_content(db, prune_lessons=prune_lessons)
 
 
+SHARED_STAGE_CODES = ("hsk1-stage-1", "hsk2-stage-2")
+
+
 def reset_demo_state(db: Session) -> None:
     """Remove demo-owned data and its shared path only when no other user depends on it."""
     demo_emails = [spec["email"] for spec in DEMO_USERS]
-    stage = db.scalar(select(PathStage).where(PathStage.code == "hsk1-stage-1"))
-    if stage is not None:
-        node_ids = select(PathNode.id).where(PathNode.stage_id == stage.id)
+    stages = list(
+        db.scalars(select(PathStage).where(PathStage.code.in_(SHARED_STAGE_CODES)))
+    )
+    if stages:
+        node_ids = select(PathNode.id).where(
+            PathNode.stage_id.in_([stage.id for stage in stages])
+        )
         has_other_user_progress = db.scalar(
             select(func.count())
             .select_from(UserPathProgress)
@@ -77,43 +84,86 @@ def reset_demo_state(db: Session) -> None:
         if has_other_user_progress:
             raise ValueError(
                 "Không thể --reset lộ trình demo vì người dùng khác còn tiến độ trên "
-                "chặng HSK1; không xóa dữ liệu lộ trình dùng chung."
+                "lộ trình học; không xóa dữ liệu lộ trình dùng chung."
             )
 
     db.execute(delete(User).where(User.email.in_(demo_emails)))
-    if stage is not None:
+    for stage in stages:
         db.delete(stage)
     db.flush()
 
 
-def seed_path(db: Session, lessons: list[Lesson]) -> list[PathNode]:
-    lessons = [lesson for lesson in lessons if lesson.course.code == "HSK1"]
-    stage = db.scalar(select(PathStage).where(PathStage.code == "hsk1-stage-1"))
+def _seed_stage(
+    db: Session,
+    *,
+    code: str,
+    order_index: int,
+    title: str,
+    description: str,
+    level: str,
+    stage_lessons: list[Lesson],
+) -> list[PathNode]:
+    stage = db.scalar(select(PathStage).where(PathStage.code == code))
     if stage is None:
-        stage = PathStage(code="hsk1-stage-1")
+        stage = PathStage(code=code)
         db.add(stage)
-    stage.order_index = 1
-    stage.title = "HSK 1 - Khởi động"
-    stage.description = "Các bài học HSK1 theo chủ đề và bài kiểm tra cuối chặng."
-    stage.level = "HSK1"
+    stage.order_index = order_index
+    stage.title = title
+    stage.description = description
+    stage.level = level
     stage.pass_score = 70
     db.flush()
 
-    wanted = [(i + 1, "lesson", lesson.title, lesson.id) for i, lesson in enumerate(lessons)]
-    wanted.append((len(lessons) + 1, "stage_test", "Kiểm tra cuối chặng", None))
+    ordered_lessons = sorted(
+        stage_lessons,
+        key=lambda lesson: (lesson.order_index, lesson.code),
+    )
+    wanted = [
+        (i + 1, "lesson", lesson.title, lesson.id)
+        for i, lesson in enumerate(ordered_lessons)
+    ]
+    wanted.append((len(ordered_lessons) + 1, "stage_test", "Kiểm tra cuối chặng", None))
     by_order = {n.order_index: n for n in stage.nodes}
     nodes: list[PathNode] = []
-    for order, node_type, title, lesson_id in wanted:
+    for order, node_type, node_title, lesson_id in wanted:
         node = by_order.get(order)
         if node is None:
             node = PathNode(order_index=order)
             stage.nodes.append(node)
         node.node_type = node_type
-        node.title = title
+        node.title = node_title
         node.lesson_id = lesson_id
         node.xp_reward = 50 if node_type == "stage_test" else 20
         nodes.append(node)
     db.flush()
+    return nodes
+
+
+def seed_path(db: Session, lessons: list[Lesson]) -> list[PathNode]:
+    hsk1_lessons = [lesson for lesson in lessons if lesson.course.code == "HSK1"]
+    nodes = _seed_stage(
+        db,
+        code="hsk1-stage-1",
+        order_index=1,
+        title="HSK 1 - Khởi động",
+        description="Các bài học HSK1 theo chủ đề và bài kiểm tra cuối chặng.",
+        level="HSK1",
+        stage_lessons=hsk1_lessons,
+    )
+
+    hsk2_lessons = [lesson for lesson in lessons if lesson.course.code == "HSK2"]
+    if hsk2_lessons:
+        nodes.extend(
+            _seed_stage(
+                db,
+                code="hsk2-stage-2",
+                order_index=2,
+                title="HSK 2 - Nâng cao",
+                description="Các bài học HSK2 theo chủ đề và bài kiểm tra cuối chặng.",
+                level="HSK2",
+                stage_lessons=hsk2_lessons,
+            )
+        )
     return nodes
 
 
@@ -253,7 +303,7 @@ def main(argv: list[str] | None = None) -> int:
             print("Đã nạp dữ liệu mẫu:")
             for lesson in lessons:
                 print(f"  - Bài id={lesson.id} [{lesson.code}] {lesson.title}: {len(lesson.words)} từ")
-            print(f"  - Lộ trình: {len(nodes)} mục trong chặng 'HSK 1 - Khởi động'")
+            print(f"  - Lộ trình: {len(nodes)} mục trong các chặng HSK 1 & HSK 2")
             print("Tài khoản demo (mật khẩu chung: Demo12345):")
             for spec in DEMO_USERS:
                 note = "mới tạo" if spec["email"] in created else "đã có, giữ nguyên (dùng --reset để tạo lại)"

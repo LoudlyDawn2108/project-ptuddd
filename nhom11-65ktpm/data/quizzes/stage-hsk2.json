@@ -1,0 +1,203 @@
+{
+  "schemaVersion": 1,
+  "questions": [
+    {
+      "id": "stage-hsk2-01",
+      "type": "listen_choice",
+      "level": "HSK2",
+      "promptVi": "Nghe câu sau và chọn nghĩa tiếng Việt đúng:",
+      "hanzi": null,
+      "pinyin": null,
+      "ttsText": "我已经做完作业了。",
+      "options": [
+        "Tôi đã làm xong bài tập rồi.",
+        "Tôi chuẩn bị bắt đầu ôn tập.",
+        "Tôi vẫn chưa đến phòng học.",
+        "Tôi quên mang sách giáo khoa rồi."
+      ],
+      "correctIndex": 0,
+      "explanationVi": "已经…了 diễn tả hành động đã xảy ra, 完 là bổ ngữ kết quả: 我已经做完作业了 (Tôi đã làm xong bài tập rồi)."
+    },
+    {
+      "id": "stage-hsk2-02",
+      "type": "hanzi_pinyin",
+      "level": "HSK2",
+      "promptVi": "Chọn phiên âm Pinyin đúng của từ sau:",
+      "hanzi": "图书馆",
+      "pinyin": null,
+      "ttsText": null,
+      "options": [
+        "túshūguǎn",
+        "jiàoshì",
+        "bīnguǎn",
+        "chāoshì"
+      ],
+      "correctIndex": 0,
+      "explanationVi": "图书馆 đọc là túshūguǎn (thư viện); 教室 là jiàoshì (phòng học); 宾馆 là bīnguǎn (khách sạn)."
+    },
+    {
+      "id": "stage-hsk2-03",
+      "type": "read_tf",
+      "level": "HSK2",
+      "promptVi": "Câu sau có nghĩa là 'Món này hơi mặn một chút.' — Đúng hay Sai?",
+      "hanzi": "这个菜有一点儿咸。",
+      "pinyin": "Zhège cài yǒu yìdiǎnr xián.",
+      "ttsText": null,
+      "options": [
+        "Đúng",
+        "Sai"
+      ],
+      "correctIndex": 0,
+      "explanationVi": "Đúng. Cấu trúc 有一点儿 + tính từ diễn tả mức độ hơi/một chút (thường với cảm nhận chưa ưng ý): 有一点儿咸 (hơi mặn)."
+    },
+    {
+      "id": "stage-hsk2-04",
+      "type": "fill_blank",
+      "level": "HSK2",
+      "promptVi": "Chọn liên từ phù hợp để hoàn thành câu nhượng bộ:",
+      "hanzi": "虽然今天很冷，____我还是想去公园。",
+      "pinyin": "Suīrán jīntiān hěn lěng, ____ wǒ háishi xiǎng qù gōngyuán.",
+      "ttsText": null,
+      "options": [
+        "但是",
+        "因为",
+        "所以",
+        "如果"
+      ],
+      "correctIndex": 0,
+      "explanationVi": "Cặp liên từ nhượng bộ cố định: 虽然…, 但是… (Tuy rằng…, nhưng…)."
+    },
+    {
+      "id": "stage-hsk2-05",
+      "type": "listen_choice",
+      "level": "HSK2",
+      "promptVi": "Nghe và chọn ý nghĩa đúng của câu:",
+      "hanzi": null,
+      "pinyin": null,
+      "ttsText": "我家离学校不远。",
+      "options": [
+        "Nhà tôi cách trường học không xa.",
+        "Nhà tôi ở đối diện siêu thị.",
+        "Tôi đi tàu điện ngầm đến sân bay.",
+        "Trường học ở giữa ngân hàng và chợ."
+      ],
+      "correctIndex": 0,
+      "explanationVi": "Cấu trúc A 离 B (不)远 dùng để nói khoảng cách: 我家离学校不远 (Nhà tôi cách trường không xa)."
+    },
+    {
+      "id": "stage-hsk2-06",
+      "type": "hanzi_pinyin",
+      "level": "HSK2",
+      "promptVi": "Chọn phiên âm Pinyin đúng cho từ chỉ tình trạng sức khỏe sau:",
+      "hanzi": "感冒",
+      "pinyin": null,
+      "ttsText": null,
+      "options": [
+        "gǎnmào",
+        "fāshāo",
+        "nánshòu",
+        "bìngrén"
+      ],
+      "correctIndex": 0,
+      "explanationVi": "感冒 (gǎnmào) nghĩa là 'cảm lạnh'; 发烧 (fāshāo) là 'bị sốt'; 难受 (nánshòu) là 'khó chịu'."
+    },
+    {
+      "id": "stage-hsk2-07",
+      "type": "read_tf",
+      "level": "HSK2",
+      "promptVi": "Câu sau mang ý khuyên 'Đừng lo lắng/sốt ruột, xe vẫn chưa đến.' — Đúng hay Sai?",
+      "hanzi": "别着急，车还没来。",
+      "pinyin": "Bié zháojí, chē hái méi lái.",
+      "ttsText": null,
+      "options": [
+        "Đúng",
+        "Sai"
+      ],
+      "correctIndex": 0,
+      "explanationVi": "Đúng. Phó từ 别 + động từ/tính từ dùng để khuyên ngăn 'đừng...': 别着急 (Đừng sốt ruột)."
+    },
+    {
+      "id": "stage-hsk2-08",
+      "type": "fill_blank",
+      "level": "HSK2",
+      "promptVi": "Chọn liên từ thích hợp để nối quan hệ nguyên nhân – kết quả:",
+      "hanzi": "因为我很累，____想早点儿休息。",
+      "pinyin": "Yīnwèi wǒ hěn lèi, ____ xiǎng zǎodiǎnr xiūxi.",
+      "ttsText": null,
+      "options": [
+        "所以",
+        "虽然",
+        "但是",
+        "然后"
+      ],
+      "correctIndex": 0,
+      "explanationVi": "Cặp liên từ nguyên nhân – kết quả: 因为…, 所以… (Bởi vì…, cho nên…)."
+    },
+    {
+      "id": "stage-hsk2-09",
+      "type": "listen_choice",
+      "level": "HSK2",
+      "promptVi": "Nghe và chọn lời nhắc tương ứng:",
+      "hanzi": null,
+      "pinyin": null,
+      "ttsText": "请带好你的护照。",
+      "options": [
+        "Xin hãy mang theo cẩn thận hộ chiếu của bạn.",
+        "Xin hãy đưa thực đơn cho nhân viên phục vụ.",
+        "Xin hãy viết từ mới vào vở.",
+        "Xin hãy xem bản đồ tàu điện ngầm."
+      ],
+      "correctIndex": 0,
+      "explanationVi": "带好 (dài hǎo) dùng bổ ngữ kết quả 好 biểu thị làm xong/chuẩn bị chu đáo; 护照 (hùzhào) là 'hộ chiếu'."
+    },
+    {
+      "id": "stage-hsk2-10",
+      "type": "hanzi_pinyin",
+      "level": "HSK2",
+      "promptVi": "Chọn phiên âm Pinyin đúng của từ sau:",
+      "hanzi": "西瓜",
+      "pinyin": null,
+      "ttsText": null,
+      "options": [
+        "xīguā",
+        "xiāngjiāo",
+        "miànbāo",
+        "niúnǎi"
+      ],
+      "correctIndex": 0,
+      "explanationVi": "西瓜 (xīguā) nghĩa là 'dưa hấu'; 香蕉 (xiāngjiāo) là 'chuối'; 面包 (miànbāo) là 'bánh mì'."
+    },
+    {
+      "id": "stage-hsk2-11",
+      "type": "read_tf",
+      "level": "HSK2",
+      "promptVi": "Câu sau có nghĩa là 'Chúng tôi đi du lịch từ Thượng Hải đến Bắc Kinh.' — Đúng hay Sai?",
+      "hanzi": "我们从北京到上海旅行。",
+      "pinyin": "Wǒmen cóng Běijīng dào Shànghǎi lǚxíng.",
+      "ttsText": null,
+      "options": [
+        "Đúng",
+        "Sai"
+      ],
+      "correctIndex": 1,
+      "explanationVi": "Sai. Cấu trúc 从 A 到 B nghĩa là 'từ A đến B', nên đây là đi từ Bắc Kinh (北京) đến Thượng Hải (上海)."
+    },
+    {
+      "id": "stage-hsk2-12",
+      "type": "fill_blank",
+      "level": "HSK2",
+      "promptVi": "Chọn phó từ phù hợp điền vào chỗ trống trong câu điều kiện:",
+      "hanzi": "如果明天是晴天，我们____去公园。",
+      "pinyin": "Rúguǒ míngtiān shì qíngtiān, wǒmen ____ qù gōngyuán.",
+      "ttsText": null,
+      "options": [
+        "就",
+        "虽然",
+        "已经",
+        "别"
+      ],
+      "correctIndex": 0,
+      "explanationVi": "Cấu trúc câu điều kiện: 如果 + điều kiện, (就) + kết quả (Nếu ngày mai trời nắng thì chúng ta đi công viên)."
+    }
+  ]
+}

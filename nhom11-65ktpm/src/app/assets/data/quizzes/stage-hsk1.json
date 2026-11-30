@@ -1,0 +1,203 @@
+{
+  "schemaVersion": 1,
+  "questions": [
+    {
+      "id": "stage-hsk1-01",
+      "type": "listen_choice",
+      "level": "HSK1",
+      "promptVi": "Nghe câu sau và chọn nghĩa tiếng Việt đúng:",
+      "hanzi": null,
+      "pinyin": null,
+      "ttsText": "你好，我是学生。",
+      "options": [
+        "Xin chào, tôi là học sinh.",
+        "Xin chào, tôi là bác sĩ.",
+        "Tạm biệt, tôi đi trường học.",
+        "Cảm ơn, tôi rất khỏe."
+      ],
+      "correctIndex": 0,
+      "explanationVi": "你好 (nǐ hǎo: xin chào), 我是学生 (wǒ shì xuésheng: tôi là học sinh)."
+    },
+    {
+      "id": "stage-hsk1-02",
+      "type": "hanzi_pinyin",
+      "level": "HSK1",
+      "promptVi": "Chọn phiên âm Pinyin đúng cho từ sau:",
+      "hanzi": "医院",
+      "pinyin": null,
+      "ttsText": null,
+      "options": [
+        "yīyuàn",
+        "yīshēng",
+        "xuéxiào",
+        "shāngdiàn"
+      ],
+      "correctIndex": 0,
+      "explanationVi": "医院 đọc là yīyuàn (bệnh viện); 医生 là yīshēng (bác sĩ)."
+    },
+    {
+      "id": "stage-hsk1-03",
+      "type": "read_tf",
+      "level": "HSK1",
+      "promptVi": "Câu sau có nghĩa là 'Năm nay tôi hai mươi tuổi.' — Đúng hay Sai?",
+      "hanzi": "我今年二十岁。",
+      "pinyin": "Wǒ jīnnián èrshí suì.",
+      "ttsText": null,
+      "options": [
+        "Đúng",
+        "Sai"
+      ],
+      "correctIndex": 0,
+      "explanationVi": "Đúng. Mẫu câu Chủ ngữ + 今年 + số + 岁 dùng để nói tuổi năm nay."
+    },
+    {
+      "id": "stage-hsk1-04",
+      "type": "fill_blank",
+      "level": "HSK1",
+      "promptVi": "Chọn từ thích hợp điền vào chỗ trống:",
+      "hanzi": "我有一个____。",
+      "pinyin": "Wǒ yǒu yí gè ____.",
+      "ttsText": null,
+      "options": [
+        "妹妹",
+        "学校",
+        "米饭",
+        "天气"
+      ],
+      "correctIndex": 0,
+      "explanationVi": "Mẫu câu S + 有 + số + 个 + người thân: 我有一个妹妹 (Tôi có một em gái)."
+    },
+    {
+      "id": "stage-hsk1-05",
+      "type": "listen_choice",
+      "level": "HSK1",
+      "promptVi": "Nghe câu hỏi và chọn nội dung tương ứng:",
+      "hanzi": null,
+      "pinyin": null,
+      "ttsText": "现在几点？",
+      "options": [
+        "Bây giờ là mấy giờ?",
+        "Hôm nay thời tiết thế nào?",
+        "Cái này bao nhiêu tiền?",
+        "Bạn tên là gì?"
+      ],
+      "correctIndex": 0,
+      "explanationVi": "现在 (xiànzài: bây giờ) + 几点 (jǐ diǎn: mấy giờ) dùng để hỏi giờ hiện tại."
+    },
+    {
+      "id": "stage-hsk1-06",
+      "type": "hanzi_pinyin",
+      "level": "HSK1",
+      "promptVi": "Chọn phiên âm Pinyin đúng của từ chỉ phương tiện sau:",
+      "hanzi": "出租车",
+      "pinyin": null,
+      "ttsText": null,
+      "options": [
+        "chūzūchē",
+        "huǒchē",
+        "fēijī",
+        "jīchǎng"
+      ],
+      "correctIndex": 0,
+      "explanationVi": "出租车 (chūzūchē) là xe taxi; 火车 (huǒchē) là tàu hỏa; 飞机 (fēijī) là máy bay."
+    },
+    {
+      "id": "stage-hsk1-07",
+      "type": "read_tf",
+      "level": "HSK1",
+      "promptVi": "Câu sau có nghĩa là 'Quyển sách ở trên cái bàn.' — Đúng hay Sai?",
+      "hanzi": "书在桌子下面。",
+      "pinyin": "Shū zài zhuōzi xiàmiàn.",
+      "ttsText": null,
+      "options": [
+        "Đúng",
+        "Sai"
+      ],
+      "correctIndex": 1,
+      "explanationVi": "Sai. 下面 (xiàmiàn) nghĩa là 'phía dưới', không phải 'trên' (上面 / 上)."
+    },
+    {
+      "id": "stage-hsk1-08",
+      "type": "fill_blank",
+      "level": "HSK1",
+      "promptVi": "Chọn động từ thích hợp điền vào chỗ trống:",
+      "hanzi": "我在学校____汉语。",
+      "pinyin": "Wǒ zài xuéxiào ____ Hànyǔ.",
+      "ttsText": null,
+      "options": [
+        "学习",
+        "下雨",
+        "便宜",
+        "水果"
+      ],
+      "correctIndex": 0,
+      "explanationVi": "Cấu trúc Chủ ngữ + 在 + địa điểm + động từ: 我在学校学习汉语 (Tôi học tiếng Trung ở trường)."
+    },
+    {
+      "id": "stage-hsk1-09",
+      "type": "listen_choice",
+      "level": "HSK1",
+      "promptVi": "Nghe và chọn đáp án đúng với câu vừa nghe:",
+      "hanzi": null,
+      "pinyin": null,
+      "ttsText": "我想喝茶。",
+      "options": [
+        "Tôi muốn uống trà.",
+        "Tôi thích ăn táo.",
+        "Tôi không uống cà phê.",
+        "Tôi đang ăn cơm."
+      ],
+      "correctIndex": 0,
+      "explanationVi": "想 + động từ diễn tả mong muốn: 我想喝茶 (Wǒ xiǎng hē chá — Tôi muốn uống trà)."
+    },
+    {
+      "id": "stage-hsk1-10",
+      "type": "hanzi_pinyin",
+      "level": "HSK1",
+      "promptVi": "Chọn phiên âm Pinyin đúng của từ sau:",
+      "hanzi": "苹果",
+      "pinyin": null,
+      "ttsText": null,
+      "options": [
+        "píngguǒ",
+        "shuǐguǒ",
+        "mǐfàn",
+        "kāfēi"
+      ],
+      "correctIndex": 0,
+      "explanationVi": "苹果 (píngguǒ) nghĩa là 'quả táo'; 水果 (shuǐguǒ) là 'trái cây'."
+    },
+    {
+      "id": "stage-hsk1-11",
+      "type": "read_tf",
+      "level": "HSK1",
+      "promptVi": "Câu sau dùng trợ động từ 会 để diễn tả kỹ năng 'Tôi biết nói tiếng Trung.' — Đúng hay Sai?",
+      "hanzi": "我会说汉语。",
+      "pinyin": "Wǒ huì shuō Hànyǔ.",
+      "ttsText": null,
+      "options": [
+        "Đúng",
+        "Sai"
+      ],
+      "correctIndex": 0,
+      "explanationVi": "Đúng. 会 + động từ diễn tả khả năng/kỹ năng có được nhờ học tập: 我会说汉语."
+    },
+    {
+      "id": "stage-hsk1-12",
+      "type": "fill_blank",
+      "level": "HSK1",
+      "promptVi": "Chọn từ nghi vấn đúng để hỏi giá tiền:",
+      "hanzi": "这件衣服____钱？",
+      "pinyin": "Zhè jiàn yīfu ____ qián?",
+      "ttsText": null,
+      "options": [
+        "多少",
+        "几口",
+        "哪儿",
+        "什么"
+      ],
+      "correctIndex": 0,
+      "explanationVi": "Mẫu câu hỏi giá tiền: Danh từ + 多少钱？ (Chiếc áo này bao nhiêu tiền?)."
+    }
+  ]
+}
