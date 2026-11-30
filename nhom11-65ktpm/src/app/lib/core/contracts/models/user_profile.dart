@@ -7,6 +7,7 @@ class UserProfile {
   final String? avatarUrl;
   final String level;
   final int dailyGoalMinutes;
+  final String? reminderTime;
   final int xpTotal;
   final bool placementDone;
 
@@ -18,6 +19,7 @@ class UserProfile {
     this.avatarUrl,
     this.level = 'beginner',
     this.dailyGoalMinutes = 15,
+    this.reminderTime,
     this.xpTotal = 0,
     this.placementDone = false,
   });
@@ -32,6 +34,7 @@ class UserProfile {
     avatarUrl: j['avatar_url'] as String?,
     level: j['level'] as String? ?? 'beginner',
     dailyGoalMinutes: j['daily_goal_minutes'] as int? ?? 15,
+    reminderTime: j['reminder_time'] as String?,
     xpTotal: j['xp_total'] as int? ?? 0,
     placementDone: j['placement_done'] as bool? ?? false,
   );

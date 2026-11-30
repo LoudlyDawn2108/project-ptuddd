@@ -42,6 +42,68 @@ class AuthRepository {
     await _storage.clearAuth();
   }
 
+  Future<String> forgotPassword(String email) async {
+    final json = await _api.post(
+      '/auth/forgot-password',
+      body: {'email': email.trim()},
+      requireAuth: false,
+    );
+    return (json as Map<String, dynamic>?)?['message'] as String? ??
+        'Nếu email tồn tại trong hệ thống, mã OTP đã được gửi tới hộp thư của bạn.';
+  }
+
+  Future<String> resetPassword({
+    required String email,
+    required String otp,
+    required String newPassword,
+  }) async {
+    final json = await _api.post(
+      '/auth/reset-password',
+      body: {'email': email.trim(), 'otp': otp.trim(), 'new_password': newPassword},
+      requireAuth: false,
+    );
+    return (json as Map<String, dynamic>?)?['message'] as String? ??
+        'Đặt lại mật khẩu thành công. Vui lòng đăng nhập lại.';
+  }
+
+  Future<UserProfile> updateProfile({
+    String? fullName,
+    String? displayName,
+    bool clearDisplayName = false,
+    String? avatarUrl,
+    bool clearAvatarUrl = false,
+    int? dailyGoalMinutes,
+    String? reminderTime,
+    bool clearReminderTime = false,
+  }) async {
+    final body = <String, dynamic>{};
+    if (fullName != null) {
+      body['full_name'] = fullName.trim();
+    }
+    if (clearDisplayName) {
+      body['display_name'] = null;
+    } else if (displayName != null) {
+      final trimmed = displayName.trim();
+      body['display_name'] = trimmed.isEmpty ? null : trimmed;
+    }
+    if (clearAvatarUrl) {
+      body['avatar_url'] = null;
+    } else if (avatarUrl != null) {
+      final trimmed = avatarUrl.trim();
+      body['avatar_url'] = trimmed.isEmpty ? null : trimmed;
+    }
+    if (dailyGoalMinutes != null) {
+      body['daily_goal_minutes'] = dailyGoalMinutes;
+    }
+    if (clearReminderTime) {
+      body['reminder_time'] = null;
+    } else if (reminderTime != null) {
+      body['reminder_time'] = reminderTime;
+    }
+    final json = await _api.patch('/me', body: body);
+    return UserProfile.fromJson(json as Map<String, dynamic>);
+  }
+
   /// Người dùng của token đang lưu; null nếu chưa đăng nhập / phiên hết hạn.
   Future<UserProfile?> currentUser() async {
     if ((await _storage.getToken()) == null) return null;
