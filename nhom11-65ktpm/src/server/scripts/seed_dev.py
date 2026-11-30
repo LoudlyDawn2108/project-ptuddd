@@ -47,6 +47,28 @@ DEMO_USERS = [
     # Tài khoản mới tinh để test luồng người dùng lần đầu.
     {"email": "new@chailish.dev", "password": "Demo12345", "full_name": "Người dùng mới",
      "display_name": "Newbie", "level": "beginner", "xp_total": 0, "with_progress": False},
+    # Học viên mẫu cho bảng xếp hạng tuần (không tạo SrsCard / PathProgress để giữ sạch dữ liệu học tập).
+    {"email": "leaderboard-01@chailish.dev", "password": "Demo12345", "full_name": "Nguyễn Minh Anh",
+     "display_name": "Minh Anh", "avatar_url": "preset:dragon", "level": "HSK2", "xp_total": 0,
+     "with_progress": False, "leaderboard_weekly_xp": 540},
+    {"email": "leaderboard-02@chailish.dev", "password": "Demo12345", "full_name": "Trần Hoàng Nam",
+     "display_name": "Hoàng Nam", "avatar_url": "preset:panda", "level": "HSK2", "xp_total": 0,
+     "with_progress": False, "leaderboard_weekly_xp": 465},
+    {"email": "leaderboard-03@chailish.dev", "password": "Demo12345", "full_name": "Lê Thảo Vy",
+     "display_name": "Thảo Vy", "avatar_url": "preset:lotus", "level": "HSK1", "xp_total": 0,
+     "with_progress": False, "leaderboard_weekly_xp": 390},
+    {"email": "leaderboard-04@chailish.dev", "password": "Demo12345", "full_name": "Phạm Quốc Bảo",
+     "display_name": "Quốc Bảo", "avatar_url": "preset:tea", "level": "HSK1", "xp_total": 0,
+     "with_progress": False, "leaderboard_weekly_xp": 310},
+    {"email": "leaderboard-05@chailish.dev", "password": "Demo12345", "full_name": "Vũ Khánh Linh",
+     "display_name": "Khánh Linh", "avatar_url": "preset:sky", "level": "HSK1", "xp_total": 0,
+     "with_progress": False, "leaderboard_weekly_xp": 225},
+    {"email": "leaderboard-06@chailish.dev", "password": "Demo12345", "full_name": "Đặng Tuấn Kiệt",
+     "display_name": "Tuấn Kiệt", "avatar_url": "preset:star", "level": "beginner", "xp_total": 0,
+     "with_progress": False, "leaderboard_weekly_xp": 140},
+    {"email": "leaderboard-07@chailish.dev", "password": "Demo12345", "full_name": "Bùi Ngọc Hân",
+     "display_name": "Ngọc Hân", "avatar_url": None, "level": "beginner", "xp_total": 0,
+     "with_progress": False, "leaderboard_weekly_xp": 75},
 ]
 
 def _lesson_specs():
@@ -196,6 +218,40 @@ def demo_events(user_id, lessons: list[Lesson], days: int = 30) -> list[NewEvent
     return events
 
 
+def _leaderboard_demo_events(user: User, lessons: list[Lesson], target_xp: int) -> list[NewEvent]:
+    """Sinh các sự kiện học tập trong 7 ngày gần nhất để tổng XP tuần đạt `target_xp`."""
+    tz = ZoneInfo("Asia/Ho_Chi_Minh")
+    now = datetime.now(tz)
+    today = now.date()
+    lesson_ref = lessons[0].code if lessons else "hsk1-greetings-01"
+    events: list[NewEvent] = []
+    remaining = max(0, target_xp)
+    day_offsets = [0, 1, 2, 3, 4]
+    seq = 0
+    while remaining > 0:
+        back = day_offsets[seq % len(day_offsets)]
+        day = today - timedelta(days=back)
+        clock = datetime.combine(day, datetime.min.time(), tz) + timedelta(hours=18, minutes=(seq * 7) % 60)
+        if back == 0:
+            clock = min(clock, now - timedelta(minutes=15))
+        chunk = min(remaining, 80 if seq % 2 == 0 else 45)
+        remaining -= chunk
+        seq += 1
+        event_type = EventType.QUIZ_COMPLETED if seq % 2 == 1 else EventType.AI_SESSION_FINISHED
+        events.append(
+            NewEvent(
+                id=uuid.uuid5(uuid.NAMESPACE_URL, f"chailish:leaderboard:{user.email}:{seq}"),
+                type=event_type,
+                occurred_at=clock,
+                xp=chunk,
+                duration_sec=300,
+                score=88.0,
+                ref_id=lesson_ref,
+            )
+        )
+    return events
+
+
 def seed_users(db: Session, lessons: list[Lesson], nodes: list[PathNode], reset: bool) -> list[str]:
     created: list[str] = []
     for spec in DEMO_USERS:
@@ -208,13 +264,20 @@ def seed_users(db: Session, lessons: list[Lesson], nodes: list[PathNode], reset:
             continue  # giữ nguyên dữ liệu người dùng đã tạo từ lần chạy trước
         user = User(
             email=spec["email"], password_hash=hash_password(spec["password"]),
-            full_name=spec["full_name"], display_name=spec["display_name"], level=spec["level"],
+            full_name=spec["full_name"], display_name=spec["display_name"],
+            avatar_url=spec.get("avatar_url"), level=spec["level"],
             xp_total=spec["xp_total"], placement_done=spec["with_progress"],
         )
         db.add(user)
         db.flush()
         if spec["with_progress"]:
             _seed_learning_data(db, user, lessons, nodes)
+        elif spec.get("leaderboard_weekly_xp"):
+            record_events(
+                db,
+                user,
+                _leaderboard_demo_events(user, lessons, target_xp=spec["leaderboard_weekly_xp"]),
+            )
         created.append(spec["email"])
     return created
 
