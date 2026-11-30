@@ -5,7 +5,6 @@ import 'package:chailish/core/contracts/contracts.dart';
 import 'package:chailish/core/contracts/fakes/fake_path_repository.dart';
 import 'package:chailish/core/network/api_client.dart';
 import 'package:chailish/core/storage/secure_storage_service.dart';
-import 'package:chailish/features/roadmap/data/api_path_repository.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
