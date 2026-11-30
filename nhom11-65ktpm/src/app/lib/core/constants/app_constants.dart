@@ -24,6 +24,7 @@ class AppConstants {
   static const String profileRoute = '/profile';
   static const String settingsRoute = '/settings';
   static const String roadmapRoute = '/roadmap';
+  static const String stageQuizRoute = '/stage-quiz/:nodeId';
   static const String placementTestRoute = '/placement-test';
   static const String lessonsRoute = '/lessons';
   static const String lessonDetailRoute = '/lessons/:id';

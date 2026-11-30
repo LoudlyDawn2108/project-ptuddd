@@ -41,7 +41,7 @@ class RoadmapScreen extends ConsumerWidget {
                 for (final stage in map.stages)
                   RoadmapStageMap(
                     stage: stage,
-                    onNodeTap: (node) => _onNodeTap(context, node),
+                    onNodeTap: (node) => _onNodeTap(context, stage, node),
                   ),
               ],
             ),
@@ -50,7 +50,7 @@ class RoadmapScreen extends ConsumerWidget {
       ),
     );
   }
-  void _onNodeTap(BuildContext context, PathNode node) {
+  void _onNodeTap(BuildContext context, PathStage stage, PathNode node) {
     if (node.status == NodeStatus.locked) {
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
@@ -66,13 +66,9 @@ class RoadmapScreen extends ConsumerWidget {
     }
     final lessonId = node.lessonId;
     if (lessonId == null) {
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          const SnackBar(
-            content: Text('Bài kiểm tra cuối chặng chưa khả dụng.'),
-          ),
-        );
+      final level = Uri.encodeQueryComponent(stage.level ?? 'HSK1');
+      final title = Uri.encodeComponent(node.title);
+      context.push('/stage-quiz/${node.id}?level=$level&title=$title');
       return;
     }
     context.push('${AppConstants.lessonsRoute}/$lessonId');
