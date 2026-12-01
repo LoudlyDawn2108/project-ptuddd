@@ -1,9 +1,11 @@
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/contracts/auth_repository.dart';
+import '../../../../core/storage/sync_service.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/widgets/glass.dart';
 import '../auth_validators.dart';
@@ -44,6 +46,15 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         _emailController.text.trim(),
         _passwordController.text,
       );
+
+      // Pull local and remote data after successful login.
+      // A sync failure must not cause login to fail.
+      try {
+        await ref.read(syncServiceProvider).pullAll();
+      } catch (_) {
+        // Ignore sync failure and continue login.
+      }
+
       ref.invalidate(currentUserProvider);
       if (!mounted) return;
       if (context.canPop()) {

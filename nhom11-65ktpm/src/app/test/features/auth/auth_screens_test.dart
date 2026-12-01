@@ -189,6 +189,7 @@ void main() {
     testWidgets('LoginScreen validates inputs, toggles password, logs in and navigates home', (tester) async {
       final storage = SecureStorageService(const FlutterSecureStorage());
       final currentUser = _sampleUserJson();
+      var syncPullRequested = false;
       final api = ApiClient(
         baseUrl: 'http://localhost:8000/api',
         storage: storage,
@@ -206,6 +207,11 @@ void main() {
           }
           if (request.url.path.endsWith('/me')) {
             return _jsonResponse(currentUser);
+          }
+          if (request.method == 'GET' &&
+              request.url.path.endsWith('/sync/pull')) {
+            syncPullRequested = true;
+            return _jsonResponse({'detail': 'Sync unavailable'}, 503);
           }
           return _jsonResponse({}, 404);
         }),
@@ -256,6 +262,7 @@ void main() {
 
       expect(find.text('HOME_OK'), findsOneWidget);
       expect(await storage.getToken(), 'acc-1');
+      expect(syncPullRequested, isTrue);
     });
 
     testWidgets('RegisterScreen validates and registers new user', (tester) async {
