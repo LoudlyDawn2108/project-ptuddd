@@ -1,7 +1,9 @@
 import 'dart:convert';
 import 'dart:io';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
+
 import '../constants/app_constants.dart';
 import '../storage/secure_storage_service.dart';
 import 'sse.dart';
@@ -73,17 +75,30 @@ class ApiClient {
         }
       }
 
-      return _handleResponse(response, allowServerUnauthorizedDetail: !requireAuth);
+      return _handleResponse(
+        response,
+        allowServerUnauthorizedDetail: !requireAuth,
+      );
     } on SocketException {
-      throw NetworkException('Không thể kết nối đến máy chủ. Vui lòng kiểm tra Internet.');
+      throw NetworkException(
+        'Không thể kết nối đến máy chủ. Vui lòng kiểm tra Internet.',
+      );
+    } on http.ClientException {
+      throw NetworkException('Mất kết nối tới máy chủ. Vui lòng thử lại.');
     }
   }
 
-  Future<dynamic> post(String endpoint, {Map<String, dynamic>? body, bool requireAuth = true}) =>
-      _sendJson('POST', endpoint, body: body, requireAuth: requireAuth);
+  Future<dynamic> post(
+    String endpoint, {
+    Map<String, dynamic>? body,
+    bool requireAuth = true,
+  }) => _sendJson('POST', endpoint, body: body, requireAuth: requireAuth);
 
-  Future<dynamic> patch(String endpoint, {Map<String, dynamic>? body, bool requireAuth = true}) =>
-      _sendJson('PATCH', endpoint, body: body, requireAuth: requireAuth);
+  Future<dynamic> patch(
+    String endpoint, {
+    Map<String, dynamic>? body,
+    bool requireAuth = true,
+  }) => _sendJson('PATCH', endpoint, body: body, requireAuth: requireAuth);
 
   Future<dynamic> _sendJson(
     String method,
@@ -111,9 +126,14 @@ class ApiClient {
         }
       }
 
-      return _handleResponse(response, allowServerUnauthorizedDetail: !requireAuth);
+      return _handleResponse(
+        response,
+        allowServerUnauthorizedDetail: !requireAuth,
+      );
     } on SocketException {
-      throw NetworkException('Không thể kết nối đến máy chủ. Vui lòng kiểm tra Internet.');
+      throw NetworkException(
+        'Không thể kết nối đến máy chủ. Vui lòng kiểm tra Internet.',
+      );
     }
   }
 
@@ -135,7 +155,9 @@ class ApiClient {
       }
       request.files.add(await http.MultipartFile.fromPath(fileField, filePath));
 
-      final streamed = await _client.send(request).timeout(const Duration(seconds: 15));
+      final streamed = await _client
+          .send(request)
+          .timeout(const Duration(seconds: 15));
       final response = await http.Response.fromStream(streamed);
 
       if (response.statusCode == 401 && requireAuth) {
@@ -148,16 +170,25 @@ class ApiClient {
           if (fields != null) {
             retryReq.fields.addAll(fields);
           }
-          retryReq.files.add(await http.MultipartFile.fromPath(fileField, filePath));
-          final retryStreamed = await _client.send(retryReq).timeout(const Duration(seconds: 15));
+          retryReq.files.add(
+            await http.MultipartFile.fromPath(fileField, filePath),
+          );
+          final retryStreamed = await _client
+              .send(retryReq)
+              .timeout(const Duration(seconds: 15));
           final retryResp = await http.Response.fromStream(retryStreamed);
           return _handleResponse(retryResp);
         }
       }
 
-      return _handleResponse(response, allowServerUnauthorizedDetail: !requireAuth);
+      return _handleResponse(
+        response,
+        allowServerUnauthorizedDetail: !requireAuth,
+      );
     } on SocketException {
-      throw NetworkException('Không thể kết nối đến máy chủ. Vui lòng kiểm tra Internet.');
+      throw NetworkException(
+        'Không thể kết nối đến máy chủ. Vui lòng kiểm tra Internet.',
+      );
     }
   }
 
@@ -165,7 +196,10 @@ class ApiClient {
   ///
   /// Tự gắn Bearer token, tự refresh token khi gặp 401 rồi gửi lại một lần.
   /// Lỗi HTTP (4xx/5xx) được ném ra dưới dạng [ApiException] trước khi stream bắt đầu.
-  Stream<SseEvent> postStream(String endpoint, {Map<String, dynamic>? body}) async* {
+  Stream<SseEvent> postStream(
+    String endpoint, {
+    Map<String, dynamic>? body,
+  }) async* {
     Future<http.StreamedResponse> send() async {
       final request = http.Request('POST', Uri.parse('$baseUrl$endpoint'));
       request.headers.addAll(await _buildHeaders(includeAuth: true));
@@ -179,7 +213,9 @@ class ApiClient {
       if (response.statusCode == 401) {
         await response.stream.drain<void>();
         if (!await _refreshToken()) {
-          throw UnauthorizedException('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.');
+          throw UnauthorizedException(
+            'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.',
+          );
         }
         response = await send();
       }
@@ -188,7 +224,9 @@ class ApiClient {
       }
       yield* parseSse(response.stream);
     } on SocketException {
-      throw NetworkException('Không thể kết nối đến máy chủ. Vui lòng kiểm tra Internet.');
+      throw NetworkException(
+        'Không thể kết nối đến máy chủ. Vui lòng kiểm tra Internet.',
+      );
     } on http.ClientException {
       throw NetworkException('Mất kết nối tới máy chủ. Vui lòng thử lại.');
     }
@@ -197,7 +235,9 @@ class ApiClient {
   Future<bool> _refreshToken() async {
     try {
       final refreshToken = await storage.getRefreshToken();
-      if (refreshToken == null) return false;
+      if (refreshToken == null || refreshToken.isEmpty) {
+        return false;
+      }
 
       final uri = Uri.parse('$baseUrl/auth/refresh');
       final response = await _client.post(
@@ -209,24 +249,36 @@ class ApiClient {
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body);
         final newToken = data['access_token'];
-        if (newToken != null) {
+
+        if (newToken is String && newToken.isNotEmpty) {
           await storage.saveToken(newToken);
-          // Server xoay vòng refresh token: token cũ bị thu hồi sau mỗi lần refresh,
-          // nên phải lưu lại refresh token mới để lần sau còn dùng được.
+
+          // Server có thể xoay vòng refresh token.
           final newRefreshToken = data['refresh_token'];
           if (newRefreshToken is String && newRefreshToken.isNotEmpty) {
             await storage.saveRefreshToken(newRefreshToken);
           }
+
           return true;
         }
       }
+
       return false;
+    } on SocketException {
+      throw NetworkException(
+        'Không thể kết nối đến máy chủ. Vui lòng kiểm tra Internet.',
+      );
+    } on http.ClientException {
+      throw NetworkException('Mất kết nối tới máy chủ. Vui lòng thử lại.');
     } catch (_) {
       return false;
     }
   }
 
-  dynamic _handleResponse(http.Response response, {bool allowServerUnauthorizedDetail = false}) {
+  dynamic _handleResponse(
+    http.Response response, {
+    bool allowServerUnauthorizedDetail = false,
+  }) {
     if (response.statusCode >= 200 && response.statusCode < 300) {
       if (response.body.isEmpty) return null;
       return jsonDecode(utf8.decode(response.bodyBytes));
