@@ -130,6 +130,22 @@ def _recompute_streak(db: Session, user: User) -> Streak:
     return streak
 
 
+def lock_user(db: Session, user: User) -> None:
+    """Khóa dòng `users` tới khi commit: các yêu cầu ghi của cùng một người chạy lần lượt.
+
+    App có thể gửi cùng lúc nhiều yêu cầu (vd. `/events` và `/placement-test` với chung một
+    event_id). Không khóa thì cả hai cùng thấy sự kiện chưa có rồi cùng ghi: lỗi trùng khóa,
+    hoặc cộng XP đè lên nhau.
+    """
+    db.flush()  # giữ các thay đổi chưa ghi của `user` trước khi đọc lại
+    db.scalar(
+        select(User)
+        .where(User.id == user.id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
+
+
 def record_events(db: Session, user: User, events: list[NewEvent]) -> RecordResult:
     """Lưu các sự kiện mới (bỏ qua id đã có) rồi cập nhật thống kê ngày, streak và XP.
 
@@ -140,6 +156,8 @@ def record_events(db: Session, user: User, events: list[NewEvent]) -> RecordResu
     Không commit: người gọi tự `db.commit()`.
     """
     now = datetime.now(UTC)
+    if events:
+        lock_user(db, user)
     passing_lesson_codes = {
         event.ref_id
         for event in events
@@ -149,13 +167,6 @@ def record_events(db: Session, user: User, events: list[NewEvent]) -> RecordResu
     }
     passed_lesson_codes: set[str] = set()
     if passing_lesson_codes:
-        # Serialize first-pass awards so concurrent devices cannot both earn XP.
-        db.scalar(
-            select(User)
-            .where(User.id == user.id)
-            .with_for_update()
-            .execution_options(populate_existing=True)
-        )
         passed_lesson_codes = set(
             db.scalars(
                 select(LearningEvent.ref_id).where(

@@ -1,9 +1,10 @@
 import uuid
 from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import select
+from sqlalchemy import event, select
 
-from app.models import DailyStat, LearningEvent, Streak, User
+from app.models import DailyStat, EventType, LearningEvent, Streak, User
+from app.services.progress import NewEvent, record_events
 
 
 def _event(type_="srs_review", days_ago=0, **kw):
@@ -242,3 +243,28 @@ def test_keyset_cursor_requires_timestamp_and_id_together(client, auth_headers):
     )
 
     assert response.status_code == 422
+
+
+def test_user_row_is_locked_before_checking_duplicates(db_session, engine):
+    """Hai yêu cầu cùng lúc với chung event_id phải chạy lần lượt (Postgres: SELECT ... FOR UPDATE)."""
+    user = User(email="lock@chailish.dev", password_hash="x", full_name="Lock")
+    db_session.add(user)
+    db_session.commit()
+    user.level = "HSK2"  # thay đổi chưa ghi không được mất khi đọc lại dòng users
+
+    statements: list[str] = []
+
+    def collect(_conn, _cursor, statement, *_args):
+        statements.append(statement)
+
+    event.listen(engine, "before_cursor_execute", collect)
+    try:
+        record_events(db_session, user, [NewEvent(type=EventType.STUDY_SESSION, xp=5)])
+    finally:
+        event.remove(engine, "before_cursor_execute", collect)
+    db_session.commit()
+
+    lock = next(i for i, sql in enumerate(statements) if sql.startswith("SELECT users."))
+    duplicates = next(i for i, sql in enumerate(statements) if sql.startswith("SELECT learning_events.id"))
+    assert lock < duplicates
+    assert (user.level, user.xp_total) == ("HSK2", 5)

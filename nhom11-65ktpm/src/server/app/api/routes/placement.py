@@ -23,7 +23,7 @@ from app.schemas.placement import (
     StartingNodeOut,
 )
 from app.services.path_logic import PASS_SCORE, stars_for_score
-from app.services.progress import NewEvent, record_events
+from app.services.progress import NewEvent, lock_user, record_events
 
 router = APIRouter(prefix="/placement-test", tags=["placement"])
 
@@ -301,6 +301,8 @@ def submit_placement_test(
         assigned_level = evaluate_level_from_score(score)
 
     now = datetime.now(UTC)
+    # App gửi sự kiện này qua cả /events gần như cùng lúc: xử lý lần lượt để không mất kết quả.
+    lock_user(db, user)
     user.level = assigned_level
     user.placement_done = True
 
