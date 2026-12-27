@@ -51,10 +51,15 @@ class SecureStorageService {
     await _storage.write(key: key, value: value);
   }
 
+  Future<void> deleteKey(String key) async {
+    await _storage.delete(key: key);
+  }
+
   Future<void> clearAuth() async {
     await _storage.delete(key: AppConstants.tokenKey);
     await _storage.delete(key: AppConstants.refreshTokenKey);
     await _storage.delete(key: AppConstants.userIdKey);
     await _storage.delete(key: AppConstants.userEmailKey);
+    await _storage.delete(key: AppConstants.cachedProfileKey);
   }
 }

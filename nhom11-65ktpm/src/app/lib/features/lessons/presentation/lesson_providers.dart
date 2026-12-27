@@ -4,6 +4,7 @@ import '../../../core/contracts/lesson_repository.dart';
 import '../../../core/contracts/models/learning_event.dart';
 import '../../../core/contracts/models/lesson.dart';
 import '../../../core/contracts/models/path.dart';
+import '../../../core/contracts/placement_unlock.dart';
 import '../../../core/contracts/progress_service.dart';
 
 final lessonsProvider = FutureProvider<List<Lesson>>(
@@ -57,19 +58,33 @@ class LessonProgress {
   final int stars;
   final bool unlocked;
 
+  /// Được bỏ qua nhờ kiểm tra đầu vào: chưa học nhưng không chặn bài sau.
+  final bool skippedByPlacement;
+
   const LessonProgress({
     required this.bestScore,
     required this.stars,
     required this.unlocked,
+    this.skippedByPlacement = false,
   });
 
   bool get completed => (bestScore ?? 0) >= kPassScore;
 }
 
+List<Lesson> _orderedHskLessons(List<Lesson> lessons) =>
+    lessons
+        .where((lesson) => lesson.level == 'HSK1' || lesson.level == 'HSK2')
+        .toList()
+      ..sort((a, b) {
+        final levelOrder = _levelOrder(a.level).compareTo(_levelOrder(b.level));
+        return levelOrder != 0 ? levelOrder : a.order.compareTo(b.order);
+      });
+
 Map<String, LessonProgress> buildLessonProgress(
   List<Lesson> lessons,
   Iterable<LearningEvent> events,
 ) {
+  final skipped = lessonsPassedByPlacement(lessons, events);
   final bestScores = <String, double>{};
   for (final event in events) {
     if (event.type != LearningEventType.lessonCompleted ||
@@ -83,15 +98,7 @@ Map<String, LessonProgress> buildLessonProgress(
     }
   }
 
-  final ordered =
-      lessons
-          .where((lesson) => lesson.level == 'HSK1' || lesson.level == 'HSK2')
-          .toList()
-        ..sort((a, b) {
-          final levelOrder = _levelOrder(a.level)
-              .compareTo(_levelOrder(b.level));
-          return levelOrder != 0 ? levelOrder : a.order.compareTo(b.order);
-        });
+  final ordered = _orderedHskLessons(lessons);
 
   var previousPassed = true;
   final progress = <String, LessonProgress>{
@@ -109,10 +116,16 @@ Map<String, LessonProgress> buildLessonProgress(
     progress[lesson.code] = LessonProgress(
       bestScore: score,
       stars: starsForScore(score),
-      unlocked: previousPassed,
+      // Bài đã đạt hoặc được bỏ qua thì luôn vào lại được, kể cả khi bài trước chưa đạt.
+      unlocked:
+          previousPassed ||
+          (score ?? 0) >= kPassScore ||
+          skipped.contains(lesson.code),
+      skippedByPlacement: skipped.contains(lesson.code),
     );
     if (lesson.words.isNotEmpty) {
-      previousPassed = (score ?? 0) >= kPassScore;
+      previousPassed =
+          (score ?? 0) >= kPassScore || skipped.contains(lesson.code);
     }
   }
   return progress;
@@ -133,6 +146,32 @@ final lessonProgressProvider =
         loading: () => const AsyncLoading(),
       );
     });
+
+/// Bài người học đang học tới: bài đầu tiên đã mở mà chưa đạt.
+/// Học hết rồi thì trả về bài cuối để vẫn ôn được.
+Lesson? currentLesson(List<Lesson> lessons, Iterable<LearningEvent> events) {
+  final progress = buildLessonProgress(lessons, events);
+  final ordered = _orderedHskLessons(lessons).where((l) => l.words.isNotEmpty);
+  for (final lesson in ordered) {
+    final p = progress[lesson.code]!;
+    if (p.unlocked && !p.completed && !p.skippedByPlacement) return lesson;
+  }
+  return ordered.lastOrNull;
+}
+
+final currentLessonProvider = FutureProvider<Lesson?>((ref) async {
+  final lessons = await ref.watch(lessonsProvider.future);
+  final events = await ref.watch(learningEventsProvider.future);
+  return currentLesson(lessons, events);
+});
+
+/// Bài kế tiếp trong lộ trình HSK1 → HSK2, bỏ qua bài chưa có từ vựng.
+Lesson? lessonAfter(List<Lesson> lessons, Lesson lesson) {
+  final ordered = _orderedHskLessons(lessons);
+  final index = ordered.indexWhere((l) => l.code == lesson.code);
+  if (index < 0) return null;
+  return ordered.skip(index + 1).where((l) => l.words.isNotEmpty).firstOrNull;
+}
 
 int _levelOrder(String level) => switch (level) {
   'HSK1' => 1,

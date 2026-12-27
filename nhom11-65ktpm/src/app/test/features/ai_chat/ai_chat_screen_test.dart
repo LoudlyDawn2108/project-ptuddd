@@ -1,11 +1,39 @@
+import 'package:chailish/core/contracts/lesson_repository.dart';
+import 'package:chailish/core/contracts/models/lesson.dart';
+import 'package:chailish/core/contracts/speech_services.dart';
+import 'package:chailish/core/network/api_client.dart';
 import 'package:chailish/features/ai_chat/data/ai_chat_repository.dart';
 import 'package:chailish/features/ai_chat/data/chat_voice_services.dart';
+import 'package:chailish/features/ai_chat/data/models/ai_chat_models.dart';
+import 'package:chailish/features/ai_chat/presentation/screens/ai_chat_history_screen.dart';
 import 'package:chailish/features/ai_chat/presentation/screens/ai_chat_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'fakes.dart';
+
+class _FakeLessons extends LessonRepository {
+  @override
+  Future<List<Lesson>> lessons() async => const [
+    Lesson(
+      id: 1,
+      code: 'hsk1-greetings-01',
+      level: 'HSK1',
+      order: 1,
+      title: 'Chào hỏi cơ bản',
+      words: [],
+      aiScenario: AiScenario(
+        aiRole: 'bạn cùng lớp',
+        learnerRole: 'sinh viên mới',
+        situation: 'Hai người gặp nhau ở cổng trường.',
+      ),
+    ),
+  ];
+
+  @override
+  Future<Lesson?> lessonById(int id) async => (await lessons()).where((l) => l.id == id).firstOrNull;
+}
 
 void main() {
   late FakeAiChatRepository repo;
@@ -25,6 +53,7 @@ void main() {
           aiChatRepositoryProvider.overrideWithValue(repo),
           chatTtsProvider.overrideWithValue(tts),
           chatSpeechInputProvider.overrideWithValue(speech),
+          lessonRepositoryProvider.overrideWithValue(_FakeLessons()),
         ],
         child: const MaterialApp(home: AiChatScreen(lessonId: 1, lessonTitle: 'Chào hỏi')),
       ),
@@ -60,6 +89,10 @@ void main() {
     await tester.tap(find.byKey(const Key('send-button')));
     await tester.pump();
     expect(repo.sent.single.content, '我是学生。');
+    // Danh sách tự cuộn xuống câu mới nhất.
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump(const Duration(milliseconds: 300));
     expect(find.byKey(const Key('ai-typing')), findsOneWidget);
     expect(find.text('Đang phân tích ngữ pháp...'), findsOneWidget);
 
@@ -125,5 +158,74 @@ void main() {
     await tester.tap(find.text('Thử lại'));
     await tester.pumpAndSettle();
     expect(find.text('你好！你是学生吗？'), findsOneWidget);
+  });
+
+  testWidgets('hiện tình huống và vai của người học', (tester) async {
+    await pumpScreen(tester);
+    expect(find.byKey(const Key('chat-scenario')), findsOneWidget);
+    expect(find.text('Hai người gặp nhau ở cổng trường.'), findsOneWidget);
+    expect(find.textContaining('sinh viên mới', findRichText: true), findsOneWidget);
+  });
+
+  testWidgets('micro lỗi thì thoát trạng thái đang nghe và báo cho người học', (tester) async {
+    await pumpScreen(tester);
+    await tester.tap(find.byKey(const Key('mic-button')));
+    await tester.pump();
+    expect(find.text('Đang nghe... hãy nói tiếng Trung'), findsOneWidget);
+
+    speech.failWith(kMissingChineseSpeechPack);
+    await tester.pump();
+    expect(find.text('Đang nghe... hãy nói tiếng Trung'), findsNothing);
+    expect(find.text(kMissingChineseSpeechPack), findsOneWidget);
+  });
+
+  testWidgets('khách chưa đăng nhập thấy nút Đăng nhập', (tester) async {
+    repo.startError = UnauthorizedException('Phiên đăng nhập đã hết hạn.');
+    await pumpScreen(tester);
+    expect(find.text('Đăng nhập'), findsOneWidget);
+    expect(find.text('Thử lại'), findsNothing);
+  });
+
+  testWidgets('kết thúc sớm chờ phân tích câu cuối rồi mới tổng kết', (tester) async {
+    await pumpScreen(tester);
+    await tester.enterText(find.byKey(const Key('chat-input')), '我学生。');
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('send-button')));
+    await tester.pump();
+    final stream = (await tester.runAsync(() => repo.replyWithoutGrammar()))!;
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+
+    await tester.tap(find.byKey(const Key('finish-early')));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.tap(find.text('Kết thúc'));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byKey(const Key('summary-waiting')), findsOneWidget);
+    expect(repo.finishCalls, 0);
+
+    stream.add(GrammarReceived(GrammarFeedback.fromJson(grammarJson(correct: false))));
+    await tester.runAsync(stream.close);
+    await tester.pumpAndSettle();
+    expect(repo.finishCalls, 1);
+    expect(find.byKey(const Key('summary-body')), findsOneWidget);
+  });
+
+  testWidgets('lịch sử hiện tên bài, điểm phiên đã xong và phiên đang dở', (tester) async {
+    // Phiên 0 lượt (mở rồi thoát) không hiện.
+    repo.conversations = [conversation(turnCount: 0), conversation(turnCount: 3), completedConversation()];
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          aiChatRepositoryProvider.overrideWithValue(repo),
+          lessonRepositoryProvider.overrideWithValue(_FakeLessons()),
+        ],
+        child: const MaterialApp(home: AiChatHistoryScreen()),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Chào hỏi cơ bản'), findsNWidgets(2));
+    expect(find.textContaining('Đang dở, chạm để học tiếp'), findsOneWidget);
+    expect(find.text('85'), findsOneWidget);
   });
 }

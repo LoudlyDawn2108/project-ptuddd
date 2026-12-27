@@ -1,5 +1,8 @@
+import 'dart:convert';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../constants/app_constants.dart';
 import '../network/api_client.dart';
 import '../storage/secure_storage_service.dart';
 import 'models/user_profile.dart';
@@ -101,16 +104,44 @@ class AuthRepository {
       body['reminder_time'] = reminderTime;
     }
     final json = await _api.patch('/me', body: body);
-    return UserProfile.fromJson(json as Map<String, dynamic>);
+    return _remember(UserProfile.fromJson(json as Map<String, dynamic>));
   }
 
   /// Người dùng của token đang lưu; null nếu chưa đăng nhập / phiên hết hạn.
+  /// Mất mạng hoặc server lỗi thì trả hồ sơ lưu lần gần nhất, để Trang chủ và thống kê
+  /// vẫn hiện đúng tên và không phải chờ thử lại.
   Future<UserProfile?> currentUser() async {
     if ((await _storage.getToken()) == null) return null;
     try {
-      return UserProfile.fromJson(await _api.get('/me') as Map<String, dynamic>);
+      return await _remember(UserProfile.fromJson(await _api.get('/me') as Map<String, dynamic>));
     } on UnauthorizedException {
       await _storage.clearAuth();
+      return null;
+    } on Exception {
+      final cached = await _cachedProfile();
+      if (cached == null) rethrow;
+      return cached;
+    }
+  }
+
+  Future<UserProfile> _remember(UserProfile user) async {
+    try {
+      await _storage.writeString(AppConstants.cachedProfileKey, jsonEncode(user.toJson()));
+      // Dữ liệu học đang có trên máy chưa ghi chủ (học khi là khách, hoặc bản app cũ).
+      if (await _storage.readString(AppConstants.localDataOwnerKey) == null) {
+        await _storage.writeString(AppConstants.localDataOwnerKey, user.id);
+      }
+    } catch (_) {
+      // Không lưu được bản dự phòng thì vẫn dùng hồ sơ vừa tải.
+    }
+    return user;
+  }
+
+  Future<UserProfile?> _cachedProfile() async {
+    try {
+      final raw = await _storage.readString(AppConstants.cachedProfileKey);
+      return raw == null ? null : UserProfile.fromJson(jsonDecode(raw) as Map<String, dynamic>);
+    } catch (_) {
       return null;
     }
   }
@@ -120,7 +151,7 @@ class AuthRepository {
     await _storage.saveRefreshToken(json['refresh_token'] as String);
     final user = UserProfile.fromJson(json['user'] as Map<String, dynamic>);
     await _storage.saveUserId(user.id);
-    return user;
+    return _remember(user);
   }
 }
 

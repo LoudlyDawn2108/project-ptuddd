@@ -109,6 +109,35 @@ class _LessonContent extends StatelessWidget {
         const SizedBox(height: 20),
         Text('Từ vựng mới', style: theme.textTheme.titleLarge),
         const SizedBox(height: 10),
+        if (lesson.words.isNotEmpty) ...[
+          Row(
+            children: [
+              Expanded(
+                child: GlassButton(
+                  label: 'Luyện phát âm',
+                  icon: Icons.mic_none_outlined,
+                  expand: true,
+                  onPressed: () => context.push(
+                    '${AppConstants.pronunciationRoute}?lessonId=${lesson.id}',
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: GlassButton(
+                  label: 'Luyện viết',
+                  icon: Icons.brush_outlined,
+                  expand: true,
+                  onPressed: () => context.push(
+                    '${AppConstants.writingRoute}?hanzi='
+                    '${Uri.encodeQueryComponent(lesson.words.map((w) => w.hanzi).join())}',
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+        ],
         GlassCard(
           padding: EdgeInsets.zero,
           child: Column(

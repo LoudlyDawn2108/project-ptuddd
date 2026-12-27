@@ -6,6 +6,7 @@ import '../models/learning_event.dart';
 import '../models/lesson.dart';
 import '../models/path.dart';
 import '../path_repository.dart';
+import '../placement_unlock.dart';
 
 /// Bản giả: dựng bản đồ từ danh sách bài (gom theo cấp độ thành các chặng) và
 /// tính trạng thái, sao từ sự kiện `lesson_completed` / `quiz_completed`.
@@ -175,41 +176,16 @@ class FakePathRepository with FakeImplementation implements PathRepository {
       if (old == null || score > old) best[nodeId] = score;
     }
 
+    for (final code in lessonsPassedByPlacement(lessons, _events)) {
+      final id = nodeIdByCode[code];
+      if (id != null) keepMax(id, kPassScore);
+    }
+
     for (final e in _events) {
       if (e.type == LearningEventType.placementCompleted) {
-        final assigned = e.data?['level'] as String?;
-        if (assigned == 'HSK1' || assigned == 'HSK2') {
-          final ordered = [...lessons]
-            ..sort((a, b) {
-              int rank(String x) {
-                final i = _levelOrder.indexOf(x);
-                return i < 0 ? _levelOrder.length : i;
-              }
-
-              final r = rank(a.level).compareTo(rank(b.level));
-              if (r != 0) return r;
-              final order = a.order.compareTo(b.order);
-              return order != 0 ? order : a.code.compareTo(b.code);
-            });
-          final pinyinLessons = ordered.where((l) => l.level == 'PINYIN');
-          for (final l in pinyinLessons) {
-            final id = nodeIdByCode[l.code];
-            if (id != null) keepMax(id, kPassScore);
-          }
-          final hsk1Lessons = ordered.where((l) => l.level == 'HSK1').toList();
-          final unlockHsk1Count = assigned == 'HSK2'
-              ? hsk1Lessons.length
-              : (hsk1Lessons.length > 3 ? 3 : (hsk1Lessons.length > 1 ? hsk1Lessons.length - 1 : 0));
-          for (var i = 0; i < unlockHsk1Count; i++) {
-            final id = nodeIdByCode[hsk1Lessons[i].code];
-            if (id != null) keepMax(id, kPassScore);
-          }
-          if (assigned == 'HSK2') {
-            final hsk1StageTestId = stageTestNodeIdByLevel['HSK1'];
-            if (hsk1StageTestId != null) {
-              keepMax(hsk1StageTestId, kPassScore);
-            }
-          }
+        if (e.data?['level'] == 'HSK2') {
+          final hsk1StageTestId = stageTestNodeIdByLevel['HSK1'];
+          if (hsk1StageTestId != null) keepMax(hsk1StageTestId, kPassScore);
         }
         continue;
       }

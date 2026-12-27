@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -59,23 +60,28 @@ class ApiClient {
     return headers;
   }
 
+  /// Có mạng nhưng không tới được máy chủ: bỏ cuộc sớm để dùng dữ liệu trên máy.
+  static const _getTimeout = Duration(seconds: 12);
+
   Future<dynamic> get(String endpoint, {bool requireAuth = true}) async {
     try {
       final uri = Uri.parse('$baseUrl$endpoint');
       final headers = await _buildHeaders(includeAuth: requireAuth);
-      var response = await _client.get(uri, headers: headers);
+      var response = await _client.get(uri, headers: headers).timeout(_getTimeout);
 
       if (response.statusCode == 401 && requireAuth) {
         final refreshed = await _refreshToken();
         if (refreshed) {
           final newHeaders = await _buildHeaders(includeAuth: true);
-          response = await _client.get(uri, headers: newHeaders);
+          response = await _client.get(uri, headers: newHeaders).timeout(_getTimeout);
         }
       }
 
       return _handleResponse(response, allowServerUnauthorizedDetail: !requireAuth);
     } on SocketException {
       throw NetworkException('Không thể kết nối đến máy chủ. Vui lòng kiểm tra Internet.');
+    } on TimeoutException {
+      throw NetworkException('Máy chủ không phản hồi. Vui lòng kiểm tra Internet.');
     }
   }
 

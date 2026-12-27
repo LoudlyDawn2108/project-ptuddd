@@ -67,8 +67,13 @@ class _FlashcardScreenState extends ConsumerState<FlashcardScreen>
             onPressed: () => ref.invalidate(flashcardDueCardsProvider),
           ),
         ),
-        data: (items) =>
-            items.isEmpty ? _emptyState(context) : _reviewView(items),
+        // Builder: lấy lề đã gồm thanh tiêu đề để nội dung không bị che.
+        data: (items) => items.isEmpty
+            ? _emptyState(context)
+            : Builder(
+                builder: (context) =>
+                    _reviewView(items, MediaQuery.paddingOf(context)),
+              ),
       ),
     );
   }
@@ -85,8 +90,13 @@ class _FlashcardScreenState extends ConsumerState<FlashcardScreen>
     ),
   );
 
-  Widget _reviewView(List<SrsCard> cards) {
+  Widget _reviewView(List<SrsCard> cards, EdgeInsets pad) {
     final card = cards.first;
+    // Danh sách chỉ nạp 100 thẻ đầu; số hiện ra phải khớp với Trang chủ.
+    final dueCount = math.max(
+      cards.length,
+      ref.watch(srsDueCountProvider).value ?? 0,
+    );
     final theme = Theme.of(context);
     final wordChoices = card.cardType == SrsCardType.audioHanzi
         ? ref.watch(flashcardWordChoicesProvider)
@@ -98,10 +108,10 @@ class _FlashcardScreenState extends ConsumerState<FlashcardScreen>
     };
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
+      padding: EdgeInsets.fromLTRB(16, pad.top + 12, 16, pad.bottom + 28),
       children: [
         Text(
-          'Còn ${cards.length} thẻ đến hạn',
+          'Còn $dueCount thẻ đến hạn',
           textAlign: TextAlign.center,
           style: theme.textTheme.titleMedium,
         ),

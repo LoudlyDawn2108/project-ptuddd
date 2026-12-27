@@ -9,12 +9,17 @@ import '../../../../core/contracts/models/pronunciation.dart';
 import '../../../../core/contracts/progress_service.dart';
 import '../../../../core/contracts/pronunciation_scorer.dart';
 import '../../../../core/contracts/speech_services.dart';
+import '../../../../core/network/api_client.dart';
+import '../../engine/pinyin_syllables.dart';
 
 class PracticeWordItem {
   final String hanzi;
   final String pinyin;
   final String meaning;
   const PracticeWordItem(this.hanzi, this.pinyin, this.meaning);
+
+  /// Pinyin tách theo từng chữ để chấm; [pinyin] giữ nguyên cách viết của bài học để hiển thị.
+  String get scoringPinyin => splitPinyinByHanzi(hanzi, pinyin);
 }
 
 class PronunciationState {
@@ -312,21 +317,20 @@ class PronunciationController extends Notifier<PronunciationState> {
     final recognizedText = state.recognizedWords.trim();
     var recognizedPinyin = '';
     if (recognizedText.isNotEmpty) {
-      if (RegExp(r'[a-zA-Z]').hasMatch(recognizedText) && !RegExp(r'[\u4e00-\u9fff]').hasMatch(recognizedText)) {
+      if (recognizedText == state.currentWord.hanzi && state.currentWord.pinyin.isNotEmpty) {
+        recognizedPinyin = state.currentWord.scoringPinyin;
+      } else if (RegExp(r'[a-zA-Z]').hasMatch(recognizedText) && !RegExp(r'[\u4e00-\u9fff]').hasMatch(recognizedText)) {
         recognizedPinyin = recognizedText;
       } else {
         try {
           recognizedPinyin = await pinyinService.toPinyin(recognizedText);
         } catch (_) {}
-        if (recognizedPinyin.isEmpty && recognizedText == state.currentWord.hanzi) {
-          recognizedPinyin = state.currentWord.pinyin;
-        }
       }
     }
 
     final res = await scorer.assess(
       referenceHanzi: state.currentWord.hanzi,
-      referencePinyin: state.currentWord.pinyin,
+      referencePinyin: state.currentWord.scoringPinyin,
       recording: recording,
       recognizedPinyin: recognizedPinyin.isNotEmpty ? recognizedPinyin : null,
       recognizedText: recognizedText.isNotEmpty ? recognizedText : null,
@@ -340,6 +344,13 @@ class PronunciationController extends Notifier<PronunciationState> {
           await f.delete();
         }
       } catch (_) {}
+    }
+
+    // Chấm trên máy dựa vào chữ nghe được: không nghe được gì thì báo người học nói lại,
+    // không trả điểm 0 và không ghi vào tiến độ.
+    if (res.source == ScoringSource.offline && recognizedText.isEmpty) {
+      state = state.copyWith(isAssessing: false, errorMessage: kNothingHeard);
+      return;
     }
 
     // Ghi sự kiện học tập pronunciation_scored (#15 / #33)
@@ -373,7 +384,7 @@ class PronunciationController extends Notifier<PronunciationState> {
           durationSec: durSec,
           data: {
             'tones': toneScores,
-            'source': res.source,
+            'source': res.source.name,
           },
         ),
       );
@@ -392,7 +403,7 @@ class PronunciationController extends Notifier<PronunciationState> {
 
     final res = await scorer.assess(
       referenceHanzi: state.currentWord.hanzi,
-      referencePinyin: state.currentWord.pinyin,
+      referencePinyin: state.currentWord.scoringPinyin,
       recording: const Recording(path: null, duration: Duration(milliseconds: 1200)),
       recognizedPinyin: testPinyin,
       recognizedText: testPinyin,
@@ -457,6 +468,20 @@ class PronunciationController extends Notifier<PronunciationState> {
     _ampSub = null;
   }
 }
+
+/// Báo khi thu âm xong mà không nghe được tiếng nào.
+const kNothingHeard = 'Chưa nghe rõ. Bạn chạm micro và nói lại nhé.';
+
+/// Máy chủ có khoá chấm online không. Không hỏi được (mất mạng) thì coi như có:
+/// lúc chấm vẫn tự chuyển sang offline và ghi rõ nguồn chấm ở kết quả.
+final onlineScoringConfiguredProvider = FutureProvider<bool>((ref) async {
+  try {
+    final health = await ref.watch(apiClientProvider).get('/health', requireAuth: false);
+    return (health as Map)['services']?['pronunciation_online'] != 'not_configured';
+  } catch (_) {
+    return true;
+  }
+});
 
 final pronunciationControllerProvider =
     NotifierProvider.autoDispose<PronunciationController, PronunciationState>(PronunciationController.new);

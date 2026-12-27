@@ -70,7 +70,8 @@ class _PlacementQuizBodyState extends ConsumerState<_PlacementQuizBody> {
         evaluation: evaluation,
         serverResult: _serverResult,
         pad: pad,
-        onStartLearning: () => context.go(AppConstants.roadmapRoute),
+        // Giữ Trang chủ bên dưới để từ Lộ trình còn quay lại được (go() sẽ xoá hết màn trước).
+        onStartLearning: () => context.pushReplacement(AppConstants.roadmapRoute),
         onRetake: _restart,
       );
     }

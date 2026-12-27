@@ -30,6 +30,31 @@ final ttsServiceProvider = Provider<TtsService>((ref) {
   return tts;
 });
 
+/// Tìm engine đọc được tiếng Trung khi engine mặc định của máy không đọc được (vd. Samsung TTS
+/// không có zh-CN): thử lần lượt, ưu tiên Google. Trả `false` nếu không engine nào có.
+@visibleForTesting
+Future<bool> useChineseTtsEngine({
+  required Future<bool> Function() supportsChinese,
+  required Future<List<String>> Function() engines,
+  required Future<void> Function(String engine) setEngine,
+}) async {
+  if (await supportsChinese()) return true;
+  final all = await engines();
+  final ordered = [
+    ...all.where((e) => e.contains('google')),
+    ...all.where((e) => !e.contains('google')),
+  ];
+  for (final engine in ordered) {
+    try {
+      await setEngine(engine).timeout(const Duration(seconds: 4));
+      if (await supportsChinese()) return true;
+    } catch (_) {
+      // engine hỏng hoặc không khởi động được: thử engine kế tiếp
+    }
+  }
+  return false;
+}
+
 /// Bản thật tối thiểu (flutter_tts, zh-CN). Khanh hoàn thiện ở #12: chọn giọng,
 /// chuẩn hoá văn bản, đúng tốc độ 1.0x / 0.7x trên cả Android và iOS.
 class FlutterTtsService implements TtsService {
@@ -59,6 +84,14 @@ class FlutterTtsService implements TtsService {
         _isPlaying = false;
       });
 
+      if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+        final found = await useChineseTtsEngine(
+          supportsChinese: () async => await _tts.isLanguageAvailable('zh-CN') == true,
+          engines: () async => List<String>.from(await _tts.getEngines as List),
+          setEngine: (engine) async => _tts.setEngine(engine),
+        );
+        if (!found) debugPrint('TTS: máy không có engine nào đọc được tiếng Trung');
+      }
       await _tts.setLanguage('zh-CN');
       await _tts.setVolume(1.0);
       await _tts.setPitch(1.0);
@@ -152,7 +185,9 @@ const Set<String> kSpeechLanguageUnavailableErrors = {
 
 /// Chọn locale tiếng Trung trong danh sách máy hỗ trợ (#11).
 /// Trả `null` khi danh sách có dữ liệu nhưng không có `zh`/`cmn`: máy thiếu gói tiếng Trung.
-/// Danh sách rỗng (một số máy không liệt kê) thì vẫn thử `zh-CN`.
+/// Máy không liệt kê được thì vẫn thử `zh-CN`: danh sách rỗng, hoặc trên Android chỉ có đúng một
+/// mục là ngôn ngữ của máy (plugin luôn tự thêm mục này). Nếu thiếu gói thật thì bộ nhận dạng sẽ
+/// báo lỗi ngôn ngữ và app hiện hướng dẫn cài gói.
 @visibleForTesting
 String? pickChineseLocale(List<String> localeIds) {
   if (localeIds.isEmpty) return 'zh-CN';
@@ -162,6 +197,7 @@ String? pickChineseLocale(List<String> localeIds) {
     if (l == 'zh-cn' || l.startsWith('cmn-hans')) return id;
     if (firstZh == null && (l.startsWith('zh') || l.startsWith('cmn'))) firstZh = id;
   }
+  if (firstZh == null && localeIds.length == 1) return 'zh-CN';
   return firstZh;
 }
 
@@ -224,6 +260,7 @@ class SpeechToTextRecognizer implements SpeechRecognizer {
     () async => (await _speech.locales()).map((l) => l.localeId).toList(),
   );
   void Function(String error)? _currentOnError;
+  bool _gotFinalResult = false;
 
   @override
   Future<bool> initialize() async {
@@ -241,7 +278,13 @@ class SpeechToTextRecognizer implements SpeechRecognizer {
           }
           _currentOnError?.call(e.errorMsg);
         },
-        onStatus: (s) => debugPrint('STT status: $s'),
+        onStatus: (s) {
+          debugPrint('STT status: $s');
+          // Im lặng quá lâu thì plugin tự tắt micro mà không báo lỗi: báo để màn hình thôi "đang nghe".
+          if (s == SpeechToText.doneStatus && !_gotFinalResult) {
+            _currentOnError?.call('error_speech_timeout');
+          }
+        },
       );
       if (_ready) {
         // Truy vấn danh sách locale bất đồng bộ ở background, không chờ chặn main thread
@@ -263,6 +306,7 @@ class SpeechToTextRecognizer implements SpeechRecognizer {
     void Function(String error)? onError,
   }) async {
     _currentOnError = onError;
+    _gotFinalResult = false;
     if (!await initialize()) {
       onError?.call('Không thể khởi tạo bộ nhận dạng giọng nói');
       return;
@@ -276,7 +320,10 @@ class SpeechToTextRecognizer implements SpeechRecognizer {
 
     try {
       await _speech.listen(
-        onResult: (SpeechRecognitionResult result) => onResult(result.recognizedWords, result.finalResult),
+        onResult: (SpeechRecognitionResult result) {
+          if (result.finalResult) _gotFinalResult = true;
+          onResult(result.recognizedWords, result.finalResult);
+        },
         onSoundLevelChange: onSoundLevel != null
             ? (level) {
                 final normalized = level <= 0 ? 0.08 : (level / 10.0).clamp(0.08, 1.0);

@@ -136,7 +136,7 @@ class LocalProgressService implements ProgressService {
     return next;
   }
 
-  @visibleForTesting
+  /// Chờ các lượt ghi SQLite đang chạy xong.
   Future<void> flushPendingWrites() => _operations;
 
   Future<void> _upsertEvents(List<LearningEvent> items) async {

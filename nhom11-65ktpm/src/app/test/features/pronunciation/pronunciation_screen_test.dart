@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:async';
 import 'package:chailish/core/contracts/lesson_repository.dart';
 import 'package:chailish/core/contracts/models/learning_event.dart';
@@ -375,6 +376,10 @@ void main() {
     }
 
     // 2. Thu âm và chấm thật: ghi sự kiện và tính trung bình điểm thanh điệu (你好 3-3)
+    speech.resultToEmit = '你好';
+    // Màn tự cuộn xuống thẻ kết quả: kéo về đầu để bấm micro.
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, 1500));
+    await tester.pumpAndSettle();
     await tester.tap(find.byIcon(Icons.mic));
     await tester.pump();
 
@@ -387,9 +392,26 @@ void main() {
     expect(ev.score, 95.0);
     expect(ev.refId, '你好');
     expect(ev.xp, 5); // >= 90 điểm nhận 5 XP
-    expect(ev.data?['source'], isNotNull);
+    // Lưu xuống CSDL dạng JSON: mọi giá trị trong data phải chuyển được thành JSON.
+    expect(ev.data?['source'], 'offline');
+    expect(() => jsonEncode(ev.toJson()), returnsNormally);
     // Thanh 3 của '你' (95đ) và '好' (85đ) được tính trung bình = 90đ, không bị ghi đè
     expect(ev.data?['tones'], {'3': 90});
+  });
+
+  testWidgets('không nghe được gì thì báo nói lại, không trả điểm và không ghi tiến độ', (tester) async {
+    await tester.pumpWidget(buildTestApp());
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.mic));
+    await tester.pump();
+    await tester.tap(find.byIcon(Icons.stop));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(seconds: 1));
+
+    expect(find.text(kNothingHeard), findsOneWidget);
+    expect(find.text('Kết Quả Đánh Giá Chi Tiết'), findsNothing);
+    expect(progress.recorded, isEmpty);
+    await tester.pumpAndSettle(const Duration(seconds: 9));
   });
 
   testWidgets('opens support exercise bottom sheet on tapping Bài tập bổ trợ (#15)', (tester) async {

@@ -186,6 +186,7 @@ class AiConversation {
   final ConversationSummary? summary;
   final List<AiChatMessage> messages;
   final String disclaimerVi;
+  final DateTime? createdAt;
 
   const AiConversation({
     required this.id,
@@ -197,6 +198,7 @@ class AiConversation {
     required this.summary,
     required this.messages,
     required this.disclaimerVi,
+    this.createdAt,
   });
 
   bool get isCompleted => status == 'completed';
@@ -213,5 +215,6 @@ class AiConversation {
             : ConversationSummary.fromJson(json['summary'] as Map<String, dynamic>),
         messages: _mapList(json['messages']).map(AiChatMessage.fromJson).toList(),
         disclaimerVi: json['disclaimer_vi'] as String? ?? '',
+        createdAt: DateTime.tryParse(json['created_at'] as String? ?? '')?.toLocal(),
       );
 }

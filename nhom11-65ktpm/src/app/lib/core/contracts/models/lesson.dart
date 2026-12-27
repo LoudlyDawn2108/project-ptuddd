@@ -82,6 +82,21 @@ class GrammarPoint {
   );
 }
 
+/// Tình huống đóng vai khi trò chuyện với trợ lý AI (`aiScenario` trong file bài học).
+class AiScenario {
+  final String aiRole;
+  final String learnerRole;
+  final String situation;
+
+  const AiScenario({required this.aiRole, required this.learnerRole, required this.situation});
+
+  factory AiScenario.fromJson(Map<String, dynamic> j) => AiScenario(
+    aiRole: j['aiRole'] as String? ?? '',
+    learnerRole: j['learnerRole'] as String? ?? '',
+    situation: j['situation'] as String? ?? '',
+  );
+}
+
 class Lesson {
   /// Id trên server (bảng `lessons`). Với dữ liệu mẫu offline = thứ tự nạp (1, 2, 3...)
   /// giống hệt id mà `seed_dev.py` tạo trên CSDL mới.
@@ -96,6 +111,7 @@ class Lesson {
   final String? description;
   final List<Word> words;
   final List<GrammarPoint> grammarPoints;
+  final AiScenario? aiScenario;
   final int contentVersion;
 
   const Lesson({
@@ -108,6 +124,7 @@ class Lesson {
     this.topic,
     this.description,
     this.grammarPoints = const [],
+    this.aiScenario,
     this.contentVersion = 1,
   });
 
@@ -129,6 +146,9 @@ class Lesson {
       grammarPoints: [
         for (final g in (j['grammarPoints'] as List? ?? const [])) GrammarPoint.fromJson(g as Map<String, dynamic>),
       ],
+      aiScenario: j['aiScenario'] is Map<String, dynamic>
+          ? AiScenario.fromJson(j['aiScenario'] as Map<String, dynamic>)
+          : null,
     );
   }
 }

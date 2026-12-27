@@ -26,6 +26,19 @@ class UserProfile {
 
   String get shownName => displayName?.isNotEmpty == true ? displayName! : fullName;
 
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'email': email,
+    'full_name': fullName,
+    'display_name': displayName,
+    'avatar_url': avatarUrl,
+    'level': level,
+    'daily_goal_minutes': dailyGoalMinutes,
+    'reminder_time': reminderTime,
+    'xp_total': xpTotal,
+    'placement_done': placementDone,
+  };
+
   factory UserProfile.fromJson(Map<String, dynamic> j) => UserProfile(
     id: j['id'] as String,
     email: j['email'] as String,

@@ -61,6 +61,13 @@ class SQLiteOutbox implements Outbox {
     _retryTimer = null;
   }
 
+  /// Bảng `sync_outbox` vừa bị xoá (đăng xuất / đổi tài khoản).
+  void onCleared() {
+    resetBackoff();
+    _fallbackItems.clear();
+    _emitCount(0);
+  }
+
   void _emitCount(int count) {
     if (!_disposed && !_changes.isClosed) {
       _changes.add(count);

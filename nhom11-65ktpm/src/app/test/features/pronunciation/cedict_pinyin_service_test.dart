@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:chailish/core/contracts/lesson_repository.dart';
 import 'package:chailish/core/contracts/models/lesson.dart';
 import 'package:chailish/features/pronunciation/engine/cedict_pinyin_service.dart';
@@ -260,5 +263,16 @@ void main() {
       expect(service.removeToneMarks('hǎo'), 'hao');
       expect(service.removeToneMarks('lǚ'), 'lü');
     });
+  });
+
+  test('mọi chữ trong màn luyện viết đều có pinyin', () async {
+    final data = jsonDecode(File('assets/data/hanzi_strokes.json').readAsStringSync()) as Map<String, dynamic>;
+    final lessons = CedictPinyinService(AssetLessonRepository());
+    final missing = [
+      for (final hanzi in (data['characters'] as Map<String, dynamic>).keys)
+        if (RegExp(r'[?\u4e00-\u9fff]').hasMatch(await lessons.toPinyin(hanzi))) hanzi,
+    ];
+    expect(missing, isEmpty);
+    expect(await lessons.toPinyin('爷'), 'yé');
   });
 }

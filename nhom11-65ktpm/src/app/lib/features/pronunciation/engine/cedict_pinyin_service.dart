@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../../../../core/contracts/lesson_repository.dart';
 import '../../../../core/contracts/speech_services.dart';
+import 'pinyin_syllables.dart';
 
 /// Bộ chuyển đổi Hán tự sang Pinyin và xử lý biến điệu theo CC-CEDICT.
 /// Chủ sở hữu: Khanh (#12)
@@ -193,9 +194,10 @@ class CedictPinyinService implements PinyinService {
       final allLessons = await _lessons.lessons();
       for (final l in allLessons) {
         for (final w in l.words) {
-          dict[w.hanzi] = w.pinyin.toLowerCase().trim();
+          dict[w.hanzi] = splitPinyinByHanzi(w.hanzi, w.pinyin);
         }
       }
+      _addSingleCharacters(dict, {for (final l in allLessons) for (final w in l.words) w.hanzi});
     } catch (_) {}
 
     // 3. Fallback tích hợp sẵn đảm bảo luôn có đủ từ vựng cơ bản và từng chữ đơn
@@ -222,6 +224,12 @@ class CedictPinyinService implements PinyinService {
       '天': 'tiān', '年': 'nián', '起': 'qǐ', '看': 'kàn', '个': 'gè', '岁': 'suì',
       '零': 'líng', '两': 'liǎng', '百': 'bǎi', '千': 'qiān', '万': 'wàn',
       '点': 'diǎn', '分': 'fēn', '秒': 'miǎo', '月': 'yuè', '日': 'rì',
+      // Chữ có trong màn luyện viết nhưng chỉ gặp ở câu ví dụ, không nằm trong từ vựng nào.
+      '王': 'wáng', '东': 'dōng', '思': 'sī', '已': 'yǐ', '经': 'jīng', '兴': 'xìng',
+      '顶': 'dǐng', '双': 'shuāng', '蓝': 'lán', '黑': 'hēi', '园': 'yuán', '外': 'wài',
+      '正': 'zhèng', '戴': 'dài', '把': 'bǎ', '主': 'zhǔ', '放': 'fàng', '博': 'bó',
+      '物': 'wù', '活': 'huó', '赛': 'sài', '祝': 'zhù', '健': 'jiàn', '康': 'kāng',
+      '按': 'àn', '码': 'mǎ',
       '加': 'jiā', '比': 'bǐ', '等于': 'děng yú', '等': 'děng', '于': 'yú',
     };
     fallbackDict.forEach((k, v) {
@@ -229,6 +237,24 @@ class CedictPinyinService implements PinyinService {
     });
 
     _dict = dict;
+  }
+
+  /// Cách đọc từng chữ suy ra từ các từ đã học (爷爷 yé ye → 爷 yé), để màn luyện viết hiện được
+  /// pinyin của mọi chữ trong bài. Ưu tiên âm có thanh điệu hơn thanh nhẹ, không ghi đè từ điển.
+  static void _addSingleCharacters(Map<String, String> dict, Set<String> words) {
+    final toned = RegExp('[āáǎàēéěèīíǐìōóǒòūúǔùǖǘǚǜ]');
+    final found = <String, String>{};
+    for (final word in words) {
+      final syllables = dict[word]!.split(' ');
+      if (word.length < 2 || syllables.length != word.length) continue;
+      for (var i = 0; i < word.length; i++) {
+        final known = found[word[i]];
+        if (known == null || (!toned.hasMatch(known) && toned.hasMatch(syllables[i]))) {
+          found[word[i]] = syllables[i];
+        }
+      }
+    }
+    found.forEach((char, syllable) => dict.putIfAbsent(char, () => syllable));
   }
 
   @override

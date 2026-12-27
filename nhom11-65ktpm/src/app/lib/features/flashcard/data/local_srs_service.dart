@@ -32,13 +32,16 @@ class LocalSrsService implements SrsService {
   final ProgressService _progress;
   final _dueCountChanges = StreamController<int>.broadcast();
 
+  /// Lúc bắt đầu xem thẻ hiện tại, để tính thời gian ôn vào mục tiêu phút học mỗi ngày.
+  DateTime? _cardShownAt;
+
   LocalSrsService(this._store, this._outbox, this._progress);
 
   @override
   Stream<int> get dueCountChanges => _dueCountChanges.stream;
 
   @override
-  Future<int> dueCount() async => (await dueCards()).length;
+  Future<int> dueCount() async => (await _dueCards()).length;
 
   @override
   Future<List<Word>> dueWords({int limit = 20}) async {
@@ -53,6 +56,7 @@ class LocalSrsService implements SrsService {
   @override
   Future<List<SrsCard>> dueCards({int limit = 20}) async {
     if (limit < 0) throw RangeError.value(limit, 'limit');
+    _cardShownAt = DateTime.now();
     return (await _dueCards()).take(limit).toList();
   }
 
@@ -92,6 +96,12 @@ class LocalSrsService implements SrsService {
     if (card == null) throw StateError('Không tìm thấy thẻ ôn tập: $cardId');
 
     final reviewedAt = DateTime.now();
+    // Bỏ máy giữa chừng thì chỉ tính tối đa 1 phút cho một thẻ.
+    final durationSec = reviewedAt
+        .difference(_cardShownAt ?? reviewedAt)
+        .inSeconds
+        .clamp(1, 60);
+    _cardShownAt = reviewedAt;
     final result = reviewSm2(
       Sm2State(
         repetitions: card.repetitions,
@@ -120,6 +130,7 @@ class LocalSrsService implements SrsService {
         LearningEvent(
           type: LearningEventType.srsReview,
           xp: 1,
+          durationSec: durationSec,
           refId: updated.wordKey,
           data: {'quality': quality, 'card_type': updated.cardType.wire},
         ),
@@ -141,6 +152,9 @@ class LocalSrsService implements SrsService {
     }
     return updated;
   }
+
+  /// Bảng thẻ vừa thay đổi từ bên ngoài (kéo từ server, đổi tài khoản): báo lại số thẻ đến hạn.
+  Future<void> refreshDueCount() => _emitDueCount();
 
   Future<void> _emitDueCount() async {
     final count = await dueCount();
