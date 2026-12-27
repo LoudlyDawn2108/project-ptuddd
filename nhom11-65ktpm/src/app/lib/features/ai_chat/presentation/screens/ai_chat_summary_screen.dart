@@ -286,7 +286,7 @@ class _SummaryBody extends StatelessWidget {
           label: 'Hoàn thành',
           prominent: true,
           expand: true,
-          onPressed: () => Navigator.of(context).maybePop(),
+          onPressed: () => Navigator.of(context).maybePop(true),
         ),
       ],
     );

@@ -62,6 +62,10 @@ class FlutterTtsService implements TtsService {
   bool _configured = false;
   bool _isPlaying = false;
 
+  /// Máy không có bộ đọc nào thì plugin giữ lệnh đọc chờ mãi, không trả kết quả: hết giờ thì bỏ qua
+  /// để màn hình không treo. Bình thường lệnh trả về ngay khi bắt đầu đọc.
+  static const _speakTimeout = Duration(seconds: 3);
+
   @override
   Future<void> initialize() async {
     await _ensureConfigured();
@@ -106,7 +110,7 @@ class FlutterTtsService implements TtsService {
       // Chỉ chạy khi màn hình gọi initialize() chủ động, không chạy trong speak()
       // để máy thật hoặc các màn khác không bị trễ.
       await _tts.setVolume(0.0);
-      await _tts.speak(' ');
+      await _tts.speak(' ').timeout(_speakTimeout);
       await Future<void>.delayed(const Duration(milliseconds: 800));
       await _tts.setVolume(1.0);
       await Future<void>.delayed(const Duration(milliseconds: 100));
@@ -130,7 +134,7 @@ class FlutterTtsService implements TtsService {
       final clean = text.replaceAll('……', '').trim();
       if (clean.isNotEmpty) {
         _isPlaying = true;
-        await _tts.speak(clean);
+        await _tts.speak(clean).timeout(_speakTimeout);
       }
     } catch (e) {
       debugPrint('TTS speak error: $e');

@@ -211,6 +211,55 @@ void main() {
     expect(find.byKey(const Key('summary-body')), findsOneWidget);
   });
 
+  testWidgets('bấm Hoàn thành ở tổng kết thì rời luôn cuộc trò chuyện', (tester) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          aiChatRepositoryProvider.overrideWithValue(repo),
+          chatTtsProvider.overrideWithValue(tts),
+          chatSpeechInputProvider.overrideWithValue(speech),
+          lessonRepositoryProvider.overrideWithValue(_FakeLessons()),
+        ],
+        child: MaterialApp(
+          home: Builder(
+            builder: (context) => TextButton(
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(builder: (_) => const AiChatScreen(lessonId: 1, lessonTitle: 'Chào hỏi')),
+              ),
+              child: const Text('BÀI HỌC'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('BÀI HỌC'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('chat-input')), '我是学生。');
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('send-button')));
+    await tester.pump();
+    final stream = (await tester.runAsync(() => repo.replyWithoutGrammar()))!;
+    stream.add(GrammarReceived(GrammarFeedback.fromJson(grammarJson(correct: false))));
+    await tester.runAsync(stream.close);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('finish-early')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Kết thúc'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('summary-body')), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Hoàn thành'),
+      200,
+      scrollable: find.descendant(of: find.byKey(const Key('summary-body')), matching: find.byType(Scrollable)).first,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Hoàn thành'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AiChatScreen), findsNothing);
+    expect(find.text('BÀI HỌC'), findsOneWidget);
+  });
+
   testWidgets('lịch sử hiện tên bài, điểm phiên đã xong và phiên đang dở', (tester) async {
     // Phiên 0 lượt (mở rồi thoát) không hiện.
     repo.conversations = [conversation(turnCount: 0), conversation(turnCount: 3), completedConversation()];

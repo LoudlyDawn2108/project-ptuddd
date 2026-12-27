@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:chailish/core/contracts/speech_services.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -130,5 +131,32 @@ void main() {
       expect(found, isFalse);
       expect(tried, ['broken.google', 'samsung']);
     });
+  });
+
+  testWidgets('máy không có bộ đọc nào: chuẩn bị và đọc mẫu vẫn xong, không treo màn hình', (tester) async {
+    const channel = MethodChannel('flutter_tts');
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(channel, (call) {
+      return switch (call.method) {
+        'speak' => Completer<Object?>().future, // plugin giữ lệnh chờ engine, không bao giờ trả lời
+        'isLanguageAvailable' => Future.value(false),
+        'getEngines' => Future.value(<Object?>[]),
+        _ => Future.value(1),
+      };
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+
+    final tts = FlutterTtsService();
+    var ready = false;
+    var spoken = false;
+    unawaited(tts.initialize().then((_) => ready = true));
+    await tester.pump(const Duration(seconds: 4));
+    await tester.pump(const Duration(seconds: 1));
+    expect(ready, isTrue);
+
+    unawaited(tts.speak('你好').then((_) => spoken = true));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(seconds: 4));
+    expect(spoken, isTrue);
   });
 }

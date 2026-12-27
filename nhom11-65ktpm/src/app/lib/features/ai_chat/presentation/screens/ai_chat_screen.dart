@@ -149,8 +149,8 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen> {
     if (conversationId == null) return;
     final controller = ref.read(aiChatControllerProvider.notifier);
     controller.markFinished();
-    await Navigator.of(context).push(
-      CupertinoPageRoute<void>(
+    final done = await Navigator.of(context).push(
+      CupertinoPageRoute<bool>(
         builder: (context) => AiChatSummaryScreen(
           conversationId: conversationId,
           pendingAnalysis: controller.pendingAnalysis,
@@ -161,6 +161,8 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen> {
         ),
       ),
     );
+    // Bấm "Hoàn thành": rời luôn cuộc trò chuyện. Bấm Back thì ở lại xem hội thoại.
+    if (done == true && mounted) await Navigator.of(context).maybePop();
   }
 
   Future<void> _confirmFinishEarly() async {
