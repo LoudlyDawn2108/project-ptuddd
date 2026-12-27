@@ -37,12 +37,14 @@ services:
       DATABASE_URL: postgresql+psycopg2://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@db:5432/${POSTGRES_DB:-chailish_db}
       ENVIRONMENT: ${ENVIRONMENT:-development}
       LESSONS_DATA_DIR: /app/data/lessons
+      # Trong container, 127.0.0.1 là chính container: proxy AI chạy trên máy host cần địa chỉ riêng.
+      OPENAI_BASE_URL: ${DOCKER_OPENAI_BASE_URL:-${OPENAI_BASE_URL:-}}
     volumes:
       # Bài học JSON dùng chung với app, để chạy seed trong container:
       #   docker compose exec api python -m scripts.seed_dev --reset
       - ../../data/lessons:/app/data/lessons:ro
     # Gọi dịch vụ chạy trên máy host (vd. proxy AI tương thích OpenAI) bằng
-    # OPENAI_BASE_URL=http://host.docker.internal:<cổng>/v1 — 127.0.0.1 trong container là chính container.
+    # DOCKER_OPENAI_BASE_URL=http://host.docker.internal:<cổng>/v1 trong .env.
     extra_hosts:
       - "host.docker.internal:host-gateway"
     depends_on:
@@ -68,6 +70,16 @@ services:
       # Đặt fullchain.pem + privkey.pem (Let's Encrypt) vào nginx/certs để dùng chứng chỉ thật.
       - ./nginx/certs:/etc/nginx/certs
       - certbot_www:/var/www/certbot
+
+  # Chỉ cần trên Linux khi proxy AI của máy host chỉ nghe 127.0.0.1:8082 (Docker Desktop tự nối được).
+  # Bật bằng COMPOSE_PROFILES=local-ai trong .env. Chỉ mở trên cầu nối docker0, không lộ ra mạng LAN.
+  ai-bridge:
+    image: nginx:1.27-alpine
+    profiles: ["local-ai"]
+    network_mode: host
+    restart: unless-stopped
+    volumes:
+      - ./nginx/ai-bridge.conf:/etc/nginx/nginx.conf:ro
 
 volumes:
   postgres_data:
