@@ -1,16 +1,21 @@
 """Kiểm thử API trợ lý AI với provider giả (không gọi Claude/OpenAI thật)."""
 
+import asyncio
 import json
+import uuid
 
 import pytest
 
+from app.api.routes import ai as ai_routes
 from app.api.routes.ai import get_ai_provider
 from app.core.config import settings
+from app.db.session import get_session_factory
 from app.main import app
 from app.models import AiConversation, AiMessage, Course, GrammarFeedback, Lesson, Word
+from app.services.ai import service
 from app.services.ai.pricing import Usage
 from app.services.ai.providers import AIProviderError, GrammarResult, ReplyDelta, ReplyResult
-from app.services.ai.schemas import ChatTurn, GrammarAnalysis
+from app.services.ai.schemas import ChatTurn, GrammarAnalysis, keep_chinese
 
 
 def make_turn(hanzi="你好！你是学生吗？", should_end=False) -> ChatTurn:
@@ -64,6 +69,7 @@ class FakeProvider:
         self.grammar_calls: list[dict] = []
         self.fail_reply = False
         self.fail_grammar = False
+        self.grammar_delay = 0.0
         self.end_conversation = False
 
     async def stream_reply(self, *, lesson_context, history, cache_key):
@@ -79,6 +85,7 @@ class FakeProvider:
 
     async def analyze_grammar(self, *, lesson_context, question, answer, cache_key):
         self.grammar_calls.append({"question": question, "answer": answer})
+        await asyncio.sleep(self.grammar_delay)
         if self.fail_grammar:
             raise AIProviderError("Phân tích lỗi giả lập")
         return GrammarResult(
@@ -91,6 +98,7 @@ class FakeProvider:
 @pytest.fixture()
 def fake_provider():
     provider = FakeProvider()
+    ai_routes._opening_cache.clear()
     app.dependency_overrides[get_ai_provider] = lambda: provider
     yield provider
     app.dependency_overrides.pop(get_ai_provider, None)
@@ -184,7 +192,7 @@ def test_send_message_streams_reply_and_grammar(client, auth_headers, fake_provi
     names = [e for e, _ in events]
 
     assert names[0] == "user_message"
-    assert names[-2:] == ["message", "done"]
+    assert names.index("message") + 1 == names.index("done")
     assert "grammar" in names
     streamed = "".join(d["text"] for e, d in events if e == "delta")
     assert streamed == "你好！你是学生吗？"
@@ -244,7 +252,90 @@ def test_grammar_failure_keeps_conversation_going(client, auth_headers, fake_pro
     events = parse_sse(send(client, auth_headers, conv["id"]).text)
     names = [e for e, _ in events]
     assert "grammar_error" in names and "grammar" not in names
-    assert names[-1] == "done"
+    assert "done" in names and "error" not in names
+
+
+def test_slow_grammar_does_not_block_the_turn(client, auth_headers, fake_provider, lessons):
+    """Phân tích ngữ pháp chậm: `done` tới trước để người học trả lời tiếp, `grammar` tới sau."""
+    conv = start(client, auth_headers, lessons[0].id)
+    fake_provider.grammar_delay = 0.2
+    names = [e for e, _ in parse_sse(send(client, auth_headers, conv["id"]).text)]
+    assert names[-3:] == ["message", "done", "grammar"]
+
+
+def test_grammar_is_saved_even_if_client_leaves_after_done(
+    client, auth_headers, fake_provider, lessons, db_session
+):
+    """Rời màn hình ngay khi AI trả lời xong thì phân tích vẫn chạy nốt và được lưu."""
+    conv = start(client, auth_headers, lessons[0].id)
+    row = db_session.get(AiConversation, uuid.UUID(conv["id"]))
+    message = service.add_user_message(db_session, row, "我学生。", "text")
+    db_session.commit()
+    fake_provider.grammar_delay = 0.05
+
+    async def leave_after_done() -> None:
+        stream = ai_routes._stream_turn(
+            provider=fake_provider,
+            session_factory=app.dependency_overrides[get_session_factory](),
+            user_id=row.user_id,
+            conversation_id=row.id,
+            user_message_id=message.id,
+            lesson_context="",
+            history=[],
+            cache_key="test",
+            question=None,
+            answer="我学生。",
+        )
+        async for event in stream:
+            if event.startswith("event: done"):
+                break
+        await stream.aclose()
+        await asyncio.gather(*ai_routes._grammar_tasks)
+
+    asyncio.run(leave_after_done())
+    data = client.get(f"/api/ai/conversations/{conv['id']}", headers=auth_headers).json()
+    assert data["turn_count"] == 1
+    assert data["messages"][1]["grammar_feedback"]["score"] == 70
+
+
+def test_translation_leaked_into_hanzi_is_removed(client, auth_headers, fake_provider, lessons):
+    leaked = make_turn(hanzi="你好！你叫什么名字？\n\n(Vietnamese: Xin chào! Bạn tên gì?)")
+
+    async def stream_reply(**_):
+        for piece in ("你好！", "你叫什么名字？\n", "\n(Vietnamese: ", "Xin chào!)"):
+            yield ReplyDelta(piece)
+        yield ReplyResult(turn=leaked, usage=Usage(), model="m")
+
+    fake_provider.stream_reply = stream_reply
+    conv = start(client, auth_headers, lessons[0].id)
+    assert conv["messages"][0]["content"] == "你好！你叫什么名字？"
+    events = parse_sse(send(client, auth_headers, conv["id"]).text)
+    assert "".join(d["text"] for e, d in events if e == "delta") == "你好！你叫什么名字？"
+    assert dict(events)["message"]["content"] == "你好！你叫什么名字？"
+
+
+@pytest.mark.parametrize(
+    ("raw", "clean"),
+    [
+        ("你好，Nam！", "你好，Nam！"),
+        ("你好！（nǐ hǎo）", "你好！"),
+        ("三（个）苹果", "三（个）苹果"),
+        ("hello", "hello"),
+    ],
+)
+def test_keep_chinese(raw, clean):
+    assert keep_chinese(raw) == clean
+
+
+def test_opening_line_is_reused_for_the_same_lesson(client, auth_headers, fake_provider, lessons):
+    first = start(client, auth_headers, lessons[0].id)
+    second = start(client, auth_headers, lessons[0].id)
+    assert len(fake_provider.reply_histories) == 1
+    assert second["id"] != first["id"]
+    assert second["messages"][0]["content"] == first["messages"][0]["content"]
+
+    start(client, auth_headers, lessons[1].id)
+    assert len(fake_provider.reply_histories) == 2
 
 
 def test_message_validation(client, auth_headers, fake_provider, lessons):

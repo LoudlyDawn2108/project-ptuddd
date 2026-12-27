@@ -4,18 +4,23 @@
 
     event: user_message   data: {"id": "..."}                    # đã lưu câu của người học
     event: delta          data: {"text": "你好"}                 # từng đoạn Hán tự của AI (gõ chữ)
+    event: message        data: {AiMessageOut}                   # câu AI hoàn chỉnh: pinyin, nghĩa, gợi ý
+    event: done           data: {"turn_count", "max_turns", "should_finish", ...}  # được trả lời tiếp
     event: grammar        data: {GrammarFeedbackOut}             # phân tích ngữ pháp câu người học
     event: grammar_error  data: {"message": "..."}               # (nếu phân tích lỗi, hội thoại vẫn tiếp tục)
-    event: message        data: {AiMessageOut}                   # câu AI hoàn chỉnh: pinyin, nghĩa, gợi ý
-    event: done           data: {"turn_count", "max_turns", "should_finish", ...}
     event: error          data: {"message", "retryable"}         # lỗi: câu của người học không được tính lượt
+
+Phân tích ngữ pháp thường lâu hơn câu trả lời nhiều lần nên `grammar` có thể tới SAU `done`
+(luồng chỉ đóng khi đã gửi `grammar` / `grammar_error`). Client không phải chờ nó để gửi câu tiếp.
 """
 
 import asyncio
 import json
 import logging
+import re
 import uuid
 from collections.abc import AsyncIterator
+from dataclasses import replace
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -37,6 +42,7 @@ from app.schemas.ai import (
     MessageCreate,
 )
 from app.services.ai import service
+from app.services.ai.pricing import Usage
 from app.services.ai.providers import (
     AIProvider,
     AIProviderError,
@@ -53,6 +59,14 @@ logger = logging.getLogger("chailish.ai")
 router = APIRouter(prefix="/ai", tags=["ai-assistant"])
 
 SessionFactory = Annotated[sessionmaker[Session], Depends(get_session_factory)]
+
+# Phân tích ngữ pháp còn chạy sau khi lượt đã xong: giữ tham chiếu để asyncio không thu hồi task.
+_grammar_tasks: set[asyncio.Task[str]] = set()
+
+# Câu mở đầu chỉ phụ thuộc bài học nên dùng lại được: người sau mở cùng bài không phải chờ AI.
+# Khóa gồm cả nội dung bài -> sửa bài học là tự gọi AI lại.
+_OPENING_CACHE_SIZE = 128
+_opening_cache: dict[tuple[str, str, str], ReplyResult] = {}
 
 
 def get_ai_provider() -> AIProvider:
@@ -97,21 +111,27 @@ async def start_conversation(
         service.ensure_can_start(db, user)
     except AiLimitError as exc:
         raise _limit_error(exc) from exc
-    ctx = _lesson_context(db, body.lesson_id)
+    lesson_context = _lesson_context(db, body.lesson_id).render()
 
-    result: ReplyResult | None = None
-    try:
-        async for item in provider.stream_reply(
-            lesson_context=ctx.render(),
-            history=[service.ChatMessage("user", service.START_MARKER)],
-            cache_key=f"chailish-lesson-{body.lesson_id}",
-        ):
-            if isinstance(item, ReplyResult):
-                result = item
-    except AIProviderError as exc:
-        raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=exc.message) from exc
+    opening_key = (provider.name, provider.model, lesson_context)
+    result = _opening_cache.get(opening_key)
     if result is None:
-        raise HTTPException(status_code=502, detail="AI không phản hồi, vui lòng thử lại.")
+        try:
+            async for item in provider.stream_reply(
+                lesson_context=lesson_context,
+                history=[service.ChatMessage("user", service.START_MARKER)],
+                cache_key=f"chailish-lesson-{body.lesson_id}",
+            ):
+                if isinstance(item, ReplyResult):
+                    result = item
+        except AIProviderError as exc:
+            raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=exc.message) from exc
+        if result is None:
+            raise HTTPException(status_code=502, detail="AI không phản hồi, vui lòng thử lại.")
+        if len(_opening_cache) >= _OPENING_CACHE_SIZE:
+            _opening_cache.pop(next(iter(_opening_cache)))
+        # Lần dùng lại không tốn token nên không cộng chi phí cho phiên sau.
+        _opening_cache[opening_key] = replace(result, usage=Usage())
 
     # Chỉ tạo phiên khi AI đã mở đầu thành công -> lỗi AI không bị tính vào giới hạn.
     conv = service.create_conversation(db, user, body.lesson_id, provider.name, provider.model)
@@ -182,60 +202,59 @@ async def _stream_turn(
     answer: str,
     grammar_points: list[dict] | None = None,
 ) -> AsyncIterator[str]:
-    # Phân tích ngữ pháp chạy song song với việc stream câu trả lời của AI.
-    grammar_task: asyncio.Task[GrammarResult] = asyncio.create_task(
-        provider.analyze_grammar(
-            lesson_context=lesson_context, question=question, answer=answer, cache_key=cache_key
-        )
-    )
-    grammar_handled = False
-    completed = False
-
-    def persist_grammar() -> list[str]:
-        """Lưu kết quả phân tích (nếu có) và trả về các sự kiện SSE tương ứng."""
+    async def analyze_and_save() -> str:
+        """Phân tích ngữ pháp, lưu kết quả và trả về sự kiện SSE tương ứng."""
         try:
-            result = grammar_task.result()
+            result: GrammarResult = await provider.analyze_grammar(
+                lesson_context=lesson_context, question=question, answer=answer, cache_key=cache_key
+            )
+            with session_factory() as s:
+                conv = s.get(AiConversation, conversation_id)
+                msg = s.get(AiMessage, user_message_id)
+                feedback = service.save_grammar_feedback(
+                    s, conv, msg, result.analysis, result.model, result.usage,
+                    grammar_points=grammar_points,
+                )
+                s.commit()
+                return _sse("grammar", GrammarFeedbackOut.model_validate(feedback).model_dump())
         except AIProviderError as exc:
-            return [_sse("grammar_error", {"message": exc.message})]
+            return _sse("grammar_error", {"message": exc.message})
         except Exception:  # noqa: BLE001 - phân tích lỗi không được làm hỏng hội thoại
             logger.exception("Phân tích ngữ pháp thất bại")
-            return [_sse("grammar_error", {"message": "Không phân tích được ngữ pháp câu này."})]
-        with session_factory() as s:
-            conv = s.get(AiConversation, conversation_id)
-            msg = s.get(AiMessage, user_message_id)
-            feedback = service.save_grammar_feedback(
-                s, conv, msg, result.analysis, result.model, result.usage,
-                grammar_points=grammar_points,
-            )
-            s.commit()
-            return [_sse("grammar", GrammarFeedbackOut.model_validate(feedback).model_dump())]
+            return _sse("grammar_error", {"message": "Không phân tích được ngữ pháp câu này."})
+
+    # Phân tích ngữ pháp chạy song song với việc stream câu trả lời của AI.
+    grammar_task = asyncio.create_task(analyze_and_save())
+    _grammar_tasks.add(grammar_task)
+    grammar_task.add_done_callback(_grammar_tasks.discard)
+    grammar_sent = False
+    completed = False
 
     try:
         yield _sse("user_message", {"id": user_message_id})
         reply: ReplyResult | None = None
+        note_started = False
         try:
             async for item in provider.stream_reply(
                 lesson_context=lesson_context, history=history, cache_key=cache_key
             ):
                 if isinstance(item, ReplyDelta):
-                    yield _sse("delta", {"text": item.text})
+                    # Model đôi khi viết thêm bản dịch sau câu chữ Hán: không gõ phần đó ra màn hình
+                    # (câu hoàn chỉnh trong `message` đã được lọc bằng keep_chinese).
+                    text, *note = re.split(r"[\n(（]", item.text, maxsplit=1)
+                    if text and not note_started:
+                        yield _sse("delta", {"text": text})
+                    note_started = note_started or bool(note)
                 else:
                     reply = item
-                if not grammar_handled and grammar_task.done():
-                    grammar_handled = True
-                    for event in persist_grammar():
-                        yield event
+                if not grammar_sent and grammar_task.done():
+                    grammar_sent = True
+                    yield grammar_task.result()
             if reply is None:
                 raise AIProviderError("AI không phản hồi, vui lòng thử lại.")
         except AIProviderError as exc:
             yield _sse("error", {"message": exc.message, "retryable": exc.retryable})
             return
-
-        if not grammar_handled:
-            await asyncio.wait({grammar_task})
-            grammar_handled = True
-            for event in persist_grammar():
-                yield event
 
         with session_factory() as s:
             conv = s.get(AiConversation, conversation_id)
@@ -255,13 +274,15 @@ async def _stream_turn(
         completed = True
         yield _sse("message", message_payload)
         yield _sse("done", done_payload)
+        if not grammar_sent:
+            # shield: client rời màn hình lúc này thì phân tích vẫn chạy nốt để có trong tổng kết.
+            yield await asyncio.shield(grammar_task)
     except Exception:
         logger.exception("Lỗi khi stream câu trả lời AI")
         yield _sse("error", {"message": "Đã có lỗi xảy ra, vui lòng thử lại.", "retryable": True})
     finally:
-        if not grammar_task.done():
-            grammar_task.cancel()
         if not completed:
+            grammar_task.cancel()
             # Lượt lỗi / client ngắt kết nối: xóa câu của người học để không tính lượt
             # và để lịch sử gửi AI lần sau luôn xen kẽ user/assistant.
             with session_factory() as s:

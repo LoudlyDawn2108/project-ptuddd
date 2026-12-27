@@ -8,6 +8,7 @@ import '../../../core/constants/app_constants.dart';
 import '../../../core/contracts/contracts.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/glass.dart';
+import '../../lessons/presentation/lesson_providers.dart';
 import '../domain/daily_plan.dart';
 import 'daily_plan_providers.dart';
 
@@ -50,6 +51,15 @@ const Map<String, String> _avatarPresetGlyphs = {
   'preset:star': '星',
 };
 
+/// Bài đang học, để Trợ lý AI và Luyện phát âm mở đúng nội dung; `null` nếu chưa tải được.
+Future<Lesson?> _currentLesson(WidgetRef ref) async {
+  try {
+    return await ref.read(currentLessonProvider.future).timeout(const Duration(seconds: 3));
+  } catch (_) {
+    return null;
+  }
+}
+
 class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
 
@@ -91,6 +101,17 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final level = Uri.encodeQueryComponent(node.stageLevel ?? 'HSK1');
     context.push(
       '/stage-quiz/${node.id}?level=$level&title=${Uri.encodeComponent(node.title)}',
+    );
+  }
+
+  Future<void> _openAiChat() async {
+    final lesson = await _currentLesson(ref);
+    if (!mounted) return;
+    context.push(
+      Uri(
+        path: AppConstants.aiChatRoute,
+        queryParameters: lesson == null ? null : {'lessonId': '${lesson.id}', 'title': lesson.title},
+      ).toString(),
     );
   }
 
@@ -207,7 +228,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               const SizedBox(height: 28),
               EntranceAnimation(index: 5, child: Text('Tính Năng Cốt Lõi', style: theme.textTheme.titleLarge)),
               const SizedBox(height: 12),
-              EntranceAnimation(index: 6, child: _FeaturedAiCard(onTap: () => context.push(AppConstants.aiChatRoute))),
+              EntranceAnimation(index: 6, child: _FeaturedAiCard(onTap: _openAiChat)),
               const SizedBox(height: 12),
               GridView.count(
                 crossAxisCount: 2,
@@ -800,7 +821,13 @@ class _FeatureCard extends ConsumerWidget {
         ) ??
         feature.subtitle;
     return GlassCard(
-      onTap: () => context.push(feature.route),
+      onTap: () async {
+        final lesson = feature.route == AppConstants.pronunciationRoute
+            ? await _currentLesson(ref)
+            : null;
+        if (!context.mounted) return;
+        context.push(lesson == null ? feature.route : '${feature.route}?lessonId=${lesson.id}');
+      },
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

@@ -62,6 +62,22 @@ void main() {
     expect(await service.dueWords(limit: 2), [word, secondWord]);
   });
 
+  test('số thẻ đến hạn không bị giới hạn ở 20', () async {
+    await service.addWords([
+      for (var i = 0; i < 10; i++)
+        Word(code: 'w$i', hanzi: '字$i', pinyin: 'zì', meaningVi: 'chữ $i', lessonCode: 'l'),
+    ]);
+    expect(await service.dueCount(), 30);
+    expect(await service.dueCards(), hasLength(20));
+  });
+
+  test('lượt ôn có thời lượng để tính vào mục tiêu phút học', () async {
+    await service.addWords([word]);
+    final card = (await service.dueCards()).first;
+    await service.reviewCard(cardId: card.id, quality: 4);
+    expect(progress.events.single.durationSec, inInclusiveRange(1, 60));
+  });
+
   test('emits updated due count when words are added', () async {
     final nextCount = service.dueCountChanges.first;
     await service.addWords([word]);

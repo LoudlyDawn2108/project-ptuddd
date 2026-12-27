@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/contracts/contracts.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/widgets/glass.dart';
+import '../auth/application/local_account_data.dart';
 
 /// Menu dành cho nhóm phát triển (chỉ hiện ở bản debug, nút 🛠 trên trang chủ).
 ///
@@ -34,11 +35,11 @@ class _DevMenuScreenState extends ConsumerState<DevMenuScreen> {
   }
 
   Future<void> _login(String email) => _run('Đã đăng nhập $email', () async {
-    await ref.read(authRepositoryProvider).login(email, 'Demo12345');
+    final accountData = ref.read(localAccountDataProvider);
+    final user = await ref.read(authRepositoryProvider).login(email, 'Demo12345');
+    await accountData.switchTo(user.id);
     ref.invalidate(currentUserProvider);
-    final progress = ref.read(progressServiceProvider);
-    await ref.read(outboxProvider).flush();
-    await progress.pullFromServer();
+    await accountData.restore();
   });
 
   @override
@@ -101,7 +102,10 @@ class _DevMenuScreenState extends ConsumerState<DevMenuScreen> {
                       GlassButton(
                         label: 'Đăng xuất',
                         onPressed: () => _run('Đã đăng xuất', () async {
+                          final accountData = ref.read(localAccountDataProvider);
+                          await accountData.flushPending();
                           await ref.read(authRepositoryProvider).logout();
+                          await accountData.clear();
                           ref.invalidate(currentUserProvider);
                         }),
                       ),

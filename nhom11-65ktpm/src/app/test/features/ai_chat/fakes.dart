@@ -78,8 +78,18 @@ class FakeAiChatRepository implements AiChatRepository {
     return current!.stream;
   }
 
+  final resumed = <String>[];
+
   @override
-  Future<AiConversation> getConversation(String id) async => startResult;
+  Future<AiConversation> getConversation(String id) async {
+    resumed.add(id);
+    return startResult;
+  }
+
+  List<AiConversation> conversations = const [];
+
+  @override
+  Future<List<AiConversation>> listConversations() async => conversations;
 
   int finishCalls = 0;
   AiConversation? finishResult;
@@ -101,6 +111,16 @@ class FakeAiChatRepository implements AiChatRepository {
     c.add(TurnDone(turnCount: turnCount, maxTurns: 8, shouldFinish: shouldFinish));
     await c.close();
   }
+
+  /// AI đã trả lời xong nhưng phân tích ngữ pháp chưa có: luồng vẫn mở.
+  Future<StreamController<AiChatStreamEvent>> replyWithoutGrammar({String userId = 'u1', String replyId = 'a2'}) async {
+    final c = current!;
+    c.add(UserMessageSaved(userId));
+    c.add(AssistantMessageReceived(AiChatMessage.fromJson(assistantJson(replyId, '你叫什么名字？'))));
+    c.add(const TurnDone(turnCount: 1, maxTurns: 8, shouldFinish: false));
+    await Future<void>.delayed(Duration.zero);
+    return c;
+  }
 }
 
 class FakeTts implements ChatTts {
@@ -118,6 +138,7 @@ class FakeTts implements ChatTts {
 
 class FakeSpeechInput implements ChatSpeechInput {
   void Function(String text, bool isFinal)? _onResult;
+  void Function(String error)? _onError;
 
   @override
   Future<bool> initialize() async => true;
@@ -129,7 +150,10 @@ class FakeSpeechInput implements ChatSpeechInput {
     void Function(String error)? onError,
   }) async {
     _onResult = onResult;
+    _onError = onError;
   }
+
+  void failWith(String error) => _onError?.call(error);
 
   void say(String text, {bool isFinal = true}) => _onResult?.call(text, isFinal);
 

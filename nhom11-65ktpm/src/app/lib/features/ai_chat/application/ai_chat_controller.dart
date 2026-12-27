@@ -103,6 +103,9 @@ class AiChatState {
   final Set<String> revealedTranslations;
   final String disclaimer;
 
+  /// Không mở được phiên vì chưa đăng nhập (hoặc phiên đăng nhập đã hết hạn).
+  final bool needsLogin;
+
   const AiChatState({
     this.lessonId,
     this.conversationId,
@@ -114,6 +117,7 @@ class AiChatState {
     this.failedInput,
     this.revealedTranslations = const {},
     this.disclaimer = '',
+    this.needsLogin = false,
   });
 
   bool get canSend => phase == ChatPhase.ready && conversationId != null;
@@ -141,6 +145,7 @@ class AiChatState {
     bool clearFailedInput = false,
     Set<String>? revealedTranslations,
     String? disclaimer,
+    bool? needsLogin,
   }) =>
       AiChatState(
         lessonId: lessonId ?? this.lessonId,
@@ -153,6 +158,7 @@ class AiChatState {
         failedInput: clearFailedInput ? null : (failedInput ?? this.failedInput),
         revealedTranslations: revealedTranslations ?? this.revealedTranslations,
         disclaimer: disclaimer ?? this.disclaimer,
+        needsLogin: needsLogin ?? this.needsLogin,
       );
 }
 
@@ -163,13 +169,18 @@ class AiChatController extends Notifier<AiChatState> {
   static const _pendingUserId = '__pending_user__';
   static const _pendingAiId = '__pending_ai__';
 
-  StreamSubscription<AiChatStreamEvent>? _subscription;
+  /// Các lượt chưa nhận đủ dữ liệu. Phân tích ngữ pháp tới sau câu trả lời của AI nên
+  /// lượt trước có thể còn mở khi người học đã gửi câu tiếp theo.
+  final _openTurns = <StreamSubscription<AiChatStreamEvent>, Completer<void>>{};
+
+  /// Cách mở phiên gần nhất (phiên mới hay phiên dở), để nút Thử lại làm đúng việc đó.
+  Future<AiConversation> Function()? _load;
 
   AiChatRepository get _repo => ref.read(aiChatRepositoryProvider);
 
   @override
   AiChatState build() {
-    ref.onDispose(() => _subscription?.cancel());
+    ref.onDispose(_closeOpenTurns);
     return const AiChatState();
   }
 
@@ -179,10 +190,31 @@ class AiChatController extends Notifier<AiChatState> {
     return 'Đã có lỗi xảy ra, vui lòng thử lại.';
   }
 
-  Future<void> start(int lessonId) async {
+  void _closeOpenTurns() {
+    for (final MapEntry(key: subscription, value: completer) in _openTurns.entries.toList()) {
+      subscription.cancel();
+      if (!completer.isCompleted) completer.complete();
+    }
+    _openTurns.clear();
+  }
+
+  /// Chờ phân tích ngữ pháp của các câu đã gửi; `null` nếu không còn câu nào đang phân tích.
+  Future<void>? get pendingAnalysis =>
+      _openTurns.isEmpty ? null : Future.wait([for (final c in _openTurns.values) c.future]);
+
+  /// Mở phiên mới cho bài học.
+  Future<void> start(int lessonId) => _open(lessonId, () => _repo.startConversation(lessonId));
+
+  /// Mở lại phiên đang dở từ lịch sử.
+  Future<void> resume(String conversationId, {required int lessonId}) =>
+      _open(lessonId, () => _repo.getConversation(conversationId));
+
+  Future<void> _open(int lessonId, Future<AiConversation> Function() load) async {
+    _closeOpenTurns();
+    _load = load;
     state = AiChatState(lessonId: lessonId, phase: ChatPhase.starting);
     try {
-      final conv = await _repo.startConversation(lessonId);
+      final conv = await load();
       if (!ref.mounted) return;
       state = state.copyWith(
         conversationId: conv.id,
@@ -195,13 +227,19 @@ class AiChatController extends Notifier<AiChatState> {
       );
     } catch (e) {
       if (!ref.mounted) return;
-      state = state.copyWith(phase: ChatPhase.startFailed, errorMessage: _messageOf(e));
+      final needsLogin = e is ApiException && e.statusCode == 401;
+      state = state.copyWith(
+        phase: ChatPhase.startFailed,
+        needsLogin: needsLogin,
+        errorMessage: needsLogin ? 'Đăng nhập để trò chuyện cùng trợ lý AI.' : _messageOf(e),
+      );
     }
   }
 
   Future<void> retryStart() async {
     final lessonId = state.lessonId;
-    if (lessonId != null) await start(lessonId);
+    final load = _load;
+    if (lessonId != null && load != null) await _open(lessonId, load);
   }
 
   void toggleTranslation(String bubbleId) {
@@ -262,7 +300,21 @@ class AiChatController extends Notifier<AiChatState> {
       );
     }
 
-    _subscription = _repo.sendMessage(conversationId, content, inputMethod: inputMethod).listen(
+    /// Luồng đóng khi chưa có kết quả phân tích: lượt vẫn tính, chỉ báo thiếu phân tích.
+    void settleGrammar() => updateBubble(
+          userBubbleId,
+          (b) => b.grammarStatus == GrammarStatus.pending
+              ? b.copyWith(grammarStatus: GrammarStatus.failed)
+              : b,
+        );
+
+    late final StreamSubscription<AiChatStreamEvent> subscription;
+    void close() {
+      _openTurns.remove(subscription);
+      if (!completer.isCompleted) completer.complete();
+    }
+
+    subscription = _repo.sendMessage(conversationId, content, inputMethod: inputMethod).listen(
       (event) {
         if (!ref.mounted) return;
         switch (event) {
@@ -296,21 +348,22 @@ class AiChatController extends Notifier<AiChatState> {
               phase: shouldFinish ? ChatPhase.finished : ChatPhase.ready,
             );
           case StreamFailed(:final message):
-            fail(message);
+            finished ? settleGrammar() : fail(message);
         }
       },
       onError: (Object e) {
-        if (ref.mounted) fail(_messageOf(e));
-        if (!completer.isCompleted) completer.complete();
+        if (ref.mounted) finished ? settleGrammar() : fail(_messageOf(e));
+        close();
       },
       onDone: () {
-        if (ref.mounted && !finished) {
-          fail('Mất kết nối với trợ lý AI, vui lòng gửi lại.');
+        if (ref.mounted) {
+          finished ? settleGrammar() : fail('Mất kết nối với trợ lý AI, vui lòng gửi lại.');
         }
-        if (!completer.isCompleted) completer.complete();
+        close();
       },
       cancelOnError: true,
     );
+    _openTurns[subscription] = completer;
     return completer.future;
   }
 }

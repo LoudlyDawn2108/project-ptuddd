@@ -95,11 +95,8 @@ class _LessonQuizState extends ConsumerState<_LessonQuiz> {
   late final List<Word> _questions = widget.lesson.words
       .take(min(5, widget.lesson.words.length))
       .toList();
-  final DateTime _startedAt = DateTime.now();
-  late final List<List<String>> _optionsByQuestion = [
-    for (var index = 0; index < _questions.length; index++)
-      _buildOptions(_questions[index], index),
-  ];
+  DateTime _startedAt = DateTime.now();
+  late List<List<String>> _optionsByQuestion = _buildAllOptions();
   int _questionIndex = 0;
   int _correctAnswers = 0;
   String? _selectedAnswer;
@@ -112,6 +109,22 @@ class _LessonQuizState extends ConsumerState<_LessonQuiz> {
   Word get _question => _questions[_questionIndex];
 
   List<String> get _options => _optionsByQuestion[_questionIndex];
+
+  List<List<String>> _buildAllOptions() => [
+    for (var index = 0; index < _questions.length; index++)
+      _buildOptions(_questions[index], index),
+  ];
+
+  /// Làm lại từ đầu, đáp án được xáo lại; lượt mới ghi thành một sự kiện riêng.
+  void _restart() => setState(() {
+    _startedAt = DateTime.now();
+    _optionsByQuestion = _buildAllOptions();
+    _questionIndex = 0;
+    _correctAnswers = 0;
+    _selectedAnswer = null;
+    _completed = false;
+    _completionEvent = null;
+  });
 
   List<String> _buildOptions(Word question, int questionIndex) {
     final alternatives = widget.lesson.words
@@ -140,6 +153,25 @@ class _LessonQuizState extends ConsumerState<_LessonQuiz> {
     if (_completed) {
       return _PracticeResult(
         score: _score,
+        nextLesson: _score >= kPassScore
+            ? lessonAfter(
+                ref.watch(lessonsProvider).value ?? const [],
+                widget.lesson,
+              )
+            : null,
+        onRetry: _restart,
+        onChat: () => context.pushReplacement(
+          Uri(
+            path: AppConstants.aiChatRoute,
+            queryParameters: {
+              'lessonId': '${widget.lesson.id}',
+              'title': widget.lesson.title,
+            },
+          ).toString(),
+        ),
+        onNextLesson: (lesson) => context.pushReplacement(
+          '${AppConstants.lessonsRoute}/${lesson.id}',
+        ),
         onReturn: () {
           if (context.canPop()) {
             context.pop();
@@ -337,16 +369,29 @@ class _LessonQuizState extends ConsumerState<_LessonQuiz> {
 
 class _PracticeResult extends StatelessWidget {
   final double score;
+  final Lesson? nextLesson;
+  final VoidCallback onRetry;
+  final VoidCallback onChat;
+  final ValueChanged<Lesson> onNextLesson;
   final VoidCallback onReturn;
 
-  const _PracticeResult({required this.score, required this.onReturn});
+  const _PracticeResult({
+    required this.score,
+    required this.nextLesson,
+    required this.onRetry,
+    required this.onChat,
+    required this.onNextLesson,
+    required this.onReturn,
+  });
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final stars = starsForScore(score);
+    final passed = score >= kPassScore;
+    final next = nextLesson;
     return Center(
-      child: Padding(
+      child: SingleChildScrollView(
         padding: const EdgeInsets.all(24),
         child: GlassCard(
           thick: true,
@@ -354,7 +399,7 @@ class _PracticeResult extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               Icon(
-                score >= kPassScore
+                passed
                     ? Icons.celebration_outlined
                     : Icons.school_outlined,
                 size: 56,
@@ -362,7 +407,7 @@ class _PracticeResult extends StatelessWidget {
               ),
               const SizedBox(height: 16),
               Text(
-                'Đã hoàn thành bài học',
+                passed ? 'Đã hoàn thành bài học' : 'Chưa đạt, thử lại nhé',
                 textAlign: TextAlign.center,
                 style: theme.textTheme.headlineSmall,
               ),
@@ -384,11 +429,46 @@ class _PracticeResult extends StatelessWidget {
                     ),
                 ],
               ),
-              const SizedBox(height: 20),
+              const SizedBox(height: 12),
+              Text(
+                passed
+                    ? 'Dùng ngay từ vừa học: trò chuyện với AI theo tình huống của bài.'
+                    : 'Cần ít nhất ${kPassScore.toInt()} điểm để mở bài tiếp theo.',
+                textAlign: TextAlign.center,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+              const SizedBox(height: 16),
+              if (passed)
+                GlassButton(
+                  label: 'Trò chuyện cùng AI',
+                  icon: Icons.smart_toy_outlined,
+                  prominent: true,
+                  expand: true,
+                  onPressed: onChat,
+                )
+              else
+                GlassButton(
+                  label: 'Làm lại',
+                  icon: Icons.replay_rounded,
+                  prominent: true,
+                  expand: true,
+                  onPressed: onRetry,
+                ),
+              if (next != null) ...[
+                const SizedBox(height: 10),
+                GlassButton(
+                  label: 'Bài tiếp theo: ${next.title}',
+                  icon: Icons.arrow_forward_rounded,
+                  expand: true,
+                  onPressed: () => onNextLesson(next),
+                ),
+              ],
+              const SizedBox(height: 10),
               GlassButton(
                 label: 'Quay lại bài học',
                 icon: Icons.arrow_back_rounded,
-                prominent: true,
                 expand: true,
                 onPressed: onReturn,
               ),

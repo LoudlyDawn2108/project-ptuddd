@@ -88,6 +88,60 @@ void main() {
     expect(hsk2Node.status, NodeStatus.completed);
   });
 
+  group('kiểm tra đầu vào', () {
+    Lesson lesson(String level, int order) => Lesson(
+      id: (level == 'HSK1' ? 0 : 100) + order,
+      code: '${level.toLowerCase()}-$order',
+      level: level,
+      order: order,
+      title: '$level bài $order',
+      words: [
+        Word(code: 'w', hanzi: '好', pinyin: 'hǎo', meaningVi: 'tốt', lessonCode: '${level.toLowerCase()}-$order'),
+      ],
+    );
+    final lessons = [
+      for (var i = 1; i <= 5; i++) lesson('HSK1', i),
+      for (var i = 1; i <= 2; i++) lesson('HSK2', i),
+    ];
+    LearningEvent placement(String level) =>
+        LearningEvent(type: LearningEventType.placementCompleted, score: 80, data: {'level': level});
+
+    test('đạt HSK2 thì mở bài HSK2 đầu tiên và mọi bài HSK1', () {
+      final events = [placement('HSK2')];
+      final state = buildLessonProgress(lessons, events);
+      expect(state['hsk2-1']?.unlocked, isTrue);
+      expect(state['hsk1-5']?.unlocked, isTrue);
+      expect(state['hsk2-2']?.unlocked, isFalse);
+      expect(currentLesson(lessons, events)?.code, 'hsk2-1');
+    });
+
+    test('đạt HSK1 thì bắt đầu từ bài 4', () {
+      final events = [placement('HSK1')];
+      final state = buildLessonProgress(lessons, events);
+      expect(state['hsk1-4']?.unlocked, isTrue);
+      expect(state['hsk1-5']?.unlocked, isFalse);
+      expect(currentLesson(lessons, events)?.code, 'hsk1-4');
+    });
+
+    test('mới bắt đầu thì học từ bài 1', () {
+      final events = [placement('beginner')];
+      expect(buildLessonProgress(lessons, events)['hsk1-2']?.unlocked, isFalse);
+      expect(currentLesson(lessons, events)?.code, 'hsk1-1');
+    });
+
+    test('bài học và bản đồ lộ trình mở cùng một bài', () async {
+      for (final level in ['HSK1', 'HSK2']) {
+        final events = [placement(level)];
+        final map = await FakePathRepository(_TestLessonRepository(lessons), events).loadPath();
+        expect(map.nextNode()?.lessonCode, currentLesson(lessons, events)?.code);
+      }
+    });
+  });
+
+  test('bài kế tiếp đi từ HSK1 sang HSK2 và bỏ qua bài trống', () {
+    expect(lessonAfter(_sampleLessons, _sampleLessons.first), isNull);
+  });
+
   test('unknown level labels are not displayed as HSK 2', () {
     expect(lessonLevelLabel('PINYIN'), 'PINYIN');
     expect(lessonLevelLabel('HSK3'), 'HSK 3');
@@ -375,6 +429,14 @@ void main() {
 
     expect(progress.recordedEvents.last.score, 0);
     expect(progress.recordedEvents.last.xp, 0);
+
+    // Chưa đạt: nói rõ và cho làm lại, không báo "đã hoàn thành".
+    expect(find.text('Chưa đạt, thử lại nhé'), findsOneWidget);
+    expect(find.text('Đã hoàn thành bài học'), findsNothing);
+    expect(find.text('Trò chuyện cùng AI'), findsNothing);
+    await tester.tap(find.text('Làm lại'));
+    await tester.pumpAndSettle();
+    expect(find.text('Câu 1 / 3'), findsOneWidget);
   });
 }
 

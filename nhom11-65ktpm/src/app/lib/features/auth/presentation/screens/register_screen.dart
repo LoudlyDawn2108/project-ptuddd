@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../application/local_account_data.dart';
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/contracts/auth_repository.dart';
 import '../../../../core/theme/app_colors.dart';
@@ -44,12 +47,15 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     });
 
     try {
-      await ref.read(authRepositoryProvider).register(
+      final user = await ref.read(authRepositoryProvider).register(
         email: _emailController.text.trim(),
         password: _passwordController.text,
         fullName: _fullNameController.text.trim(),
       );
+      final accountData = ref.read(localAccountDataProvider);
+      await accountData.switchTo(user.id);
       ref.invalidate(currentUserProvider);
+      unawaited(accountData.restore());
       if (!mounted) return;
       context.go(AppConstants.homeRoute);
     } catch (e) {

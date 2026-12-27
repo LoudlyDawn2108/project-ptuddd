@@ -21,7 +21,7 @@ Tài liệu liên quan:
 **Không kiểm thử trong đợt này:**
 - iOS (đề tài chỉ làm Android).
 - Hiệu năng / tải lớn trên server.
-- Độ chính xác tuyệt đối của Azure và Claude (chỉ kiểm tra app gọi đúng và hiển thị đúng kết quả trả về).
+- Độ chính xác tuyệt đối của Azure và mô hình AI (chỉ kiểm tra app gọi đúng và hiển thị đúng kết quả trả về).
 
 ## 2. Môi trường
 
@@ -31,7 +31,7 @@ Tài liệu liên quan:
 | App | Bản debug build từ cùng commit với server, chạy trên **máy Android thật** (cần micro và gói giọng nói tiếng Trung). Máy ảo chỉ dùng cho luồng không cần micro. |
 | Kết nối | Máy thật: `adb reverse tcp:8000 tcp:8000` rồi `--dart-define=API_BASE_URL=http://localhost:8000/api`. |
 | Tài khoản | `demo@chailish.dev` (có 30 ngày tiến độ) và `new@chailish.dev` (mới tinh), mật khẩu chung `Demo12345`. Đăng ký thêm tài khoản mới khi test luồng đăng ký. |
-| Khoá dịch vụ | `AZURE_SPEECH_KEY` (chấm online) và `ANTHROPIC_API_KEY` (trợ lý AI) đặt trong `src/server/.env` trên máy chạy server. **Không commit `.env`.** Thiếu khoá thì ghi rõ trong kết quả là test ở chế độ dự phòng. |
+| Khoá dịch vụ | Cấu hình trợ lý AI (`AI_PROVIDER=openai`, `OPENAI_*`, dùng Nemotron) và `AZURE_SPEECH_KEY` (chấm online, tuỳ chọn) đặt trong `src/server/.env` trên máy chạy server. **Không commit `.env`.** Thiếu khoá thì ghi rõ trong kết quả là test ở chế độ dự phòng. |
 
 **Trạng thái đầu giống nhau cho mọi người:** trước mỗi đợt test chạy `python -m scripts.seed_dev --reset`, trong app vào menu dev (nút cờ lê) → **Xoá trên máy**, rồi đăng nhập lại.
 
@@ -115,6 +115,8 @@ Mỗi bug là một issue trên kho `LoudlyDawn2108/project-ptuddd`:
 | AUTH-06 | P2 | T | Để access token hết hạn (30 phút) rồi thao tác tiếp | App tự làm mới token, không văng ra màn đăng nhập |
 | AUTH-07 | P1 | T | Sửa hồ sơ: tên hiển thị, ảnh đại diện, mục tiêu phút/ngày | Lưu được, mở lại app vẫn giữ; Trang chủ hiện mục tiêu mới |
 | AUTH-08 | P1 | T | Đăng xuất | Về trạng thái khách; dữ liệu của tài khoản cũ không còn hiện trên Trang chủ |
+| AUTH-09 | P1 | T | Đăng xuất rồi đăng ký tài khoản khác; sau đó đăng nhập lại tài khoản đầu | Tài khoản mới bắt đầu từ 0 XP, không có thẻ ôn; tài khoản đầu có lại đủ XP, thẻ ôn và bài học tiếp theo |
+| AUTH-10 | P2 | O | Mất mạng, học 1 bài rồi bấm Đăng xuất | Hiện cảnh báo còn kết quả chưa đồng bộ; bấm **Ở lại** thì vẫn đăng nhập |
 
 ### 6.2. Đồng bộ offline-first (SYNC): Đệ
 
@@ -141,13 +143,13 @@ Mỗi bug là một issue trên kho `LoudlyDawn2108/project-ptuddd`:
 
 | Mã | Ưu tiên | Chế độ | Các bước | Kết quả mong đợi |
 |---|---|---|---|---|
-| PRON-01 | P1 | T | Cài đặt → **Ưu tiên Online**, luyện "你好", đọc đúng | Kết quả ghi nguồn *Azure Speech (Online)*, điểm cao, âm tiết tô xanh |
+| PRON-01 | P1 | T | Server có `AZURE_SPEECH_KEY`, Cài đặt → **Ưu tiên Online**, luyện "你好", đọc đúng | Kết quả ghi nguồn *Azure Speech (Online)*, điểm cao, âm tiết tô xanh |
 | PRON-02 | P1 | T | Cùng câu, cố ý đọc sai thanh (nǐ hào) | Âm tiết sai bị tô đỏ, chỉ rõ sai thanh, hiện mẹo phát âm |
 | PRON-03 | P1 | O | Tắt mạng, chấm lại | Tự chuyển sang *Engine Offline*, không treo, vẫn có điểm |
 | PRON-04 | P1 | T | Cài đặt → **Luôn Offline** | Không gửi âm thanh lên server (`pronunciation_requests` không có dòng mới) |
 | PRON-05 | P1 | T | Từ chối quyền micro | Báo cần cấp quyền micro, không ghi âm, không crash |
 | PRON-06 | P2 | T | Máy chưa có gói nhận dạng tiếng Trung | Hiện hướng dẫn cài gói; cài xong quay lại bấm mic dùng được ngay |
-| PRON-07 | P2 | T | Server thiếu `AZURE_SPEECH_KEY` | Tự dùng engine offline, ghi rõ nguồn chấm |
+| PRON-07 | P2 | T | Server thiếu `AZURE_SPEECH_KEY` | Nhãn góc phải hiện *Offline*, tự dùng engine offline, ghi rõ nguồn chấm |
 | PRON-08 | P2 | T | Câu có số ("我有3个苹果") | Pinyin mẫu đọc số đúng (sān gè) |
 
 ### 6.5. Luyện viết (WRITE): Đệ
@@ -203,7 +205,7 @@ Mỗi bug là một issue trên kho `LoudlyDawn2108/project-ptuddd`:
 |---|---|---|---|---|
 | SEC-01 | P1 | T | Gọi `GET /api/me`, `/api/path`, `/api/events` không kèm token (Swagger `/docs` hoặc `curl`) | 401 |
 | SEC-02 | P1 | T | Dùng token của `new@` gọi `GET /api/ai/conversations/{id}` với phiên của `demo@` | 404 hoặc 403, không trả nội dung |
-| SEC-03 | P1 | T | Giải nén APK release, tìm chuỗi khoá Azure / Anthropic | Không có khoá nào trong APK |
+| SEC-03 | P1 | T | Giải nén APK release, tìm chuỗi khoá Azure / AI | Không có khoá nào trong APK |
 
 ## 7. Kiểm thử với người dùng thật
 

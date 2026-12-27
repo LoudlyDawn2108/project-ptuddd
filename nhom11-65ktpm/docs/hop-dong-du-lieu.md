@@ -282,6 +282,9 @@ Thẻ SRS gửi payload theo tên cột của `srs_cards`: `id`, `word_key`, `le
 
 - API có sẵn (#6): `POST /api/auth/register | login | refresh | logout | forgot-password | reset-password`, `GET /api/me`.
 - App: `authRepositoryProvider` có `login`, `register`, `logout`, `currentUser`; `currentUserProvider` trả `UserProfile?`. Sau khi đăng nhập/đăng xuất gọi `ref.invalidate(currentUserProvider)`.
+- Dữ liệu học trên máy thuộc về một tài khoản, quản lý bởi `localAccountDataProvider` (`features/auth/application/local_account_data.dart`):
+  - Đăng nhập / đăng ký: gọi `switchTo(user.id)` rồi `restore()`. Học khi là khách thì tiến độ được nhập vào tài khoản; máy đang giữ dữ liệu của người khác thì xoá trước, không trộn.
+  - Đăng xuất: `flushPending()` gửi nốt kết quả đang chờ, sau đó `clear()` xoá dữ liệu trên máy (dữ liệu trên server giữ nguyên). Còn kết quả chưa gửi được thì hỏi lại người dùng.
 - Tài khoản dev (`python -m scripts.seed_dev`): `demo@chailish.dev` (có 30 ngày học, tiến độ lộ trình, thẻ SRS) và `new@chailish.dev` (mới tinh), mật khẩu `Demo12345`. Đăng nhập nhanh bằng menu dev.
 
 ---

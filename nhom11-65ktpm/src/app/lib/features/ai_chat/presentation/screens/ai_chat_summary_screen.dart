@@ -17,14 +17,42 @@ final finishedConversationProvider =
 });
 
 /// Màn hình tổng kết sau phiên trò chuyện với AI.
-class AiChatSummaryScreen extends ConsumerWidget {
+class AiChatSummaryScreen extends ConsumerStatefulWidget {
   final String conversationId;
   final VoidCallback? onPracticeAgain;
 
-  const AiChatSummaryScreen({super.key, required this.conversationId, this.onPracticeAgain});
+  /// Phân tích ngữ pháp còn đang chạy: chờ xong mới tổng kết để không thiếu câu cuối.
+  final Future<void>? pendingAnalysis;
+
+  const AiChatSummaryScreen({
+    super.key,
+    required this.conversationId,
+    this.onPracticeAgain,
+    this.pendingAnalysis,
+  });
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<AiChatSummaryScreen> createState() => _AiChatSummaryScreenState();
+}
+
+class _AiChatSummaryScreenState extends ConsumerState<AiChatSummaryScreen> {
+  late bool _waiting = widget.pendingAnalysis != null;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.pendingAnalysis?.whenComplete(_stopWaiting);
+  }
+
+  void _stopWaiting() {
+    if (mounted && _waiting) setState(() => _waiting = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_waiting) return _WaitingForAnalysis(onSkip: _stopWaiting);
+    final conversationId = widget.conversationId;
+    final onPracticeAgain = widget.onPracticeAgain;
     final async = ref.watch(finishedConversationProvider(conversationId));
     return GlassScaffold(
       appBar: const GlassAppBar(title: Text('Tổng kết phiên ôn bài')),
@@ -70,6 +98,39 @@ class AiChatSummaryScreen extends ConsumerWidget {
       ),
     );
   }
+}
+
+class _WaitingForAnalysis extends StatelessWidget {
+  final VoidCallback onSkip;
+
+  const _WaitingForAnalysis({required this.onSkip});
+
+  @override
+  Widget build(BuildContext context) => GlassScaffold(
+        appBar: const GlassAppBar(title: Text('Tổng kết phiên ôn bài')),
+        body: Center(
+          key: const Key('summary-waiting'),
+          child: Padding(
+            padding: const EdgeInsets.all(28),
+            child: GlassCard(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const CupertinoActivityIndicator(radius: 14),
+                  const SizedBox(height: 16),
+                  const Text(
+                    'AI đang phân tích nốt câu trả lời của bạn để tổng kết đầy đủ...',
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 16),
+                  GlassButton(label: 'Xem tổng kết ngay', onPressed: onSkip),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
 }
 
 class _SummaryBody extends StatelessWidget {
@@ -163,7 +224,7 @@ class _SummaryBody extends StatelessWidget {
         Text('Lịch sử câu trả lời', style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
         const SizedBox(height: 4),
         Text(
-          'Đã lưu vào lịch sử ôn tập. Chạm vào một câu để xem phân tích chi tiết.',
+          'Đã lưu vào Lịch sử trò chuyện. Chạm vào một câu để xem phân tích chi tiết.',
           style: theme.textTheme.bodySmall?.copyWith(color: muted),
         ),
         const SizedBox(height: 8),
@@ -225,7 +286,7 @@ class _SummaryBody extends StatelessWidget {
           label: 'Hoàn thành',
           prominent: true,
           expand: true,
-          onPressed: () => Navigator.of(context).maybePop(),
+          onPressed: () => Navigator.of(context).maybePop(true),
         ),
       ],
     );

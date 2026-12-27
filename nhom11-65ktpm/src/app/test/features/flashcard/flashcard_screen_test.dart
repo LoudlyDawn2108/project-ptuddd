@@ -109,6 +109,11 @@ void main() {
     );
     await tester.tap(find.text('你好'));
     await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('Tốt · 4'),
+      120,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(find.text('Tốt · 4'), findsOneWidget);
     harness.dispose();
   });

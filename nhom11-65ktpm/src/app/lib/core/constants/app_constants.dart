@@ -13,6 +13,8 @@ class AppConstants {
   static const String refreshTokenKey = 'chailish_refresh_token';
   static const String userIdKey = 'chailish_user_id';
   static const String userEmailKey = 'chailish_user_email';
+  static const String cachedProfileKey = 'cached_profile';
+  static const String localDataOwnerKey = 'local_data_owner';
   static const String scoringModeKey = 'chailish_scoring_mode';
   static const String seenBadgesKey = 'chailish_seen_badges';
   static const String dailyReminderEnabledKey = 'chailish_daily_reminder_enabled';
@@ -37,6 +39,7 @@ class AppConstants {
   static const String writingRoute = '/writing';
   static const String flashcardRoute = '/flashcard';
   static const String aiChatRoute = '/ai-chat';
+  static const String aiChatHistoryRoute = '/ai-chat/history';
   static const String statisticsRoute = '/statistics';
   static const String leaderboardRoute = '/leaderboard';
   static const String badgesRoute = '/badges';

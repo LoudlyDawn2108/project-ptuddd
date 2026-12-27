@@ -65,6 +65,14 @@ class AiChatRepository {
     return AiConversation.fromJson(json as Map<String, dynamic>);
   }
 
+  /// Các phiên đã trò chuyện, mới nhất trước (không kèm nội dung tin nhắn).
+  Future<List<AiConversation>> listConversations() async {
+    final json = await _api.get('/ai/conversations?limit=50');
+    return [
+      for (final item in json as List<dynamic>) AiConversation.fromJson(item as Map<String, dynamic>),
+    ];
+  }
+
   Future<AiConversation> finishConversation(String id) async {
     final json = await _api.post('/ai/conversations/$id/finish');
     return AiConversation.fromJson(json as Map<String, dynamic>);

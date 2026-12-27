@@ -1,10 +1,16 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show ScrollDirection;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
+import '../../../../core/constants/app_constants.dart';
+import '../../../../core/contracts/models/lesson.dart';
+import '../../../../core/contracts/speech_services.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/widgets/glass.dart';
+import '../../../lessons/presentation/lesson_providers.dart';
 import '../../application/ai_chat_controller.dart';
 import '../../data/chat_voice_services.dart';
 import '../widgets/chat_bubbles.dart';
@@ -17,7 +23,10 @@ class AiChatScreen extends ConsumerStatefulWidget {
   final int lessonId;
   final String? lessonTitle;
 
-  const AiChatScreen({super.key, required this.lessonId, this.lessonTitle});
+  /// Có giá trị: mở tiếp phiên đang dở này thay vì tạo phiên mới.
+  final String? conversationId;
+
+  const AiChatScreen({super.key, required this.lessonId, this.lessonTitle, this.conversationId});
 
   @override
   ConsumerState<AiChatScreen> createState() => _AiChatScreenState();
@@ -29,10 +38,29 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen> {
   bool _listening = false;
   bool _usedVoice = false;
 
+  /// Bám theo câu mới nhất khi nội dung cao thêm (pinyin, gợi ý, kết quả ngữ pháp...).
+  /// Người học cuộn lên đọc lại thì thôi, gửi câu tiếp theo thì bám lại.
+  bool _followLatest = false;
+
+  bool _onScrollNotification(Notification n) {
+    if (n is UserScrollNotification && n.direction == ScrollDirection.forward) {
+      _followLatest = false;
+    } else if (n is ScrollMetricsNotification && _followLatest && n.metrics.extentAfter > 0) {
+      _scrollToBottom();
+    }
+    return false;
+  }
+
   @override
   void initState() {
     super.initState();
-    Future.microtask(() => ref.read(aiChatControllerProvider.notifier).start(widget.lessonId));
+    Future.microtask(() {
+      final controller = ref.read(aiChatControllerProvider.notifier);
+      final conversationId = widget.conversationId;
+      return conversationId == null
+          ? controller.start(widget.lessonId)
+          : controller.resume(conversationId, lessonId: widget.lessonId);
+    });
   }
 
   @override
@@ -59,6 +87,7 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen> {
     if (text.isEmpty) return;
     if (_listening) await _toggleMic();
     final method = _usedVoice ? 'voice' : 'text';
+    _followLatest = true;
     _input.clear();
     _usedVoice = false;
     await ref.read(aiChatControllerProvider.notifier).send(text, inputMethod: method);
@@ -85,7 +114,34 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen> {
       _input.selection = TextSelection.collapsed(offset: text.length);
       _usedVoice = true;
       if (isFinal) setState(() => _listening = false);
-    });
+    }, onError: _onSpeechError);
+  }
+
+  void _onSpeechError(String error) {
+    if (!mounted || !_listening) return;
+    setState(() => _listening = false);
+    // Đã nghe được chữ thì giữ nguyên câu trong ô nhập, không cần báo lỗi.
+    if (_input.text.trim().isNotEmpty) return;
+    final message = switch (error) {
+      kMissingChineseSpeechPack => error,
+      'error_no_match' || 'error_speech_timeout' => 'Chưa nghe rõ. Bạn bấm micro và nói lại nhé.',
+      'error_network' || 'error_network_timeout' || 'error_server' =>
+        'Nhận dạng giọng nói cần Internet. Bạn kiểm tra mạng hoặc gõ câu trả lời nhé.',
+      _ => 'Không nghe được giọng nói. Bạn thử lại hoặc gõ câu trả lời nhé.',
+    };
+    // Đặt phía trên ô nhập để không che nút micro: người học bấm nói lại được ngay.
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        behavior: SnackBarBehavior.floating,
+        margin: const EdgeInsets.fromLTRB(16, 0, 16, 96),
+      ),
+    );
+  }
+
+  Future<void> _login() async {
+    await context.push(AppConstants.loginRoute);
+    if (mounted) await ref.read(aiChatControllerProvider.notifier).retryStart();
   }
 
   Future<void> _openSummary() async {
@@ -93,10 +149,11 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen> {
     if (conversationId == null) return;
     final controller = ref.read(aiChatControllerProvider.notifier);
     controller.markFinished();
-    await Navigator.of(context).push(
-      CupertinoPageRoute<void>(
+    final done = await Navigator.of(context).push(
+      CupertinoPageRoute<bool>(
         builder: (context) => AiChatSummaryScreen(
           conversationId: conversationId,
+          pendingAnalysis: controller.pendingAnalysis,
           onPracticeAgain: () {
             Navigator.of(context).pop();
             controller.start(widget.lessonId);
@@ -104,6 +161,8 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen> {
         ),
       ),
     );
+    // Bấm "Hoàn thành": rời luôn cuộc trò chuyện. Bấm Back thì ở lại xem hội thoại.
+    if (done == true && mounted) await Navigator.of(context).maybePop();
   }
 
   Future<void> _confirmFinishEarly() async {
@@ -131,6 +190,7 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen> {
     final controller = ref.read(aiChatControllerProvider.notifier);
     final tts = ref.read(chatTtsProvider);
     final theme = Theme.of(context);
+    final scenario = ref.watch(lessonDetailProvider(widget.lessonId)).value?.aiScenario;
 
     ref.listen(aiChatControllerProvider, (prev, next) {
       if (prev?.bubbles.length != next.bubbles.length ||
@@ -175,6 +235,13 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen> {
                   )
                 : const SizedBox.shrink(),
           ),
+          if (!state.needsLogin)
+            GlassIconButton(
+              key: const Key('chat-history'),
+              tooltip: 'Lịch sử trò chuyện',
+              icon: CupertinoIcons.clock,
+              onPressed: () => context.push(AppConstants.aiChatHistoryRoute),
+            ),
         ],
         bottom: state.conversationId == null
             ? null
@@ -195,23 +262,30 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen> {
             ),
           ChatPhase.startFailed => _CenteredStatus(
               key: const Key('chat-start-failed'),
-              icon: Icons.cloud_off_outlined,
+              icon: state.needsLogin ? Icons.lock_outline_rounded : Icons.cloud_off_outlined,
               message: state.errorMessage ?? 'Không bắt đầu được phiên trò chuyện.',
-              actionLabel: 'Thử lại',
-              onAction: controller.retryStart,
+              actionLabel: state.needsLogin ? 'Đăng nhập' : 'Thử lại',
+              actionIcon: state.needsLogin ? Icons.login_rounded : Icons.refresh,
+              onAction: state.needsLogin ? _login : controller.retryStart,
             ),
           _ => Builder(
               key: const Key('chat-body'),
               builder: (context) {
                 final top = MediaQuery.paddingOf(context).top;
-                final offset = state.disclaimer.isNotEmpty ? 1 : 0;
+                final header = <Widget>[
+                  if (scenario != null && scenario.situation.isNotEmpty) _ScenarioCard(scenario: scenario),
+                  if (state.disclaimer.isNotEmpty) _Disclaimer(text: state.disclaimer),
+                ];
+                final offset = header.length;
                 WidgetsBinding.instance.addPostFrameCallback((_) {
                   if (state.bubbles.length > _revealed) _revealed = state.bubbles.length;
                 });
                 return Column(
                   children: [
                     Expanded(
-                      child: ListView.separated(
+                      child: NotificationListener<Notification>(
+                        onNotification: _onScrollNotification,
+                        child: ListView.separated(
                         key: const Key('chat-list'),
                         controller: _scroll,
                         physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
@@ -220,7 +294,7 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen> {
                         itemCount: state.bubbles.length + offset,
                         separatorBuilder: (_, _) => const SizedBox(height: 14),
                         itemBuilder: (context, i) {
-                          if (offset == 1 && i == 0) return _Disclaimer(text: state.disclaimer);
+                          if (i < offset) return header[i];
                           final index = i - offset;
                           final bubble = state.bubbles[index];
                           final child = bubble.isAssistant
@@ -245,6 +319,7 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen> {
                             child: child,
                           );
                         },
+                        ),
                       ),
                     ),
                     AnimatedSize(
@@ -331,6 +406,51 @@ class _TurnProgress extends StatelessWidget {
   }
 }
 
+/// Tình huống đóng vai của bài: người học cần biết mình là ai, đang nói chuyện với ai.
+class _ScenarioCard extends StatelessWidget {
+  final AiScenario scenario;
+
+  const _ScenarioCard({required this.scenario});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    Widget role(String label, String value) => Padding(
+          padding: const EdgeInsets.only(top: 4),
+          child: Text.rich(
+            TextSpan(
+              children: [
+                TextSpan(text: '$label: ', style: const TextStyle(fontWeight: FontWeight.w700)),
+                TextSpan(text: value, style: const TextStyle(fontFamilyFallback: hanziFontFallback)),
+              ],
+            ),
+            style: theme.textTheme.bodySmall,
+          ),
+        );
+    return GlassCard(
+      key: const Key('chat-scenario'),
+      padding: const EdgeInsets.all(14),
+      borderRadius: BorderRadius.circular(22),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.theater_comedy_outlined, size: 18, color: theme.colorScheme.primary),
+              const SizedBox(width: 6),
+              Text('Tình huống', style: theme.textTheme.labelLarge),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(scenario.situation, style: theme.textTheme.bodyMedium),
+          if (scenario.learnerRole.isNotEmpty) role('Bạn đóng vai', scenario.learnerRole),
+          if (scenario.aiRole.isNotEmpty) role('AI đóng vai', scenario.aiRole),
+        ],
+      ),
+    );
+  }
+}
+
 class _Disclaimer extends StatelessWidget {
   final String text;
 
@@ -410,6 +530,7 @@ class _CenteredStatus extends StatelessWidget {
   final String message;
   final bool loading;
   final String? actionLabel;
+  final IconData actionIcon;
   final VoidCallback? onAction;
 
   const _CenteredStatus({
@@ -418,6 +539,7 @@ class _CenteredStatus extends StatelessWidget {
     required this.message,
     this.loading = false,
     this.actionLabel,
+    this.actionIcon = Icons.refresh,
     this.onAction,
   });
 
@@ -441,7 +563,7 @@ class _CenteredStatus extends StatelessWidget {
                 ],
                 if (actionLabel != null) ...[
                   const SizedBox(height: 18),
-                  GlassButton(label: actionLabel!, icon: Icons.refresh, prominent: true, onPressed: onAction),
+                  GlassButton(label: actionLabel!, icon: actionIcon, prominent: true, onPressed: onAction),
                 ],
               ],
             ),

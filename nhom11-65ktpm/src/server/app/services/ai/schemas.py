@@ -5,9 +5,27 @@ ràng buộc min/max trong các model này: structured output ở chế độ st
 mọi trường đều `required`; việc giới hạn giá trị (vd. điểm 0-100) làm ở code.
 """
 
-from typing import Literal
+import re
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import AfterValidator, BaseModel, Field
+
+_HANZI = re.compile(r"[\u3400-\u9fff]")
+_LATIN_NOTE = re.compile(r"[(（][^()（）]*[A-Za-zÀ-ỹ][^()（）]*[)）]")
+
+
+def keep_chinese(text: str) -> str:
+    """Bỏ bản dịch / pinyin mà model đôi khi chèn thêm vào ô chỉ dành cho chữ Hán.
+
+    Vd. "你好！\\n\\n(Vietnamese: Xin chào!)" -> "你好！". App hiện và đọc to ô này nên không
+    được lẫn tiếng Việt. Tên riêng nằm trong câu (你好，Nam！) vẫn giữ.
+    """
+    lines = [_LATIN_NOTE.sub("", line).strip() for line in text.splitlines()]
+    kept = "".join(line for line in lines if _HANZI.search(line))
+    return kept or text.strip()
+
+
+HanziText = Annotated[str, AfterValidator(keep_chinese)]
 
 SentenceRole = Literal[
     "subject",  # chủ ngữ
@@ -37,7 +55,7 @@ GrammarErrorType = Literal[
 
 
 class ChineseLine(BaseModel):
-    hanzi: str = Field(description="Câu tiếng Trung giản thể")
+    hanzi: HanziText = Field(description="Câu tiếng Trung giản thể")
     pinyin: str = Field(description="Pinyin có dấu thanh điệu, tách theo từ")
     translation_vi: str = Field(description="Nghĩa tiếng Việt tự nhiên")
 
@@ -49,7 +67,7 @@ class ChatTurn(BaseModel):
     trước khi cả JSON hoàn tất.
     """
 
-    reply_hanzi: str = Field(description="Câu trả lời / câu hỏi tiếp theo của AI, chỉ Hán tự")
+    reply_hanzi: HanziText = Field(description="Câu trả lời / câu hỏi tiếp theo của AI, chỉ Hán tự")
     reply_pinyin: str = Field(description="Pinyin có dấu của reply_hanzi")
     reply_translation_vi: str = Field(description="Nghĩa tiếng Việt của reply_hanzi")
     suggested_replies: list[ChineseLine] = Field(
@@ -79,7 +97,7 @@ class GrammarError(BaseModel):
 
 class GrammarAnalysis(BaseModel):
     is_correct: bool
-    corrected_sentence: str = Field(description="Câu đã sửa; giữ nguyên nếu câu đúng")
+    corrected_sentence: HanziText = Field(description="Câu đã sửa; giữ nguyên nếu câu đúng")
     corrected_pinyin: str
     components: list[SentenceComponent] = Field(
         description="Bóc tách câu ĐÃ SỬA thành các thành phần theo đúng thứ tự"

@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
+import '../../../../core/constants/app_constants.dart';
 import '../../../../core/contracts/models/lesson.dart';
 import '../../../../core/contracts/speech_services.dart';
 import '../../../../core/widgets/glass.dart';
@@ -47,7 +49,7 @@ class WordDetailScreen extends ConsumerWidget {
               message: 'Từ này không có trong bài học.',
             );
           }
-          return _WordContent(word: matches.first);
+          return _WordContent(lessonId: lessonId, word: matches.first);
         },
       ),
     );
@@ -55,9 +57,10 @@ class WordDetailScreen extends ConsumerWidget {
 }
 
 class _WordContent extends ConsumerWidget {
+  final int lessonId;
   final Word word;
 
-  const _WordContent({required this.word});
+  const _WordContent({required this.lessonId, required this.word});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -101,10 +104,43 @@ class _WordContent extends ConsumerWidget {
               GlassIconButton(
                 icon: Icons.volume_up_rounded,
                 tooltip: 'Nghe phát âm mẫu',
-                onPressed: () => _speak(context, ref),
+                onPressed: () => _speak(context, ref, word.hanzi),
               ),
             ],
           ),
+        ),
+        const SizedBox(height: 12),
+        Row(
+          children: [
+            Expanded(
+              child: GlassButton(
+                label: 'Luyện phát âm',
+                icon: Icons.mic_none_outlined,
+                expand: true,
+                onPressed: () => context.push(
+                  Uri(
+                    path: AppConstants.pronunciationRoute,
+                    queryParameters: {
+                      'lessonId': '$lessonId',
+                      'word': word.hanzi,
+                    },
+                  ).toString(),
+                ),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: GlassButton(
+                label: 'Luyện viết',
+                icon: Icons.brush_outlined,
+                expand: true,
+                onPressed: () => context.push(
+                  '${AppConstants.writingRoute}?hanzi='
+                  '${Uri.encodeQueryComponent(word.hanzi)}',
+                ),
+              ),
+            ),
+          ],
         ),
         if (word.example != null) ...[
           const SizedBox(height: 20),
@@ -114,7 +150,24 @@ class _WordContent extends ConsumerWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(word.example!.hanzi, style: theme.textTheme.headlineSmall),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: Text(
+                        word.example!.hanzi,
+                        style: theme.textTheme.headlineSmall,
+                      ),
+                    ),
+                    GlassIconButton(
+                      icon: Icons.volume_up_rounded,
+                      tooltip: 'Nghe câu ví dụ',
+                      size: 38,
+                      onPressed: () =>
+                          _speak(context, ref, word.example!.hanzi),
+                    ),
+                  ],
+                ),
                 const SizedBox(height: 4),
                 Text(
                   word.example!.pinyin,
@@ -135,9 +188,9 @@ class _WordContent extends ConsumerWidget {
     );
   }
 
-  Future<void> _speak(BuildContext context, WidgetRef ref) async {
+  Future<void> _speak(BuildContext context, WidgetRef ref, String text) async {
     try {
-      await ref.read(ttsServiceProvider).speak(word.hanzi);
+      await ref.read(ttsServiceProvider).speak(text);
     } catch (error, stackTrace) {
       debugPrint('Không phát được âm mẫu: $error\n$stackTrace');
       if (!context.mounted) return;

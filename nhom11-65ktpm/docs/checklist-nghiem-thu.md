@@ -25,7 +25,7 @@ Kết quả dưới đây chạy trên `nhom/nhom11-65ktpm` tại commit `0822ef
 | 3 | Toàn bộ tệp của nhóm nằm trong thư mục nhóm | ✅ | Script mục 6: không có thay đổi nào ngoài `nhom11-65ktpm/` so với `main` của kho gốc |
 | 4 | `danhsachnhom.md` đủ thông tin | ❌ | Bảng thành viên **thiếu cột `Lớp Sinh Hoạt` và `Email`** (mẫu bắt buộc: STT, Họ và Tên, Mã Sinh Viên, Lớp Sinh Hoạt, Vai Trò, Nhiệm Vụ Phân Công, Đóng Góp (%), Email). Mỗi người tự điền lớp sinh hoạt và email của mình: mã SV `2251…` và `2351…` khác khoá nên lớp có thể khác nhau. |
 | 5 | Không commit tệp rác / tệp cấm (`.env`, `.dart_tool/`, `build/`, `*.apk`…) | ✅ | Script mục 3 |
-| 5b | Không lộ khoá API (Azure, Anthropic, SMTP) | ✅ | Script mục 4. Trước khi nộp vẫn rà lại `git log -p` nếu từng có ai commit `.env` rồi xoá. |
+| 5b | Không lộ khoá API (Azure, dịch vụ AI, SMTP) | ✅ | Script mục 4. Trước khi nộp vẫn rà lại `git log -p` nếu từng có ai commit `.env` rồi xoá. |
 | 6 | Luôn `git add nhom11-65ktpm/`, không `git add .` ở gốc | ✅ | Quy trình ở `danhsachnhom.md` mục 2 |
 | 7 | Không sửa / xoá thư mục của nhóm khác | ✅ | Như mục 3 |
 | 8 | Tiêu đề PR nộp bài: `[Nộp bài] nhom11-65ktpm - ChaiLish` | ⏳ | Mở khi nghiệm thu. PR cũ lên kho gốc (`#1`) đã đóng. **Chỉ trưởng nhóm mở PR này**, từ nhánh nhóm lên `main` của kho gốc. |

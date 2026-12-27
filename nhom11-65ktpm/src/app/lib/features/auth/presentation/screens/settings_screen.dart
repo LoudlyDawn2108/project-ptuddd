@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../application/local_account_data.dart';
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/contracts/auth_repository.dart';
 import '../../../../core/contracts/pronunciation_scorer.dart';
@@ -76,7 +77,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     if (_loggingOut) return;
     setState(() => _loggingOut = true);
     try {
+      final accountData = ref.read(localAccountDataProvider);
+      final unsent = await accountData.flushPending();
+      if (!mounted) return;
+      if (unsent > 0 && !await _confirmLosing(unsent)) return;
       await ref.read(authRepositoryProvider).logout();
+      await accountData.clear();
       ref.invalidate(currentUserProvider);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -86,6 +92,24 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     } finally {
       if (mounted) setState(() => _loggingOut = false);
     }
+  }
+
+  Future<bool> _confirmLosing(int unsent) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Còn kết quả chưa đồng bộ'),
+        content: Text(
+          '$unsent kết quả học chưa gửi được lên máy chủ vì đang mất kết nối. '
+          'Đăng xuất bây giờ sẽ mất các kết quả này.',
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('Ở lại')),
+          TextButton(onPressed: () => Navigator.of(context).pop(true), child: const Text('Vẫn đăng xuất')),
+        ],
+      ),
+    );
+    return ok ?? false;
   }
 
   @override

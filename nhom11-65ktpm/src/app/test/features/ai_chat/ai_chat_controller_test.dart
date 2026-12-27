@@ -1,6 +1,7 @@
 import 'package:chailish/core/network/api_client.dart';
 import 'package:chailish/features/ai_chat/application/ai_chat_controller.dart';
 import 'package:chailish/features/ai_chat/data/ai_chat_repository.dart';
+import 'package:chailish/features/ai_chat/data/models/ai_chat_models.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -110,5 +111,66 @@ void main() {
     expect(state().revealedTranslations, {'a1'});
     controller().toggleTranslation('a1');
     expect(state().revealedTranslations, isEmpty);
+  });
+
+  group('phân tích ngữ pháp tới sau câu trả lời của AI', () {
+    test('trả lời tiếp được ngay, kết quả tới sau vẫn gắn đúng câu', () async {
+      await controller().start(1);
+      final first = controller().send('我学生。');
+      final firstStream = await repo.replyWithoutGrammar();
+
+      expect(state().canSend, isTrue);
+      expect(state().bubbles[1].grammarStatus, GrammarStatus.pending);
+      expect(controller().pendingAnalysis, isNotNull);
+
+      final second = controller().send('我叫小明。');
+      expect(repo.sent, hasLength(2));
+      final secondStream = await repo.replyWithoutGrammar(userId: 'u2', replyId: 'a3');
+
+      firstStream.add(GrammarReceived(GrammarFeedback.fromJson(grammarJson(correct: false))));
+      await firstStream.close();
+      await first;
+      final byId = {for (final b in state().bubbles) b.id: b};
+      expect(byId['u1']!.grammar!.score, 70);
+      expect(byId['u2']!.grammarStatus, GrammarStatus.pending);
+
+      await secondStream.close();
+      await second;
+      expect(state().bubbles.firstWhere((b) => b.id == 'u2').grammarStatus, GrammarStatus.failed);
+      expect(controller().pendingAnalysis, isNull);
+    });
+
+    test('mất mạng khi chờ phân tích không xoá lượt đã xong', () async {
+      await controller().start(1);
+      final sending = controller().send('我是学生。');
+      final stream = await repo.replyWithoutGrammar();
+      stream.addError(NetworkException('mất mạng'));
+      await sending;
+
+      expect(state().phase, ChatPhase.ready);
+      expect(state().errorMessage, isNull);
+      expect(state().bubbles, hasLength(3));
+      expect(state().bubbles[1].grammarStatus, GrammarStatus.failed);
+    });
+  });
+
+  test('chưa đăng nhập thì báo cần đăng nhập, không phải lỗi chung', () async {
+    repo.startError = UnauthorizedException('Phiên đăng nhập đã hết hạn.');
+    await controller().start(1);
+    expect(state().phase, ChatPhase.startFailed);
+    expect(state().needsLogin, isTrue);
+
+    repo.startError = null;
+    await controller().retryStart();
+    expect(state().phase, ChatPhase.ready);
+    expect(state().needsLogin, isFalse);
+  });
+
+  test('mở tiếp phiên đang dở mà không tạo phiên mới', () async {
+    repo.startError = StateError('không được tạo phiên mới');
+    await controller().resume('c1', lessonId: 1);
+    expect(repo.resumed, ['c1']);
+    expect(state().phase, ChatPhase.ready);
+    expect(state().bubbles, isNotEmpty);
   });
 }
