@@ -37,9 +37,9 @@ Hệ thống được thiết kế theo kiến trúc hiện đại **Client - Se
   - Căn chỉnh chuỗi âm thanh bằng thuật toán **Weighted Levenshtein**.
   - Thiết kế ma trận phạt điểm riêng biệt, tối ưu cho các cặp âm người Việt hay phát âm sai: `zh/z`, `ch/c`, `sh/s`, `j/q/x`, `ü/u`, thanh 2 và thanh 3.
   - Phân tích 4 chỉ số: Độ chính xác, Thanh điệu, Độ đầy đủ, Độ trôi chảy.
-- **Engine Online (Azure AI Speech Assessment):**
-  - Gửi bản ghi âm WAV lên máy chủ để phân tích ngữ âm nâng cao từ Azure AI Speech zh-CN.
-- **Cơ chế chuyển đổi tự động (Auto-Fallback):** Luôn ưu tiên chấm online khi có mạng, tự động chuyển về offline khi mất kết nối mạng, đảm bảo việc học không bị gián đoạn.
+- **Engine Online (Azure AI Speech Assessment, tuỳ chọn):**
+  - Gửi bản ghi âm WAV lên máy chủ để phân tích ngữ âm nâng cao từ Azure AI Speech zh-CN. Chỉ bật khi máy chủ có `AZURE_SPEECH_KEY`; chưa có khoá thì app tự chấm bằng engine offline và ghi rõ *Offline*.
+- **Cơ chế chuyển đổi tự động (Auto-Fallback):** Ưu tiên chấm online khi có mạng và máy chủ đã bật, tự động chuyển về offline khi không dùng được, đảm bảo việc học không bị gián đoạn.
 
 ### ✍️ 2.3. Luyện viết Hán tự tương tác thời gian thực
 - Dựng khung lưới ô chữ mễ tự (米) và điền tự (田) chuẩn thư pháp bằng `CustomPainter`.
@@ -51,9 +51,9 @@ Hệ thống được thiết kế theo kiến trúc hiện đại **Client - Se
 - Thuật toán kiểm tra nét theo thời gian thực: So sánh tọa độ bắt đầu, kết thúc, hướng vẽ và khoảng cách trung bình Fréchet / Euclidean; cảnh báo ngay khi viết sai thứ tự hoặc ngược nét.
 
 ### 🤖 2.4. Trợ lý AI ôn bài & Chấm ngữ pháp câu trả lời
-- Tích hợp **Claude API (Anthropic)** đóng vai trợ lý đối thoại theo chủ đề vừa học.
-- Áp dụng kỹ thuật **Prompt Caching** giúp tối ưu chi phí và tăng tốc độ phản hồi.
-- Cơ chế phản hồi luồng (**Streaming Response**) tạo hiệu ứng trò chuyện thời gian thực.
+- Dùng mô hình **NVIDIA Nemotron** qua API tương thích OpenAI, đóng vai trợ lý đối thoại theo tình huống của bài vừa học. Lớp nhà cung cấp tách riêng nên đổi sang Claude hoặc OpenAI chỉ cần sửa `.env`.
+- Cơ chế phản hồi luồng (**Streaming Response**) tạo hiệu ứng trò chuyện thời gian thực. Phân tích ngữ pháp chạy song song, người học trả lời tiếp được ngay không phải chờ.
+- Lưu **lịch sử trò chuyện**: xem lại điểm, lỗi từng câu và mở tiếp phiên đang dở.
 - **Phân tích ngữ pháp chuyên sâu (Structured Output JSON):**
   - Phân tách cấu trúc câu: Chủ ngữ, Vị ngữ, Tân ngữ, Trạng ngữ, Lượng từ.
   - Chỉ rõ lỗi ngữ pháp điển hình: sai trật tự từ, thiếu trợ từ ngữ khí `le` (了), nhầm lẫn giữa `bù` (不) và `méi` (没).
@@ -92,13 +92,13 @@ flowchart TD
     subgraph Server["Backend Server (FastAPI)"]
         API["REST API & Auth (JWT / Bcrypt)"]
         SyncService["Sync & Content Versioning"]
-        AIProxy["Claude AI Proxy (Anthropic SDK)"]
-        AzureProxy["Azure Speech Assessment Proxy"]
+        AIProxy["AI Proxy (OpenAI-compatible / Anthropic SDK)"]
+        AzureProxy["Azure Speech Proxy (tuỳ chọn)"]
         RemoteDB[("PostgreSQL 16")]
     end
 
     subgraph External["External Cloud Services"]
-        Claude["Anthropic Claude API"]
+        LLM["NVIDIA Nemotron"]
         Azure["Azure AI Speech zh-CN"]
     end
 
@@ -112,8 +112,8 @@ flowchart TD
     SyncService --> RemoteDB
     API --> AIProxy
     API --> AzureProxy
-    AIProxy --> Claude
-    AzureProxy --> Azure
+    AIProxy --> LLM
+    AzureProxy -.-> Azure
 ```
 
 ### Bảng công nghệ chi tiết
@@ -132,8 +132,8 @@ flowchart TD
 | **Backend Server** | Python 3.11+, FastAPI, Pydantic v2 | Máy chủ API hiệu năng cao, tự sinh OpenAPI Swagger |
 | **ORM & Migration** | SQLAlchemy 2.0, Alembic | Quản trị mô hình dữ liệu và lược đồ migration CSDL |
 | **Database Server** | PostgreSQL 16 | Cơ sở dữ liệu quan hệ lưu trữ dữ liệu trung tâm |
-| **AI / NLP** | Anthropic Claude API (Opus / Haiku) | Trợ lý đối thoại và phân tích ngữ pháp tiếng Trung |
-| **Speech Assessment** | Azure AI Speech Service (zh-CN) | Dịch vụ chấm phát âm online chuyên sâu |
+| **AI / NLP** | NVIDIA Nemotron (API tương thích OpenAI) | Trợ lý đối thoại và phân tích ngữ pháp tiếng Trung |
+| **Speech Assessment** | Azure AI Speech Service (zh-CN) | Dịch vụ chấm phát âm online chuyên sâu (tuỳ chọn, cần khoá) |
 | **DevOps & Container** | Docker, Docker Compose, Nginx | Đóng gói máy chủ và cấu hình reverse proxy |
 
 ---
@@ -144,7 +144,7 @@ Chi tiết mã công việc và phân chia 31 Issues được quản lý tại t
 
 | STT | Họ và Tên | Mã Sinh Viên | GitHub Username | Vai Trò | Phạm Vi Phụ Trách Chính |
 | :---: | :--- | :---: | :---: | :---: | :--- |
-| 1 | **Nguyễn Hồng Phúc** | 2351170611 | `@LoudlyDawn2108` | **Trưởng nhóm** | Thiết kế kiến trúc Flutter, FastAPI Core, Auth JWT, Docker, Module Claude AI & UI Chat |
+| 1 | **Nguyễn Hồng Phúc** | 2351170611 | `@LoudlyDawn2108` | **Trưởng nhóm** | Thiết kế kiến trúc Flutter, FastAPI Core, Auth JWT, Docker, Module Trợ lý AI & UI Chat |
 | 2 | **Lê Tuấn Khanh** | 2351170601 | `@khanhx419` | Thành viên | Thu âm WAV, STT zh-CN, TTS, Engine chấm phát âm Offline, API Azure Speech Online & UI chấm âm |
 | 3 | **Đinh Thị Hoa** | 2351170593 | `@dinhhoa65ktpm` | Thành viên | Bộ dữ liệu 298 từ vựng sơ cấp theo chủ đề, Script nạp CSDL, UI Bài học, Module Flashcard SM-2 & Mẹo phát âm |
 | 4 | **Chu Hữu Đệ** | 2251172273 | `@chuhuude` | Thành viên | CSDL SQLite, luồng Auth/Profile, Sync Offline-First, Canvas Luyện viết Hán tự & Kiểm tra nét vẽ |
@@ -193,7 +193,7 @@ nhom11-65ktpm/
         │   ├── core/            # Config, security, database session
         │   ├── models/          # SQLAlchemy ORM models
         │   ├── schemas/         # Pydantic schemas validation
-        │   └── services/        # Dịch vụ AI Claude, Azure Speech, Sync
+        │   └── services/        # Dịch vụ AI, Azure Speech, Sync
         ├── alembic/             # Cấu hình migration database
         ├── docker-compose.yml   # Khởi chạy FastAPI, PostgreSQL, Nginx
         ├── Dockerfile           # Đóng gói backend container
@@ -238,7 +238,8 @@ nhom11-65ktpm/
 4. Thiết lập tệp cấu hình môi trường `.env`:
    ```bash
    cp .env.example .env
-   # Điền thông tin kết nối DATABASE_URL, ANTHROPIC_API_KEY, AZURE_SPEECH_KEY
+   # Điền DATABASE_URL và phần "Trợ lý ôn bài AI" (AI_PROVIDER, OPENAI_BASE_URL, OPENAI_API_KEY, OPENAI_MODEL).
+   # AZURE_SPEECH_KEY là tuỳ chọn: để trống thì chấm phát âm chạy offline trên máy.
    ```
 5. Chạy migration cơ sở dữ liệu và nạp dữ liệu mẫu:
    ```bash
@@ -257,6 +258,7 @@ nhom11-65ktpm/
 cd nhom11-65ktpm/src/server
 docker compose up -d --build
 ```
+Nếu mô hình AI chạy trên chính máy này (vd. `127.0.0.1:8082`), xem thêm mục *Trợ lý AI khi chạy bằng Docker* trong [docs/trien-khai-docker.md](docs/trien-khai-docker.md).
 
 ---
 

@@ -1,6 +1,6 @@
 # Triển khai backend ChaiLish bằng Docker Compose
 
-Stack gồm 3 container (`nhom11-65ktpm/src/server/docker-compose.yml`):
+Stack gồm 3 container (thêm `ai-bridge` nếu mô hình AI chạy trên chính máy đó) (`nhom11-65ktpm/src/server/docker-compose.yml`):
 
 | Service | Image | Vai trò |
 |:--|:--|:--|
@@ -12,14 +12,25 @@ Stack gồm 3 container (`nhom11-65ktpm/src/server/docker-compose.yml`):
 
 ```bash
 cd nhom11-65ktpm/src/server
-cp .env.example .env        # sửa SECRET_KEY, POSTGRES_PASSWORD, ANTHROPIC_API_KEY...
+cp .env.example .env        # sửa SECRET_KEY, POSTGRES_PASSWORD, phần Trợ lý ôn bài AI...
 docker compose up -d --build
 curl -k https://localhost/api/health
 docker compose exec api python -m scripts.seed_dev --reset   # bài học + tài khoản demo (chỉ dev)
 ```
 
 - `data/lessons/` được mount chỉ đọc vào container (`LESSONS_DATA_DIR`), sửa bài xong chạy lại lệnh seed là cập nhật.
-- Trong container, `127.0.0.1` là chính container. Dịch vụ chạy trên máy (vd. proxy AI tương thích OpenAI) thì đặt `OPENAI_BASE_URL=http://host.docker.internal:<cổng>/v1` và cho dịch vụ đó lắng nghe `0.0.0.0`.
+
+### Trợ lý AI khi chạy bằng Docker
+
+Trong container, `127.0.0.1` là chính container, nên không gọi được mô hình AI đang chạy ở `127.0.0.1:8082` của máy. Thêm vào `.env`:
+
+```bash
+DOCKER_OPENAI_BASE_URL=http://host.docker.internal:8082/v1   # chỉ container dùng; uvicorn vẫn dùng OPENAI_BASE_URL
+COMPOSE_PROFILES=local-ai                                    # bật service ai-bridge
+```
+
+`ai-bridge` chuyển tiếp từ cổng 8082 của mạng Docker (`172.17.0.1`) vào `127.0.0.1:8082`, không mở cổng ra mạng ngoài. Service này chỉ chạy trên Linux. Docker Desktop (Windows / macOS) đã tự nối `host.docker.internal` về máy nên bỏ dòng `COMPOSE_PROFILES`. Mô hình AI chạy ở máy chủ khác thì chỉ cần `OPENAI_BASE_URL`, bỏ cả hai dòng trên.
+
 
 - Swagger: <https://localhost/docs> (trình duyệt sẽ cảnh báo vì chứng chỉ self-signed tự sinh).
 - Trùng cổng 80/443/5432 thì đổi `HTTP_PORT`, `HTTPS_PORT`, `POSTGRES_PORT` trong `.env`.

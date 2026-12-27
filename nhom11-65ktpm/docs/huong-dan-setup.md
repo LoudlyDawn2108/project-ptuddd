@@ -67,8 +67,8 @@ Giá trị mặc định trong `.env.example` đã đủ để chạy local. Nh�
 | Biến | Khi nào cần sửa |
 |:--|:--|
 | `DATABASE_URL` | Giữ nguyên nếu dùng PostgreSQL bằng Docker như bước 3.3. |
-| `ANTHROPIC_API_KEY` hoặc `OPENAI_API_KEY` | Chỉ khi cần thử Trợ lý AI thật. Chọn nhà cung cấp bằng `AI_PROVIDER=anthropic` hoặc `openai`. Mỗi lần gọi đều tốn tiền, không cần thì để trống. |
-| `ANTHROPIC_MODEL` | Đổi sang `claude-haiku-5-5` để tiết kiệm khi thử nghiệm. |
+| `AI_PROVIDER`, `OPENAI_BASE_URL`, `OPENAI_API_KEY`, `OPENAI_MODEL` | Khi cần thử Trợ lý AI thật. Nhóm dùng Nemotron qua API tương thích OpenAI: `AI_PROVIDER=openai`, kèm `AI_CHAT_EFFORT=none` và `AI_GRAMMAR_EFFORT=none` để trả lời nhanh. Dùng Claude thì đặt `AI_PROVIDER=anthropic` và `ANTHROPIC_API_KEY`. |
+| `AZURE_SPEECH_KEY` | Tuỳ chọn. Để trống thì chấm phát âm chạy offline trên máy. |
 | `SMTP_*` | Để trống thì mã OTP quên mật khẩu chỉ được in ra log của server. |
 
 **Không bao giờ commit file `.env`** (đã có trong `.gitignore`). API key chỉ nằm ở server, không đưa vào app.
@@ -238,7 +238,10 @@ Mở Pull Request trên GitHub:
 | App báo mất kết nối / `Connection refused` | Kiểm tra server có chạy không (`/api/health`), đã chạy `adb reverse` chưa, `API_BASE_URL` có đúng không. |
 | `/api/health` báo database lỗi | Container chưa chạy: `docker compose up -d db`, rồi chạy lại `alembic upgrade head`. |
 | `alembic upgrade head` lỗi `Can't locate revision` | Pull code mới nhất. Nếu database dev đã hỏng, xóa sạch bằng `docker compose down -v` rồi tạo lại (mất toàn bộ dữ liệu dev). |
-| Trợ lý AI báo chưa cấu hình | Điền `ANTHROPIC_API_KEY` hoặc `OPENAI_API_KEY` vào `.env` rồi khởi động lại uvicorn. |
+| Trợ lý AI báo chưa cấu hình | Điền khoá của nhà cung cấp đang chọn ở `AI_PROVIDER` vào `.env` rồi khởi động lại uvicorn. |
+| Trợ lý AI trả lời rất chậm (trên 15 giây) | Đặt `OPENAI_REASONING_EFFORT_ENABLED=true`, `AI_CHAT_EFFORT=none`, `AI_GRAMMAR_EFFORT=none` rồi khởi động lại. |
+| Trợ lý AI chạy bằng uvicorn thì được, bằng Docker thì không | Xem mục *Trợ lý AI khi chạy bằng Docker* trong `docs/trien-khai-docker.md`. |
+| Bấm Nghe mẫu không ra tiếng Trung | Cài *Speech Services by Google* từ CH Play; app tự chọn engine đọc được tiếng Trung. |
 | Kính trông như kính mờ thường, không thấy mép bẻ cong nền | Bình thường trên máy ảo dùng Skia, web và `flutter test`: shader khúc xạ chỉ chạy trên Impeller. Xem trên điện thoại thật. |
 | Đã sửa shader/theme nhưng mở lại app vẫn thấy giao diện cũ | Hot reload chỉ áp dụng trong phiên `flutter run`. Chạy lại `flutter run` để cài bản mới lên máy. |
 | `gh pr create` mở PR sang repo gốc | Thêm `-R LoudlyDawn2108/project-ptuddd` hoặc chạy `gh repo set-default`. |
