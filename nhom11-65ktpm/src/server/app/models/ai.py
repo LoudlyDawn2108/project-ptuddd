@@ -27,6 +27,8 @@ class AiConversation(TimestampMixin, Base):
     status: Mapped[str] = mapped_column(String(20), default="active")  # active | completed
     max_turns: Mapped[int] = mapped_column(Integer, default=8)
     turn_count: Mapped[int] = mapped_column(Integer, default=0)
+    # Điểm ngữ pháp hay sai mà phiên này ôn riêng (bản chụp từ bài học), null = ôn cả bài.
+    focus: Mapped[dict | None] = mapped_column(JSONType)
     # Tổng kết cuối phiên (điểm, lỗi cần lưu ý, gợi ý ôn tập).
     summary: Mapped[dict | None] = mapped_column(JSONType)
     overall_score: Mapped[float | None] = mapped_column(Float)
@@ -56,6 +58,8 @@ class AiMessage(CreatedAtMixin, Base):
     # Câu trả lời mẫu AI gợi ý cho lượt tiếp theo của người học.
     suggested_replies: Mapped[list | None] = mapped_column(JSONType)
     input_method: Mapped[str | None] = mapped_column(String(10))  # text | voice
+    # Kết quả chấm phát âm câu người học nói (PronunciationResult, docs/hop-dong-du-lieu.md mục 4).
+    pronunciation: Mapped[dict | None] = mapped_column(JSONType)
     input_tokens: Mapped[int] = mapped_column(Integer, default=0)
     output_tokens: Mapped[int] = mapped_column(Integer, default=0)
     cache_read_tokens: Mapped[int] = mapped_column(Integer, default=0)

@@ -11,7 +11,12 @@ from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.models import AiConversation, AiMessage, EventType, GrammarFeedback, Lesson, User
 from app.services.ai.pricing import Usage, estimate_cost_usd
-from app.services.ai.prompts import START_MARKER, LessonContext, build_lesson_context
+from app.services.ai.prompts import (
+    START_MARKER,
+    LessonContext,
+    build_lesson_context,
+    focus_reminder,
+)
 from app.services.ai.providers import ChatMessage
 from app.services.ai.schemas import ChatTurn, GrammarAnalysis
 
@@ -92,15 +97,44 @@ def ensure_conversation_open(conv: AiConversation) -> None:
 
 
 # ---------------------------------------------------------------- Ngữ cảnh & lịch sử
-def lesson_context_for(db: Session, lesson_id: int | None) -> LessonContext:
+def lesson_context_for(
+    db: Session, lesson_id: int | None, focus: dict | None = None
+) -> LessonContext:
     lesson = db.get(Lesson, lesson_id) if lesson_id is not None else None
     if lesson is None:
         raise LookupError("Không tìm thấy bài học")
-    return build_lesson_context(db, lesson)
+    context = build_lesson_context(db, lesson)
+    context.focus = focus
+    return context
+
+
+def find_focus(context: LessonContext, grammar_point_id: str) -> dict:
+    """Điểm ngữ pháp muốn ôn riêng; phải là điểm người học đã học tới bài này."""
+    for gp in context.all_grammar_points:
+        if gp.get("id") == grammar_point_id:
+            return gp
+    raise LookupError("Không tìm thấy điểm ngữ pháp trong các bài đã học")
+
+
+def cache_key(lesson_id: int | None, focus: dict | None = None) -> str:
+    key = f"chailish-lesson-{lesson_id}"
+    return f"{key}-{focus['id']}" if focus else key
 
 
 def cache_key_for(conv: AiConversation) -> str:
-    return f"chailish-lesson-{conv.lesson_id}"
+    return cache_key(conv.lesson_id, conv.focus)
+
+
+def opening_history(focus: dict | None = None) -> list[ChatMessage]:
+    """Lượt đầu tiên: user gửi [BẮT ĐẦU] để AI mở lời."""
+    return with_focus_reminder([ChatMessage("user", START_MARKER)], focus)
+
+
+def with_focus_reminder(history: list[ChatMessage], focus: dict | None) -> list[ChatMessage]:
+    if not focus:
+        return history
+    last = history[-1]
+    return [*history[:-1], ChatMessage(last.role, last.content + focus_reminder(focus))]
 
 
 def history_for(conv: AiConversation) -> list[ChatMessage]:
@@ -108,7 +142,7 @@ def history_for(conv: AiConversation) -> list[ChatMessage]:
     history = [ChatMessage("user", START_MARKER)]
     for m in conv.messages:
         history.append(ChatMessage("assistant" if m.role == "assistant" else "user", m.content))
-    return history
+    return with_focus_reminder(history, conv.focus)
 
 
 def last_assistant_question(conv: AiConversation) -> str | None:
@@ -119,13 +153,16 @@ def last_assistant_question(conv: AiConversation) -> str | None:
 
 
 # ---------------------------------------------------------------- Ghi kết quả
-def create_conversation(db: Session, user: User, lesson_id: int, provider: str, model: str):
+def create_conversation(
+    db: Session, user: User, lesson_id: int, provider: str, model: str, focus: dict | None = None
+):
     conv = AiConversation(
         user_id=user.id,
         lesson_id=lesson_id,
         provider=provider,
         model=model,
         max_turns=settings.AI_MAX_TURNS,
+        focus=focus,
     )
     db.add(conv)
     db.flush()
@@ -263,6 +300,11 @@ def build_summary(conv: AiConversation) -> dict:
             if gp and gp not in review_points:
                 review_points.append(gp)
 
+    spoken = [m.pronunciation for m in conv.messages if m.role == "user" and m.pronunciation]
+    weak: Counter[str] = Counter(
+        s["hanzi"] for p in spoken for s in p.get("syllables") or [] if s.get("status") != "ok"
+    )
+
     if overall is None:
         comment = "Bạn chưa trả lời câu nào trong phiên này. Hãy thử lại nhé!"
     elif overall >= 85:
@@ -280,6 +322,11 @@ def build_summary(conv: AiConversation) -> dict:
         "top_errors": top_errors,
         "grammar_points_to_review": review_points,
         "comment_vi": comment,
+        "pronunciation_score": (
+            round(sum(p["overall"] for p in spoken) / len(spoken), 1) if spoken else None
+        ),
+        "spoken_turns": len(spoken),
+        "weak_syllables": [hanzi for hanzi, _ in weak.most_common(6)],
     }
 
 
@@ -324,15 +371,18 @@ __all__ = [
     "AiLimitError",
     "add_user_message",
     "build_summary",
+    "cache_key",
     "cache_key_for",
     "conversations_started_today",
     "create_conversation",
     "ensure_can_send",
     "ensure_can_start",
     "ensure_conversation_open",
+    "find_focus",
     "finish_conversation",
     "history_for",
     "last_assistant_question",
+    "opening_history",
     "lesson_context_for",
     "messages_used_today",
     "save_assistant_turn",
