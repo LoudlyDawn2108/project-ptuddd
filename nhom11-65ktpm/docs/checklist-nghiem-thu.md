@@ -23,14 +23,14 @@ Kết quả dưới đây chạy trên `nhom/nhom11-65ktpm` tại commit `0822ef
 | 1 | Làm việc trên nhánh riêng, không commit vào `main` | ✅ | Nhánh nhóm `nhom/nhom11-65ktpm` trên kho Fork `LoudlyDawn2108/project-ptuddd` |
 | 2 | Tên thư mục `<tennhom-tenlop>` đúng định dạng | ✅ | `nhom11-65ktpm/` |
 | 3 | Toàn bộ tệp của nhóm nằm trong thư mục nhóm | ✅ | Script mục 6: không có thay đổi nào ngoài `nhom11-65ktpm/` so với `main` của kho gốc |
-| 4 | `danhsachnhom.md` đủ thông tin | ❌ | Bảng thành viên **thiếu cột `Lớp Sinh Hoạt` và `Email`** (mẫu bắt buộc: STT, Họ và Tên, Mã Sinh Viên, Lớp Sinh Hoạt, Vai Trò, Nhiệm Vụ Phân Công, Đóng Góp (%), Email). Mỗi người tự điền lớp sinh hoạt và email của mình: mã SV `2251…` và `2351…` khác khoá nên lớp có thể khác nhau. |
+| 4 | `danhsachnhom.md` đủ thông tin | ✅ | Đủ 8 cột theo mẫu. Mã SV `2251…` và `2351…` khác khoá: Đệ và Bảo xác nhận lại lớp sinh hoạt. |
 | 5 | Không commit tệp rác / tệp cấm (`.env`, `.dart_tool/`, `build/`, `*.apk`…) | ✅ | Script mục 3 |
 | 5b | Không lộ khoá API (Azure, dịch vụ AI, SMTP) | ✅ | Script mục 4. Trước khi nộp vẫn rà lại `git log -p` nếu từng có ai commit `.env` rồi xoá. |
 | 6 | Luôn `git add nhom11-65ktpm/`, không `git add .` ở gốc | ✅ | Quy trình ở `danhsachnhom.md` mục 2 |
 | 7 | Không sửa / xoá thư mục của nhóm khác | ✅ | Như mục 3 |
-| 8 | Tiêu đề PR nộp bài: `[Nộp bài] nhom11-65ktpm - ChaiLish` | ⏳ | Mở khi nghiệm thu. PR cũ lên kho gốc (`#1`) đã đóng. **Chỉ trưởng nhóm mở PR này**, từ nhánh nhóm lên `main` của kho gốc. |
-| 9 | Thư mục `docs/` có báo cáo đồ án (PDF / DOCX) | ❌ | Chưa có báo cáo cuối kỳ. Cả nhóm viết, mỗi người viết phần mình phụ trách (đề cương 9.6), xuất `docs/baocao_doan.pdf`. |
-| 10 | Slide thuyết trình | ✅ | [`docs/slide/ChaiLish_Nhom11_bao_ve.pptx`](slide/ChaiLish_Nhom11_bao_ve.pptx). Cần bổ sung số liệu kiểm thử người dùng thật trước buổi bảo vệ. |
+| 8 | Tiêu đề PR nộp bài: `[Nộp bài] nhom11-65ktpm - ChaiLish` | ✅ | PR `#40` đang mở, tự cập nhật khi đẩy lên nhánh nhóm. PR cũ lên kho gốc (`#1`) đã đóng. |
+| 9 | Thư mục `docs/` có báo cáo đồ án (PDF / DOCX) | ✅ | [`docs/baocao_doan.pdf`](baocao_doan.pdf), [`docs/baocao_doan.docx`](baocao_doan.docx). Sửa ở `report/baocao.md` rồi chạy `scripts/md2docx.py`. |
+| 10 | Slide thuyết trình, video demo | ✅ | [`docs/slide_doan.pptx`](slide_doan.pptx) (15 trang, có ghi chú người nói), [`docs/video/ChaiLish-demo.mp4`](video/ChaiLish-demo.mp4). Chưa có số liệu kiểm thử người dùng thật. |
 
 ## 2. Đối chiếu đề cương
 
@@ -75,8 +75,8 @@ Kết quả dưới đây chạy trên `nhom/nhom11-65ktpm` tại commit `0822ef
 
 - [ ] Merge các PR còn mở vào `nhom/nhom11-65ktpm`, chạy `bash nhom11-65ktpm/scripts/ci.sh`: xanh.
 - [ ] Hoàn thành các ca P1 trong [kế hoạch E2E](ke-hoach-kiem-thu-e2e.md); không còn bug mức Nghiêm trọng / Cao.
-- [ ] Bổ sung cột `Lớp Sinh Hoạt`, `Email` vào `danhsachnhom.md`; cập nhật nhiệm vụ và % đóng góp thực tế.
-- [ ] Nộp báo cáo `docs/baocao_doan.pdf`.
+- [ ] Xác nhận lớp sinh hoạt, email trong `danhsachnhom.md`; cập nhật nhiệm vụ và % đóng góp thực tế.
+- [x] Nộp báo cáo `docs/baocao_doan.pdf`.
 - [ ] Cập nhật slide: số liệu kiểm thử người dùng thật, ảnh màn hình từ commit cuối.
 - [ ] Tập demo theo [kịch bản demo](kich-ban-demo.md) 2 lần liên tiếp; quay sẵn video dự phòng.
 - [ ] `bash nhom11-65ktpm/scripts/kiem_tra_nop_bai.sh FETCH_HEAD`: ĐẠT.

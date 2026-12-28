@@ -11,6 +11,7 @@
 > **Kho lưu trữ nội bộ:** [LoudlyDawn2108/project-ptuddd](https://github.com/LoudlyDawn2108/project-ptuddd)  
 > **Nhánh phát triển chính:** `nhom/nhom11-65ktpm`  
 > **Báo cáo cuối kỳ:** [PDF](docs/baocao_doan.pdf) · [Word](docs/baocao_doan.docx)  
+> **Slide (15 trang):** [PowerPoint](docs/slide_doan.pptx) · [PDF](docs/slide_doan.pdf)  
 > **Video demo (8 phút 48 giây, có phụ đề):** [docs/video/ChaiLish-demo.mp4](docs/video/ChaiLish-demo.mp4)
 
 ---
@@ -168,12 +169,16 @@ nhom11-65ktpm/
 │   └── media/
 │       └── image1.png
 ├── docs/                        # Tài liệu hướng dẫn, báo cáo, slide thuyết trình
+│   ├── baocao_doan.pdf / .docx  # Báo cáo cuối kỳ (sinh từ report/baocao.md)
+│   ├── slide_doan.pptx / .pdf   # Slide thuyết trình
+│   ├── video/                   # Video demo và phụ đề
 │   ├── huong-dan-setup.md       # Cài đặt môi trường, chạy app/server, quy trình Git
 │   ├── huong-dan-thiet-ke-ui.md # Hướng dẫn thiết kế giao diện (design system)
 │   ├── lam-viec-song-song.md    # Chia việc theo lát dọc, menu dev, thay bản giả bằng bản thật
 │   ├── hop-dong-du-lieu.md      # Định dạng dữ liệu + interface dùng chung giữa các tính năng
 │   ├── api-tro-ly-ai.md         # Hợp đồng API Trợ lý AI
 │   └── trien-khai-docker.md     # Triển khai Docker Compose, HTTPS, CI
+├── report/                      # Bản Markdown và hình của báo cáo
 └── src/                         # Toàn bộ mã nguồn dự án
     ├── app/                     # Mã nguồn ứng dụng di động Flutter
     │   ├── lib/
