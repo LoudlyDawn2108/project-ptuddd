@@ -23,7 +23,7 @@ Kết quả dưới đây chạy trên `nhom/nhom11-65ktpm` tại commit `0822ef
 | 1 | Làm việc trên nhánh riêng, không commit vào `main` | ✅ | Nhánh nhóm `nhom/nhom11-65ktpm` trên kho Fork `LoudlyDawn2108/project-ptuddd` |
 | 2 | Tên thư mục `<tennhom-tenlop>` đúng định dạng | ✅ | `nhom11-65ktpm/` |
 | 3 | Toàn bộ tệp của nhóm nằm trong thư mục nhóm | ✅ | Script mục 6: không có thay đổi nào ngoài `nhom11-65ktpm/` so với `main` của kho gốc |
-| 4 | `danhsachnhom.md` đủ thông tin | ✅ | Đủ 8 cột theo mẫu. Mã SV `2251…` và `2351…` khác khoá: Đệ và Bảo xác nhận lại lớp sinh hoạt. |
+| 4 | `danhsachnhom.md` đủ thông tin | ✅ | Đủ 8 cột theo mẫu. Lớp sinh hoạt của cả 5 thành viên là 65KTPM. |
 | 5 | Không commit tệp rác / tệp cấm (`.env`, `.dart_tool/`, `build/`, `*.apk`…) | ✅ | Script mục 3 |
 | 5b | Không lộ khoá API (Azure, dịch vụ AI, SMTP) | ✅ | Script mục 4. Trước khi nộp vẫn rà lại `git log -p` nếu từng có ai commit `.env` rồi xoá. |
 | 6 | Luôn `git add nhom11-65ktpm/`, không `git add .` ở gốc | ✅ | Quy trình ở `danhsachnhom.md` mục 2 |
@@ -75,7 +75,7 @@ Kết quả dưới đây chạy trên `nhom/nhom11-65ktpm` tại commit `0822ef
 
 - [ ] Merge các PR còn mở vào `nhom/nhom11-65ktpm`, chạy `bash nhom11-65ktpm/scripts/ci.sh`: xanh.
 - [ ] Hoàn thành các ca P1 trong [kế hoạch E2E](ke-hoach-kiem-thu-e2e.md); không còn bug mức Nghiêm trọng / Cao.
-- [ ] Xác nhận lớp sinh hoạt, email trong `danhsachnhom.md`; cập nhật nhiệm vụ và % đóng góp thực tế.
+- [ ] Rà lại `danhsachnhom.md`: cập nhật nhiệm vụ và % đóng góp thực tế.
 - [x] Nộp báo cáo `docs/baocao_doan.pdf`.
 - [ ] Cập nhật slide: số liệu kiểm thử người dùng thật, ảnh màn hình từ commit cuối.
 - [ ] Tập demo theo [kịch bản demo](kich-ban-demo.md) 2 lần liên tiếp; quay sẵn video dự phòng.
