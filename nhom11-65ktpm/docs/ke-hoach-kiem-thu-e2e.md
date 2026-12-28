@@ -230,14 +230,16 @@ Bảng này được cập nhật trực tiếp trên issue #34, sau mỗi đợ
 
 | Nhóm ca | Người test | Tổng ca | Đạt | Lỗi | Chưa chạy | Bug đang mở |
 |---|---|---|---|---|---|---|
-| AUTH, SYNC, WRITE, NOTI, RANK | Khanh | 22 | | | 22 | |
+| AUTH, SYNC, WRITE, NOTI, RANK | Khanh | 24 | | | 24 | |
 | PATH, PLACE, QUIZ, HOME, STAT, BADGE | Đệ | 11 | | | 11 | |
 | LESSON, FLASH | Bảo | 6 | | | 6 | |
 | AI, SEC | Hoa | 10 | | | 10 | |
 | PRON | Phúc | 8 | | | 8 | |
-| **Tổng** | | **57** | | | **57** | |
+| **Tổng** | | **59** | | | **59** | |
+
+Đợt kiểm thử chéo bằng tay này chưa thực hiện. Đến 28/12/2026, các chức năng được kiểm tra bằng kiểm thử tự động (425 ca cho app, 206 ca cho server) và chạy thử trên điện thoại Samsung Galaxy Note 9; luồng chính được ghi lại trong [video demo](video/ChaiLish-demo.mp4).
 
 ## 9. Kiểm thử tự động
 
-- **Hiện có:** unit test và widget test trong `src/app/test/`, pytest trong `src/server/tests/`, chạy bằng `scripts/ci.sh` và GitHub Actions (`.github/workflows/ci.yml`).
+- **Hiện có:** unit test và widget test trong `src/app/test/`, pytest trong `src/server/tests/`, chạy bằng `scripts/ci.sh`. Workflow GitHub Actions (`.github/workflows/ci.yml`) đã viết nhưng chưa bật.
 - **Bước tiếp theo:** khi các tính năng ổn định, viết luồng chính bằng `integration_test`: đăng nhập → Trang chủ → mở bài tiếp theo → hoàn thành → bài sau mở khóa. Ưu tiên các ca P1 ở mục 6.6. Trước khi có, dùng checklist thủ công ở mục 6.

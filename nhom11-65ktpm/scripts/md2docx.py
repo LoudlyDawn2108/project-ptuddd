@@ -14,11 +14,14 @@ Quy ước trong file Markdown (xem report/baocao.md):
   • Phần đầu file (front matter YAML giữa hai dòng ---) chứa thông tin TRANG BÌA.
   • Tiêu đề `#`, `##`, `###` → Heading 1/2/3 (mục lục tự sinh từ đây).
     Mỗi Heading 1 tự sang trang mới.
-  • Hình:   ![Hình 3. Chú thích](images/anh.png)       → ảnh căn giữa, chú thích bên dưới
-  • Bảng:   bảng Markdown, dòng `Table: Bảng 2. Chú thích` ngay trên hoặc dưới bảng
-            → chú thích bên trên bảng
+  • Hình:   ![Hình 3. Chú thích](images/anh.png)<!-- width=15cm -->
+            → ảnh căn giữa, chú thích bên dưới
+  • Bảng:   dòng `**Bảng 2. Chú thích**` ngay trên bảng Markdown → chú thích bên trên bảng
   • Sơ đồ:  khối ```mermaid, dòng đầu là `%% Hình 4. Chú thích`
             → tự vẽ thành ảnh PNG bằng mermaid-cli (mmdc)
+  • Dòng `*Hình 3. Chú thích*` dưới hình và sơ đồ chỉ để đọc trên GitHub, bản Word bỏ qua.
+  • Mục lục, danh mục hình, danh mục bảng nằm giữa `<!-- TEN -->` và `<!-- /TEN -->`:
+    script tự cập nhật ngay trong file Markdown, bản Word dùng trường mục lục có số trang.
 
 Cần cài sẵn: pandoc (≥ 3), mermaid-cli (`npm i -g @mermaid-js/mermaid-cli`) nếu có sơ đồ,
 LibreOffice nếu muốn xuất PDF. Thư viện Python được `uv` tự cài.
@@ -73,6 +76,40 @@ def split_front_matter(text: str) -> tuple[dict, str]:
     if not m:
         return {}, text
     return yaml.safe_load(m.group(1)) or {}, text[m.end():]
+
+
+GENERATED = ("MUC_LUC", "DANH_MUC_HINH", "DANH_MUC_BANG")
+
+
+def generated_block(name: str) -> re.Pattern:
+    return re.compile(rf"<!-- {name} -->\n.*?<!-- /{name} -->", re.S)
+
+
+def refresh_generated_lists(text: str) -> str:
+    """Cập nhật mục lục, danh mục hình và bảng trong chính file Markdown để đọc được trên GitHub."""
+    plain = re.sub(r"^---\n.*?\n---\n", "", text, count=1, flags=re.S)
+    figures = re.findall(r"^(?:%% |!\[)(Hình \d+\. [^\]\n]+)", plain, re.M)
+    tables = re.findall(r"^\*\*(Bảng \d+\. .+)\*\*$", plain, re.M)
+    toc, seen = [], {}
+    for marks, title in re.findall(r"^(#{1,3}) (.+)$", re.sub(r"^```.*?^```", "", plain, flags=re.S | re.M), re.M):
+        anchor = re.sub(r"[^\w\- ]", "", title.strip().lower()).replace(" ", "-")
+        n = seen[anchor] = seen.get(anchor, -1) + 1
+        toc.append(f"{'  ' * (len(marks) - 1)}- [{title.strip()}](#{anchor}{f'-{n}' if n else ''})")
+    toc = ["**MỤC LỤC**", "", *toc]
+    for name, lines in zip(GENERATED, (toc, [f"- {x}" for x in figures], [f"- {x}" for x in tables])):
+        block = f"<!-- {name} -->\n" + "\n".join(lines) + f"\n<!-- /{name} -->"
+        text = generated_block(name).sub(lambda _: block, text)
+    return text
+
+
+def github_to_pandoc(body: str) -> str:
+    """Đổi cách viết dễ đọc trên GitHub sang cú pháp pandoc."""
+    body = generated_block("MUC_LUC").sub("", body)
+    for name in GENERATED[1:]:
+        body = generated_block(name).sub(f"[[{name}]]", body)
+    body = re.sub(r"^\*Hình \d+\. .+\*\n", "", body, flags=re.M)
+    body = re.sub(r"^\*\*(Bảng \d+\. .+)\*\*$", r"Table: \1", body, flags=re.M)
+    return re.sub(r"\)<!-- (width=\S+) -->", r"){\1}", body)
 
 
 # ═══════════════════════════════════════════════════════════════════════════
@@ -997,12 +1034,17 @@ def main() -> None:
     base = src.parent
     build = base / "build"
     build.mkdir(exist_ok=True)
-    meta, body = split_front_matter(src.read_text(encoding="utf-8"))
+    text = src.read_text(encoding="utf-8")
+    refreshed = refresh_generated_lists(text)
+    if refreshed != text:
+        src.write_text(refreshed, encoding="utf-8")
+        log("cập nhật mục lục và danh mục trong file Markdown")
+    meta, body = split_front_matter(refreshed)
     out = Path(args.output) if args.output else ROOT / meta.get("output", "BaoCao.docx")
     out = out.resolve()
 
     print(f"→ {src.relative_to(ROOT) if src.is_relative_to(ROOT) else src}")
-    body = render_mermaid(body, build)
+    body = render_mermaid(github_to_pandoc(body), build)
     processed = build / "processed.md"
     processed.write_text(body, encoding="utf-8")
 

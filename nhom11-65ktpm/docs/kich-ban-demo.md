@@ -103,7 +103,7 @@ Người dẫn chuyện chính và chuyển phần: Phạm Vũ Ngọc Bảo. M�
 | 6 | (Nếu còn thời gian) Máy thứ hai đăng nhập `demo@` | Streak, XP, lộ trình giống hệt máy thứ nhất |
 
 **Lời dẫn gợi ý:**
-> "Mọi kết quả học được ghi vào SQLite trên máy trước, đồng thời đưa vào hàng đợi `sync_outbox`. Có mạng thì app gửi hàng đợi lên `POST /api/sync/push`, lỗi thì thử lại. Mỗi sự kiện có mã riêng nên gửi lại cũng không bị cộng trùng. Đăng nhập máy mới thì `GET /api/sync/pull` tải lại toàn bộ lịch sử. Server lấy mã người dùng từ JWT, không tin mã người dùng do app gửi lên."
+> "Mọi kết quả học được ghi vào SQLite trên máy trước, đồng thời đưa vào hàng đợi `sync_outbox`. Có mạng thì app gửi sự kiện học tập lên `POST /api/events`, thẻ ôn và lượt viết lên `POST /api/sync/push`, lỗi thì thử lại. Mỗi sự kiện có mã riêng nên gửi lại cũng không bị cộng trùng. Đăng nhập máy mới thì `GET /api/sync/pull` tải lại toàn bộ lịch sử. Server lấy mã người dùng từ JWT, không tin mã người dùng do app gửi lên."
 
 ---
 
@@ -118,7 +118,7 @@ Người dẫn chuyện chính và chuyển phần: Phạm Vũ Ngọc Bảo. M�
 | App crash | Mở lại app (dữ liệu nằm trong SQLite nên không mất), tiếp tục từ bước đang làm. Crash lần hai thì chuyển video. |
 | Máy demo hết pin / hỏng | Máy dự phòng đã cài app và đăng nhập `demo@`. |
 
-**Video dự phòng:** mỗi phần một video 1–3 phút, quay từ commit cuối, đặt tên `demo1_phat_am.mp4` … `demo4_dong_bo.mp4`. **Không commit video vào repo**, lưu trên Drive nhóm.
+**Video dự phòng:** mỗi phần một video 1–3 phút, quay từ commit cuối, đặt tên `demo1_phat_am.mp4` … `demo4_dong_bo.mp4`. Các video này không commit vào repo, lưu trên Drive nhóm. Video giới thiệu toàn bộ ứng dụng nằm ở [video/ChaiLish-demo.mp4](video/ChaiLish-demo.mp4).
 
 ## 6. Câu hỏi hội đồng hay hỏi
 
@@ -131,4 +131,4 @@ Người dẫn chuyện chính và chuyển phần: Phạm Vũ Ngọc Bảo. M�
 | SM-2 hoạt động thế nào? | Hệ số dễ, khoảng cách ôn, ngày ôn tiếp theo tính theo mức nhớ 0–5 người học tự đánh giá. | Hoa |
 | Đồng bộ khi xung đột? | Sự kiện học tập chỉ thêm, không sửa; mỗi sự kiện có mã riêng nên gửi lại không bị trùng. | Đệ |
 | Mở khóa bài thế nào? | Đạt ≥ 70 điểm mới mở bài sau; bài kiểm tra cuối chặng đạt ≥ 70% mới mở chặng mới; kiểm tra đầu vào để bắt đầu ở chặng phù hợp. | Bảo |
-| Kiểm thử thế nào? | Unit / widget test, pytest, CI GitHub Actions, kiểm thử chéo theo kế hoạch E2E, thử với người dùng thật. | Bảo |
+| Kiểm thử thế nào? | 425 ca unit / widget test cho app và 206 ca pytest cho server, chạy bằng `scripts/ci.sh`; chạy thử trên điện thoại thật. Kiểm thử với người dùng thật chưa làm, đã có kế hoạch. | Bảo |

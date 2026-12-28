@@ -31,12 +31,14 @@ Toàn bộ nằm trong `src/app/lib/core/contracts/`. Chỉ cần `import 'packa
 | `SpeechRecognizer` | `speechRecognizerProvider` | *(đã thật)* `SpeechToTextRecognizer` | Khanh #11 | Phát âm, AI |
 | `VoiceRecorder` | `voiceRecorderProvider` | `FakeVoiceRecorder` (sóng âm hình sin) | Khanh #11 | Phát âm |
 | `PronunciationScorer` | `pronunciationScorerProvider` | `FakePronunciationScorer` | Khanh #13 #14 | Phát âm |
-| `scoringModeProvider` | (Notifier) | *(thật, chưa lưu xuống máy)* mặc định ưu tiên online | Đệ #24 (màn Cài đặt + lưu) | Khanh #14 |
+| `scoringModeProvider` | (Notifier) | *(thật)* mặc định ưu tiên online | Đệ #24 (màn Cài đặt + lưu) | Khanh #14 |
 | `pronunciationTipsProvider` | (FutureProvider) | đọc mẹo tĩnh từ JSON | Hoa #22 (dữ liệu) | Phát âm #15 |
 | `HanziRepository` | `hanziRepositoryProvider` | `FakeHanziRepository` (一二三十人大口) | Đệ #26 | Viết chữ, Trang chủ |
 | `Outbox` | `outboxProvider` | `MemoryOutbox` (RAM, chưa retry) | Đệ #23 #25 | ProgressService và mọi dữ liệu cần đồng bộ |
 | `ProgressService` | `progressServiceProvider`, `learningEventsProvider` | *(thật)* `LocalProgressService` | Phúc | Mọi tính năng ghi; Bảo, Hoa (#21), Đệ (#28) đọc |
 | `AuthRepository` | `authRepositoryProvider`, `currentUserProvider` | *(thật, gọi API #6)* | Phúc / Đệ #24 (UI) | Đăng nhập, Hồ sơ, Trang chủ |
+
+**Trạng thái 28/12/2026:** mọi hợp đồng trong bảng đã có bản thật và app dùng bản thật theo mặc định. Cột *Bản giả hiện tại* chỉ còn dùng cho kiểm thử và khi chạy với `--dart-define=FAKE_DATA=true`.
 
 Menu dev trong app (nút cờ lê trên trang chủ, chỉ có ở bản debug) liệt kê bảng này kèm nhãn **GIẢ / THẬT**.
 

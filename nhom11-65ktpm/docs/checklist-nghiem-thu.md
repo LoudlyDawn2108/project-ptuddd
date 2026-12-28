@@ -12,7 +12,7 @@ git fetch https://github.com/oanhcuongdo/project-ptuddd.git main
 bash nhom11-65ktpm/scripts/kiem_tra_nop_bai.sh FETCH_HEAD
 ```
 
-Kết quả dưới đây chạy trên `nhom/nhom11-65ktpm` tại commit `0822ef9` (30/11/2026).
+Kết quả dưới đây được rà lại trên `nhom/nhom11-65ktpm` ngày 28/12/2026.
 
 ---
 
@@ -34,7 +34,7 @@ Kết quả dưới đây chạy trên `nhom/nhom11-65ktpm` tại commit `0822ef
 
 ## 2. Đối chiếu đề cương
 
-✅ đã có trên nhánh nhóm · 🔄 đang ở PR chưa merge · ⚠️ có nhưng chưa đủ so với đề cương · ❌ chưa có.
+✅ đã có trên nhánh nhóm · ⚠️ có nhưng chưa đủ so với đề cương · ❌ chưa có.
 
 ### 2.1. API chính (đề cương mục 4.5)
 
@@ -47,7 +47,7 @@ Kết quả dưới đây chạy trên `nhom/nhom11-65ktpm` tại commit `0822ef
 | `GET /api/leaderboard?period=week` | ✅ | |
 | `GET /api/path`, `POST /api/path/nodes/{id}/complete` | ✅ | |
 | `POST /api/placement-test` | ✅ | |
-| `GET /api/daily-plan` | 🔄 | PR #89 |
+| `GET /api/daily-plan` | ✅ | PR #89 |
 | `POST /api/ai/conversations`, `.../messages`, `GET .../{id}` | ✅ | Có thêm `/finish`, `/usage` |
 | `POST /api/pronunciation/assess` | ✅ | Lưu kết quả vào `attempts` / `pronunciation_requests` ở PR #73 |
 | `GET /api/pronunciation/status` | ❌ | **Chưa có**, cùng với giới hạn số lượt chấm online mỗi ngày (đề cương 7.4, 8.2). Chủ sở hữu: Khanh (#14). |
@@ -56,19 +56,19 @@ Kết quả dưới đây chạy trên `nhom/nhom11-65ktpm` tại commit `0822ef
 
 | Yêu cầu | Trạng thái | Ghi chú |
 |---|:-:|---|
-| Đăng ký, đăng nhập, quên mật khẩu OTP, hồ sơ (7.1) | ✅ | |
-| Lộ trình, mở khóa ≥ 70 điểm, kiểm tra đầu vào (7.2) | ✅ | Kế hoạch học hằng ngày ở PR #89 |
+| Đăng ký, đăng nhập, quên mật khẩu OTP, hồ sơ (7.1) | ⚠️ | Đủ luồng. Chưa cấu hình SMTP nên OTP mới ghi ở nhật ký server, chưa gửi email. |
+| Lộ trình, mở khóa ≥ 70 điểm, kiểm tra đầu vào (7.2) | ✅ | Có thêm kế hoạch học hằng ngày (PR #89) |
 | Bài học HSK có Hán Việt, ví dụ (7.3) | ✅ | 298 từ, 2 cấp HSK1/HSK2 |
-| Chấm phát âm online / offline, tự fallback (7.4) | ✅ | Chấm online thật cần `AZURE_SPEECH_KEY` (đang chờ khoá). Biểu đồ thanh điệu mẫu: chưa có. |
+| Chấm phát âm online / offline, tự fallback (7.4) | ⚠️ | Chấm trên máy đã chạy. Chấm online đã viết, cần `AZURE_SPEECH_KEY` (chưa có khoá). Biểu đồ thanh điệu mẫu: chưa có. |
 | Luyện viết: Xem, Tô, Viết tự do, kiểm tra từng nét (7.5) | ✅ | |
 | Flashcard SM-2, 3 dạng thẻ (7.6) | ✅ | |
-| Trợ lý AI, phân tích ngữ pháp, tổng kết (7.7) | ✅ | |
+| Trợ lý AI, phân tích ngữ pháp, tổng kết (7.7) | ✅ | Làm thêm: chấm phát âm trong chat, Ngữ pháp hay sai, lịch sử trò chuyện |
 | Bài kiểm tra cuối chặng (7.8) | ✅ | |
 | Thống kê, streak, nhắc học (7.10) | ✅ | |
-| Bảng xếp hạng tuần, huy hiệu (7.11) | ✅ | Huy hiệu: issue #21 vẫn mở |
-| Docker + Nginx HTTPS (6.5) | ⚠️ | Có Docker Compose và Nginx (`docs/trien-khai-docker.md`). Issue #7 còn mở: **chưa triển khai lên Internet** (VPS / cloud). |
+| Bảng xếp hạng tuần, huy hiệu (7.11) | ✅ | 16 huy hiệu |
+| Docker + Nginx HTTPS (6.5) | ⚠️ | Có Docker Compose và Nginx (`docs/trien-khai-docker.md`). **Chưa triển khai lên Internet** (VPS / cloud). |
 | GitHub Actions chạy test (6.6) | ⚠️ | Workflow nằm ở `nhom11-65ktpm/.github/workflows/ci.yml` nên **GitHub chưa chạy** (Actions chỉ đọc `.github/` ở gốc kho). Kích hoạt trên kho Fork theo hướng dẫn ở đầu tệp, không đưa thay đổi ở gốc vào PR nộp bài. Trong lúc chờ, chạy `bash nhom11-65ktpm/scripts/ci.sh`. |
-| Kiểm thử tự động engine chấm điểm, nét viết, API (10) | ✅ | Unit / widget test + pytest. Chưa có `integration_test` (xem [kế hoạch E2E](ke-hoach-kiem-thu-e2e.md) mục 9). |
+| Kiểm thử tự động engine chấm điểm, nét viết, API (10) | ✅ | App 425 ca, server 206 ca đều đạt (28/12/2026). Chưa có `integration_test` (xem [kế hoạch E2E](ke-hoach-kiem-thu-e2e.md) mục 9). |
 | Kiểm thử ≥ 15 người dùng thật, so sánh offline với Azure (9.6, 10) | ❌ | Chưa làm. Kế hoạch và bảng ghi kết quả: [kế hoạch E2E mục 7](ke-hoach-kiem-thu-e2e.md#7-kiểm-thử-với-người-dùng-thật). |
 
 ## 3. Trước buổi nghiệm thu
@@ -77,8 +77,9 @@ Kết quả dưới đây chạy trên `nhom/nhom11-65ktpm` tại commit `0822ef
 - [ ] Hoàn thành các ca P1 trong [kế hoạch E2E](ke-hoach-kiem-thu-e2e.md); không còn bug mức Nghiêm trọng / Cao.
 - [ ] Rà lại `danhsachnhom.md`: cập nhật nhiệm vụ và % đóng góp thực tế.
 - [x] Nộp báo cáo `docs/baocao_doan.pdf`.
-- [ ] Cập nhật slide: số liệu kiểm thử người dùng thật, ảnh màn hình từ commit cuối.
+- [x] Slide 15 trang với ảnh chụp từ ứng dụng thật.
+- [x] Video demo có phụ đề.
 - [ ] Tập demo theo [kịch bản demo](kich-ban-demo.md) 2 lần liên tiếp; quay sẵn video dự phòng.
-- [ ] `bash nhom11-65ktpm/scripts/kiem_tra_nop_bai.sh FETCH_HEAD`: ĐẠT.
-- [ ] Trưởng nhóm mở PR `[Nộp bài] nhom11-65ktpm - ChaiLish` từ nhánh nhóm lên `main` của kho gốc.
+- [x] `bash nhom11-65ktpm/scripts/kiem_tra_nop_bai.sh FETCH_HEAD`: ĐẠT.
+- [x] Trưởng nhóm mở PR `[Nộp bài] nhom11-65ktpm - ChaiLish` từ nhánh nhóm lên `main` của kho gốc.
 - [ ] Đóng các issue đã xong (hiện nhiều issue đã có PR merge nhưng vẫn mở), cập nhật trạng thái các issue còn lại.

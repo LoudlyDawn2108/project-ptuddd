@@ -100,19 +100,19 @@ Kiểm tra:
 | Dữ liệu | Chi tiết |
 |:--|:--|
 | Bài học | Dữ liệu từ vựng sơ cấp theo chủ đề được nạp từ `data/lessons/<cấp>/lesson-XX.json`, chia vào hai nhóm khóa học nội bộ HSK1 và HSK2; các nhóm này không đại diện cho danh sách HSK chính thức. Mỗi bài gồm từ vựng, điểm ngữ pháp và kịch bản cho Trợ lý AI. |
-| Lộ trình | Chặng "HSK 1 - Khởi động" hiện gồm các bài HSK1 và bài kiểm tra cuối chặng. Các bài thuộc nhóm HSK2 đã có trong khóa học nhưng chưa được đưa vào lộ trình; cần bổ sung một chặng HSK2 riêng. |
-| `demo@chailish.dev` / `Demo12345` | Đã học xong bài 1, đang học bài 2. Có 14 thẻ flashcard (một phần đến hạn hôm nay), thống kê 7 ngày, chuỗi 4 ngày học. |
+| Lộ trình | Hai chặng "HSK 1 - Khởi động" và "HSK 2 - Nâng cao", mỗi chặng 15 bài và một bài kiểm tra cuối chặng. |
+| `demo@chailish.dev` / `Demo12345` | Đã học xong bài 1, đang học bài 2. Có thẻ flashcard đến hạn hôm nay, 30 ngày hoạt động mẫu để xem thống kê và chuỗi ngày học. |
 | `new@chailish.dev` / `Demo12345` | Tài khoản trống, dùng để test luồng người dùng mới. |
 
 Chạy lại lệnh bao nhiêu lần cũng được: nội dung bài học được cập nhật, dữ liệu của tài khoản demo giữ nguyên. Muốn đưa tài khoản demo về trạng thái ban đầu thì chạy `python -m scripts.seed_dev --reset`. Script luôn từ chối chạy khi `ENVIRONMENT=production`.
 
-> Đây chỉ là dữ liệu test. Script nạp nội dung bài học chính thức thuộc issue #18.
+> Tiến độ học ở đây chỉ là dữ liệu mẫu. Muốn nạp riêng nội dung bài học, không tạo tài khoản demo, chạy `python -m scripts.load_content`.
 
 Khi có người thêm migration mới (thư mục `alembic/versions/`), chạy lại `alembic upgrade head` sau khi pull.
 
 ### 3.5. Chạy cả stack bằng Docker (tùy chọn)
 
-`docker compose up -d --build` chạy đủ `db` + `api` + `nginx` (HTTPS với chứng chỉ tự ký). Cách này dùng để thử giống môi trường triển khai, xem [trien-khai-docker.md](trien-khai-docker.md). Khi code app thì nên dùng cách ở trên, vì app Flutter không chấp nhận chứng chỉ tự ký.
+`docker compose up -d --build` chạy đủ `db` + `api` + `nginx` (HTTPS với chứng chỉ tự ký). Cách này dùng để thử giống môi trường triển khai, xem [trien-khai-docker.md](trien-khai-docker.md). Khi code app thì nên dùng cách ở trên, vì app chỉ nhận chứng chỉ tự ký khi chạy bản debug với `--dart-define=DEV_TRUST_SELF_SIGNED=true`.
 
 ## 4. Chạy app Flutter
 
@@ -155,9 +155,9 @@ flutter run --dart-define=API_BASE_URL=http://<IP-LAN-của-máy-tính>:8000/api
 
 Nếu không kết nối được thì mở cổng 8000 trên tường lửa của máy tính.
 
-### 4.4. Đăng nhập khi app chưa có màn hình đăng nhập
+### 4.4. Thử API trực tiếp bằng Swagger
 
-Hầu hết API cần đăng nhập. Khi màn hình đăng nhập chưa xong, app sẽ báo "Phiên đăng nhập đã hết hạn". Để thử API, dùng Swagger <http://localhost:8000/docs>:
+Trong app, đăng nhập bằng tài khoản demo ở mục 3. Hầu hết API cần đăng nhập; để thử riêng API, dùng Swagger <http://localhost:8000/docs>:
 
 1. Gọi `POST /api/auth/login` với `{"email": "demo@chailish.dev", "password": "Demo12345"}` rồi copy `access_token` trả về.
 2. Bấm nút **Authorize**, dán token vào (không cần gõ chữ `Bearer`).

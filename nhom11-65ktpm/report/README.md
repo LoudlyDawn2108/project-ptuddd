@@ -27,10 +27,10 @@ Mở `.docx` bằng Word, chọn **Yes** khi được hỏi cập nhật trườ
 
 - **Trang bìa** nằm ở phần YAML đầu file.
 - **Chương, mục:** `#`, `##`, `###`. Mỗi `#` tự sang trang mới, mục lục tự sinh từ ba cấp này.
-- **Bảng:** dòng chú thích `Table: Bảng 5. Tên bảng` đặt ngay trên bảng Markdown.
-- **Ảnh:** `![Hình 16. Tên hình](images/ui-tai-khoan.jpg){width=15.5cm}`
-- **Sơ đồ:** khối ` ```mermaid `, dòng đầu là `%% Hình 6. Tên hình`, dòng sau (tuỳ chọn) là `%% width: 14cm`.
-- **Danh mục hình, bảng:** tự sinh ở chỗ có `[[DANH_MUC_HINH]]` và `[[DANH_MUC_BANG]]`.
+- **Bảng:** dòng chú thích `**Bảng 5. Tên bảng**` đặt ngay trên bảng Markdown.
+- **Ảnh:** `![Hình 16. Tên hình](images/ui-tai-khoan.jpg)<!-- width=15.5cm -->`, bên dưới là dòng `*Hình 16. Tên hình*` để hiện chú thích trên GitHub (bản Word tự bỏ dòng này).
+- **Sơ đồ:** khối ` ```mermaid `, dòng đầu là `%% Hình 6. Tên hình`, dòng sau (tuỳ chọn) là `%% width: 14cm`. Dưới khối cũng có dòng `*Hình 6. Tên hình*`.
+- **Mục lục, danh mục hình, bảng:** nằm giữa các cặp `<!-- MUC_LUC -->`, `<!-- DANH_MUC_HINH -->`, `<!-- DANH_MUC_BANG -->`; script tự cập nhật, không sửa tay.
 - **Số hình và bảng đánh bằng tay** theo thứ tự xuất hiện. Thêm hoặc bớt một hình thì đánh lại số các hình sau và các chỗ nhắc tới chúng.
 
 Khổ giấy, lề, kiểu chữ nằm trong hàm `build_reference()` của `scripts/md2docx.py`.

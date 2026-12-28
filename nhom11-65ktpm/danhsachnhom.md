@@ -12,7 +12,7 @@
 
 | STT | Họ và Tên | Mã Sinh Viên | Lớp Sinh Hoạt | Vai Trò | Nhiệm Vụ Phân Công Chi Tiết | Đóng Góp (%) | Email | GitHub Username | Issues Đảm Nhiệm |
 | :---: | :--- | :---: | :---: | :---: | :--- | :---: | :--- | :---: | :--- |
-| 1 | **Nguyễn Hồng Phúc** | 2351170611 | 65KTPM | **Trưởng nhóm** | - Thiết kế UI/UX Figma, dựng khung Clean Architecture Flutter (Riverpod, GoRouter, Theme).<br>- Khởi tạo FastAPI Backend, PostgreSQL schema, Alembic migration.<br>- Xây dựng hệ thống Auth JWT, bảo mật phân quyền.<br>- Đóng gói Docker Compose & cấu hình GitHub Actions CI/CD.<br>- Module AI trợ lý ôn bài (Claude API, prompt caching, streaming, structured JSON ngữ pháp).<br>- Màn hình chat AI và màn hình phân tích ngữ pháp. | 100% | tomnguyen1510.4@gmail.com | `@LoudlyDawn2108` | #4, #5, #6, #7, #8, #9, #10 |
+| 1 | **Nguyễn Hồng Phúc** | 2351170611 | 65KTPM | **Trưởng nhóm** | - Thiết kế UI/UX Figma, dựng khung Clean Architecture Flutter (Riverpod, GoRouter, Theme).<br>- Khởi tạo FastAPI Backend, PostgreSQL schema, Alembic migration.<br>- Xây dựng hệ thống Auth JWT, bảo mật phân quyền.<br>- Đóng gói Docker Compose & cấu hình GitHub Actions CI/CD.<br>- Module AI trợ lý ôn bài (NVIDIA Nemotron qua API tương thích OpenAI, trả lời theo luồng, phân tích ngữ pháp dạng JSON, ngữ pháp hay sai).<br>- Màn hình chat AI và màn hình phân tích ngữ pháp. | 100% | tomnguyen1510.4@gmail.com | `@LoudlyDawn2108` | #4, #5, #6, #7, #8, #9, #10 |
 | 2 | **Lê Tuấn Khanh** | 2351170601 | 65KTPM | Thành viên | - Service thu âm WAV & nhận dạng giọng nói zh-CN trên Flutter.<br>- Tích hợp TTS tiếng Trung (1.0x & 0.7x), engine tra Pinyin CC-CEDICT (xử lý đa âm, biến điệu).<br>- Thuật toán chấm phát âm Offline (Levenshtein trọng số, phân tích Thanh - Vần - Điệu, ma trận phạt lỗi người Việt).<br>- API chấm phát âm Online qua Azure AI Speech & cơ chế tự động Fallback Offline.<br>- Màn hình Luyện phát âm & Màn hình Phản hồi kết quả chấm chi tiết.<br>- Unit test & Widget test module giọng nói. | 100% | khanhx419@gmail.com | `@khanhx419` | #11, #12, #13, #14, #15, #16 |
 | 3 | **Đinh Thị Hoa** | 2351170593 | 65KTPM | Thành viên | - Biên soạn 298 từ vựng sơ cấp theo chủ đề, kèm âm Hán Việt và ví dụ (không đối chiếu danh sách HSK chính thức).<br>- Thiết kế cấu trúc JSON bài học & script nạp dữ liệu vào PostgreSQL.<br>- Màn hình Danh sách bài học, Chi tiết bài học, Chi tiết từ vựng.<br>- Module Flashcard ôn tập & thuật toán lặp lại ngắt quãng SM-2.<br>- Soạn mẹo khẩu hình phát âm & bộ test case thực nghiệm cho engine chấm âm. | 100% | dinhthihoa2k5@gmail.com | `@dinhhoa65ktpm` | #17, #18, #19, #20, #22 |
 | 4 | **Chu Hữu Đệ** | 2251172273 | 65KTPM | Thành viên | - Thiết kế CSDL SQLite cục bộ trên Flutter (sqflite, repositories, migrations).<br>- Luồng màn hình Đăng ký, Đăng nhập, Quên mật khẩu (OTP), Hồ sơ & Cài đặt.<br>- Cơ chế đồng bộ Offline-First hai chiều (Sync Outbox, retry, push/pull).<br>- Màn hình Luyện viết Hán tự bằng CustomPainter (chế độ Xem nét mẫu, Tô nét mờ, Viết tự do).<br>- Thuật toán kiểm tra nét viết chữ Hán theo thời gian thực (vị trí, hướng, thứ tự nét).<br>- Thông báo nhắc học hằng ngày & Màn hình Bảng xếp hạng tuần. | 100% | chuhude0102@gmail.com | `@chuhuude` | #23, #24, #25, #26, #27, #28 |
@@ -22,7 +22,7 @@
 
 ## 2. Quy Trình Phối Hợp Làm Việc & Kiểm Tra Chéo (Git Flow & PR Review)
 
-Toàn bộ các thành viên tuân thủ nghiêm ngặt quy tắc:
+Nhóm thống nhất các quy tắc sau:
 1. **Kho lưu trữ:** Chỉ thao tác trên kho Fork `https://github.com/LoudlyDawn2108/project-ptuddd`, **không đẩy trực tiếp lên kho của giảng viên**.
 2. **Nhánh gốc nội bộ:** Mọi tính năng đều rẽ nhánh từ `nhom/nhom11-65ktpm` và mở Pull Request hợp nhất về lại `nhom/nhom11-65ktpm`.
 3. **Quy tắc tạo nhánh:**
@@ -51,7 +51,11 @@ Toàn bộ các thành viên tuân thủ nghiêm ngặt quy tắc:
 ```bash
 cd nhom11-65ktpm/src/app
 flutter pub get
-flutter run
+flutter run        # Android Emulator
+
+# Điện thoại thật qua USB:
+adb reverse tcp:8000 tcp:8000
+flutter run --dart-define=API_BASE_URL=http://localhost:8000/api
 ```
 
 ### 3.2. Khởi chạy Máy chủ API (FastAPI Backend)
@@ -60,7 +64,10 @@ cd nhom11-65ktpm/src/server
 python -m venv .venv
 source .venv/bin/activate   # Trên Windows: .venv\Scripts\activate
 pip install -r requirements.txt
+cp .env.example .env             # điền DATABASE_URL và phần Trợ lý AI
+docker compose up -d db          # PostgreSQL 16
 alembic upgrade head
+python -m scripts.seed_dev       # nạp bài học và tài khoản demo
 uvicorn app.main:app --reload --port 8000
 ```
 Tài liệu API Swagger tự động: `http://localhost:8000/docs`

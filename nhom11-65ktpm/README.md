@@ -16,13 +16,33 @@
 
 ---
 
+## 🔎 Tra Cứu Theo Yêu Cầu Nộp Bài
+
+Mỗi dòng là một yêu cầu của học phần, kèm mục tương ứng trong [báo cáo](docs/baocao_doan.pdf) và mã nguồn để đối chiếu.
+
+| Yêu cầu | Mục trong báo cáo | Mã nguồn, tài liệu |
+| :--- | :--- | :--- |
+| Lý do, mục tiêu, kết quả dự kiến | 1.1, 1.2, 1.3 | [Đề cương](De_cuong_cuoi_ky_ChaiLish.md) |
+| Công nghệ sử dụng: định nghĩa, ưu, nhược, ứng dụng | 2.1 | [`pubspec.yaml`](src/app/pubspec.yaml), [`requirements.txt`](src/server/requirements.txt) |
+| Quản lý trạng thái, vì sao chọn Riverpod | 2.2 | [`main.dart`](src/app/lib/main.dart), [`contracts.dart`](src/app/lib/core/contracts/contracts.dart) |
+| Usecase tổng quát và chức năng của người dùng | 2.3 (Hình 5, Bảng 7) | [`src/app/lib/features/`](src/app/lib/features) |
+| Điều hướng và cây widget | 2.4 | [`core/routing/`](src/app/lib/core/routing), [`core/widgets/`](src/app/lib/core/widgets) |
+| Cơ sở dữ liệu | 2.5 | [`core/storage/`](src/app/lib/core/storage) (SQLite), [`app/models/`](src/server/app/models) (PostgreSQL) |
+| Chức năng cốt lõi, đoạn mã tiêu biểu | 3.1 | [`ai_chat_controller.dart`](src/app/lib/features/ai_chat/application/ai_chat_controller.dart), [`offline_pronunciation_engine.dart`](src/app/lib/features/pronunciation/engine/offline_pronunciation_engine.dart), [`stroke_matcher.dart`](src/app/lib/features/writing/domain/stroke_matcher.dart) |
+| Ảnh giao diện theo từng Usecase | 3.2 | [`report/images/`](report/images), [video demo](docs/video/ChaiLish-demo.mp4) |
+| Tính đáp ứng trên các cỡ màn hình | 3.3 | [`writing_screen.dart`](src/app/lib/features/writing/presentation/screens/writing_screen.dart) |
+| Kết quả, hạn chế, hướng phát triển | Kết luận | mục 8 bên dưới |
+| Tiến độ so với đề cương, vị trí mã nguồn từng chức năng | Phụ lục (Bảng 14 đến 17) | [danhsachnhom.md](danhsachnhom.md) |
+
+---
+
 ## 📌 1. Giới Thiệu Đề Tài
 
-**ChaiLish** là ứng dụng di động hỗ trợ người Việt tự học tiếng Trung toàn diện từ con số 0 đến HSK 2. Ứng dụng giải quyết ba trở ngại lớn nhất của người Việt khi tiếp cận tiếng Trung: **ngữ âm - thanh điệu phức tạp**, **chữ Hán nhiều nét khó nhớ**, và **thiếu môi trường giao tiếp thực tế**.
+**ChaiLish** là ứng dụng di động hỗ trợ người Việt tự học tiếng Trung từ con số 0 đến trình độ sơ cấp (HSK 1, HSK 2). Ứng dụng giải quyết ba trở ngại lớn nhất của người Việt khi tiếp cận tiếng Trung: **ngữ âm - thanh điệu phức tạp**, **chữ Hán nhiều nét khó nhớ**, và **thiếu môi trường giao tiếp thực tế**.
 
-Hệ thống được thiết kế theo kiến trúc hiện đại **Client - Server (Offline-First)**:
-- **Phía ứng dụng (Mobile Client):** Viết bằng Flutter, cung cấp trải nghiệm học tập mượt mà, hỗ trợ học offline không cần mạng, tự động đồng bộ kết quả khi có kết nối Internet.
-- **Phía máy chủ (Backend Server):** Viết bằng Python FastAPI, quản lý tài khoản người dùng, đồng bộ dữ liệu học tập, phân phối nội dung bài học theo phiên bản và làm cổng trung gian kết nối các dịch vụ AI chuyên sâu.
+Hệ thống theo kiến trúc **Client - Server (Offline-First)**:
+- **Phía ứng dụng (Mobile Client):** Viết bằng Flutter. Bài học, luyện viết, flashcard và bộ chấm phát âm chạy ngay trên máy; kết quả tự đồng bộ khi có mạng.
+- **Phía máy chủ (Backend Server):** Viết bằng Python FastAPI, quản lý tài khoản, đồng bộ dữ liệu học tập, phân phối nội dung bài học và làm trung gian gọi mô hình AI.
 
 ---
 
@@ -30,11 +50,12 @@ Hệ thống được thiết kế theo kiến trúc hiện đại **Client - Se
 
 ### 🎯 2.1. Lộ trình học bài bản HSK 1 - HSK 2
 - Lộ trình phân cấp trực quan theo từng chặng (Stages) và bài học (Nodes).
-- Cơ chế mở khóa thông minh: Đạt tối thiểu **70 điểm** ở bài học trước để mở khóa bài tiếp theo.
+- Cơ chế mở khóa: đạt tối thiểu **70 điểm** ở bài học trước để mở khóa bài tiếp theo.
 - Tích hợp bài kiểm tra đầu vào (**Placement Test**) cho phép người đã có kiến thức bỏ qua các bài căn bản.
-- Kế hoạch học tập hằng ngày (**Daily Plan**) tự động cân đối: bài mới, thẻ từ vựng cần ôn, chữ Hán cần viết lại.
+- Bài kiểm tra cuối chặng 12 câu theo dạng đề HSK, đạt từ 70% thì mở chặng tiếp theo.
+- Kế hoạch học hằng ngày (**Daily Plan**) gồm bài tiếp theo, thẻ từ vựng đến hạn, chữ Hán cần viết lại và điểm ngữ pháp hay sai.
 
-### 🎙️ 2.2. Chấm phát âm kép thông minh (Hybrid Pronunciation Engine)
+### 🎙️ 2.2. Chấm phát âm đến từng âm tiết
 - **Engine Offline (chạy cục bộ trên máy):**
   - Tách âm tiết thành 3 thành phần: *Thanh mẫu (Initial)*, *Vận mẫu (Final)*, *Thanh điệu (Tone)*.
   - Căn chỉnh chuỗi âm thanh bằng thuật toán **Weighted Levenshtein**.
@@ -45,17 +66,19 @@ Hệ thống được thiết kế theo kiến trúc hiện đại **Client - Se
 - **Cơ chế chuyển đổi tự động (Auto-Fallback):** Ưu tiên chấm online khi có mạng và máy chủ đã bật, tự động chuyển về offline khi không dùng được, đảm bảo việc học không bị gián đoạn.
 
 ### ✍️ 2.3. Luyện viết Hán tự tương tác thời gian thực
-- Dựng khung lưới ô chữ mễ tự (米) và điền tự (田) chuẩn thư pháp bằng `CustomPainter`.
+- Dựng khung lưới ô chữ mễ tự (米) và điền tự (田) bằng `CustomPainter`.
 - Tích hợp dữ liệu vector nét chữ từ bộ dữ liệu mở **Make Me a Hanzi**.
 - **3 chế độ luyện viết:**
   1. *Xem nét mẫu:* Hoạt ảnh mô phỏng thứ tự từng nét (Stroke Order Animation).
-  2. *Tô theo nét mờ:* Hướng dẫn cầm bút, kiểm tra độ chính xác từng nét viết.
+  2. *Tô theo nét mờ:* Viết đè lên chữ mẫu mờ, kiểm tra từng nét.
   3. *Viết tự do:* Người học tự viết từ trí nhớ trên khung ô vuông.
 - Thuật toán kiểm tra nét theo thời gian thực: So sánh tọa độ bắt đầu, kết thúc, hướng vẽ và khoảng cách trung bình Fréchet / Euclidean; cảnh báo ngay khi viết sai thứ tự hoặc ngược nét.
 
 ### 🤖 2.4. Trợ lý AI ôn bài & Chấm ngữ pháp câu trả lời
 - Dùng mô hình **NVIDIA Nemotron** qua API tương thích OpenAI, đóng vai trợ lý đối thoại theo tình huống của bài vừa học. Lớp nhà cung cấp tách riêng nên đổi sang Claude hoặc OpenAI chỉ cần sửa `.env`.
 - Cơ chế phản hồi luồng (**Streaming Response**) tạo hiệu ứng trò chuyện thời gian thực. Phân tích ngữ pháp chạy song song, người học trả lời tiếp được ngay không phải chờ.
+- Trả lời bằng chữ hoặc giọng nói; câu nói được chấm phát âm ngay trong khung chat.
+- Màn **Ngữ pháp hay sai** gom các lỗi lặp lại và mở phiên AI chỉ luyện điểm đó.
 - Lưu **lịch sử trò chuyện**: xem lại điểm, lỗi từng câu và mở tiếp phiên đang dở.
 - **Phân tích ngữ pháp chuyên sâu (Structured Output JSON):**
   - Phân tách cấu trúc câu: Chủ ngữ, Vị ngữ, Tân ngữ, Trạng ngữ, Lượng từ.
@@ -69,14 +92,14 @@ Hệ thống được thiết kế theo kiến trúc hiện đại **Client - Se
 
 ### 🔄 2.6. Đồng bộ dữ liệu Offline-First
 - Kiến trúc **Sync Outbox**: Mọi kết quả học tập được lưu tức thời vào SQLite cục bộ.
-- Dịch vụ nền tự động gửi thay đổi lên máy chủ qua API `POST /api/sync/push` khi có Internet.
+- Khi có mạng, hàng đợi tự gửi sự kiện học tập qua `POST /api/events`, thẻ ôn và lượt viết qua `POST /api/sync/push`. Mỗi sự kiện có UUID riêng nên gửi lại không bị cộng trùng.
 - Hỗ trợ tải toàn bộ tiến độ khi chuyển sang thiết bị mới qua API `GET /api/sync/pull`.
 
 ### 🏆 2.7. Gamification & Động lực học tập
 - Hệ thống chuỗi ngày học (**Streak**), điểm kinh nghiệm (**XP**).
 - Thông báo cục bộ nhắc học hằng ngày và cảnh báo nguy cơ đứt Streak lúc 20:00.
 - Bảng xếp hạng tuần (**Weekly Leaderboard**) thi đua cùng các học viên khác.
-- Bộ sưu tập 15+ danh hiệu và huy hiệu thành tích độc đáo.
+- Bộ sưu tập 16 huy hiệu thành tích.
 
 ---
 
@@ -94,7 +117,7 @@ flowchart TD
 
     subgraph Server["Backend Server (FastAPI)"]
         API["REST API & Auth (JWT / Bcrypt)"]
-        SyncService["Sync & Content Versioning"]
+        SyncService["Sync (events, SRS, lượt viết)"]
         AIProxy["AI Proxy (OpenAI-compatible / Anthropic SDK)"]
         AzureProxy["Azure Speech Proxy (tuỳ chọn)"]
         RemoteDB[("PostgreSQL 16")]
@@ -123,16 +146,16 @@ flowchart TD
 
 | Thành phần | Công nghệ / Thư viện chính | Vai trò trong hệ thống |
 | :--- | :--- | :--- |
-| **Mobile App** | Flutter 3.47, Dart 3.13 | Phát triển ứng dụng đa nền tảng (Android/iOS) |
+| **Mobile App** | Flutter 3.47, Dart 3.13 | Ứng dụng Android (đã chạy trên máy thật Android 10); chưa build cho iOS |
 | **State Management** | `flutter_riverpod` | Quản lý trạng thái ứng dụng phản ứng (reactive state) |
 | **Routing** | `go_router` | Điều hướng màn hình khai báo tập trung |
 | **Local Database** | `sqflite` | Lưu trữ dữ liệu cục bộ phục vụ Offline-First |
 | **Secure Storage** | `flutter_secure_storage` | Lưu trữ an toàn JWT Token và thông tin phiên |
 | **Audio & Speech** | `record`, `speech_to_text`, `flutter_tts` | Thu âm WAV, nhận dạng giọng nói zh-CN và Text-to-Speech |
 | **UI / Design System** | Material 3 Expressive + Liquid Glass (fragment shader, Impeller) | Bộ widget kính, theme sáng/tối, chuyển động lò xo dùng chung |
-| **Canvas Graphics** | `CustomPainter` | Vẽ lưới Hán tự và hiển thị vector Make Me a Hanzi |
+| **Canvas Graphics** | `CustomPainter` | Vẽ lưới ô chữ, nét mẫu và nét người dùng |
 | **Charts** | `fl_chart` | Biểu đồ phút học và thống kê ngữ âm trực quan |
-| **Backend Server** | Python 3.11+, FastAPI, Pydantic v2 | Máy chủ API hiệu năng cao, tự sinh OpenAPI Swagger |
+| **Backend Server** | Python 3.12, FastAPI, Pydantic v2 | Máy chủ REST API, tự sinh tài liệu Swagger |
 | **ORM & Migration** | SQLAlchemy 2.0, Alembic | Quản trị mô hình dữ liệu và lược đồ migration CSDL |
 | **Database Server** | PostgreSQL 16 | Cơ sở dữ liệu quan hệ lưu trữ dữ liệu trung tâm |
 | **AI / NLP** | NVIDIA Nemotron (API tương thích OpenAI) | Trợ lý đối thoại và phân tích ngữ pháp tiếng Trung |
@@ -143,7 +166,7 @@ flowchart TD
 
 ## 👥 4. Danh Sách Thành Viên & Phân Công Nhiệm Vụ
 
-Chi tiết mã công việc và phân chia 31 Issues được quản lý tại tệp [danhsachnhom.md](file:///mnt/windows_data/Code/project-ptuddd/nhom11-65ktpm/danhsachnhom.md):
+Chi tiết mã công việc và phân chia 31 Issues được quản lý tại tệp [danhsachnhom.md](danhsachnhom.md):
 
 | STT | Họ và Tên | Mã Sinh Viên | GitHub Username | Vai Trò | Phạm Vi Phụ Trách Chính |
 | :---: | :--- | :---: | :---: | :---: | :--- |
@@ -157,7 +180,7 @@ Chi tiết mã công việc và phân chia 31 Issues được quản lý tại t
 
 ## 📂 5. Cấu Trúc Thư Mục Dự Án
 
-Cấu trúc mã nguồn và tài liệu tuân thủ nghiêm ngặt quy định nộp bài của học phần:
+Cấu trúc mã nguồn và tài liệu theo quy định nộp bài của học phần:
 
 ```text
 nhom11-65ktpm/
@@ -179,20 +202,19 @@ nhom11-65ktpm/
 │   ├── api-tro-ly-ai.md         # Hợp đồng API Trợ lý AI
 │   └── trien-khai-docker.md     # Triển khai Docker Compose, HTTPS, CI
 ├── report/                      # Bản Markdown và hình của báo cáo
+├── data/                        # 30 bài học, câu hỏi kiểm tra, bộ ca kiểm thử phát âm (JSON)
+├── scripts/                     # Sinh báo cáo, chạy kiểm thử, kiểm tra quy định nộp bài
 └── src/                         # Toàn bộ mã nguồn dự án
     ├── app/                     # Mã nguồn ứng dụng di động Flutter
     │   ├── lib/
-    │   │   ├── core/            # Theme, widget kính, chuyển động, routing, network client
+    │   │   ├── core/            # Theme, widget, routing, network, SQLite, hợp đồng dùng chung
+    │   │   └── features/        # Mỗi thư mục là một chức năng
+    │   │       ├── auth/  home/  roadmap/  lessons/
+    │   │       ├── placement/  stage_quiz/  flashcard/
+    │   │       ├── pronunciation/  writing/  ai_chat/
+    │   │       └── statistics/  badges/  leaderboard/  notifications/  dev/
+    │   ├── assets/data/         # Bài kiểm tra, từ điển pinyin, dữ liệu nét, mẹo phát âm
     │   ├── shaders/             # Fragment shader khúc xạ của vật liệu kính
-    │   │   └── features/        # Các module chức năng theo từng thành viên
-    │   │       ├── auth/
-    │   │       ├── roadmap/
-    │   │       ├── lessons/
-    │   │       ├── pronunciation/
-    │   │       ├── writing/
-    │   │       ├── flashcard/
-    │   │       ├── ai_chat/
-    │   │       └── statistics/
     │   └── test/                # Unit test và Widget test Flutter
     └── server/                  # Mã nguồn máy chủ API FastAPI
         ├── app/
@@ -295,7 +317,7 @@ Nếu mô hình AI chạy trên chính máy này (vd. `127.0.0.1:8082`), xem th�
 
 ## 🧪 7. Kiểm Thử Tự Động (Testing)
 
-Dự án áp dụng kiểm thử tự động đa tầng:
+Kết quả lần chạy ngày 28/12/2026: ứng dụng **425 ca đạt**, 1 ca bỏ qua; server **206 ca đạt**; `flutter analyze` không báo lỗi. Chạy lại bằng các lệnh sau:
 
 ```bash
 # 1. Chạy Unit Test & Widget Test ứng dụng Flutter
@@ -309,7 +331,20 @@ pytest -v
 
 ---
 
-## 🌿 8. Quy Định Phối Hợp Làm Việc Trên Git (Git Workflow)
+## ⚠️ 8. Phần Chưa Hoàn Thành So Với Đề Cương
+
+- Server mới chạy nội bộ bằng Docker Compose, chưa triển khai lên Internet.
+- Chấm phát âm online đã viết phần gọi Azure nhưng chưa có khóa dịch vụ, nên hiện chấm bằng engine trên máy; chưa có số liệu so sánh hai cách chấm.
+- Mã OTP quên mật khẩu chưa gửi qua email.
+- Workflow GitHub Actions đã viết ([.github/workflows/ci.yml](.github/workflows/ci.yml)) nhưng chưa bật, vì GitHub chỉ đọc `.github/` ở gốc kho; nhóm chạy cùng các bước bằng `scripts/ci.sh`.
+- Chưa kiểm thử với nhóm 15 người dùng.
+- Máy tính bảng đã tăng số cột và cỡ khung viết, chưa có bố cục hai khung.
+
+Phân tích đầy đủ ở phần Kết luận và Bảng 16 của [báo cáo](docs/baocao_doan.pdf).
+
+---
+
+## 🌿 9. Quy Định Phối Hợp Làm Việc Trên Git (Git Workflow)
 
 1. **Kho Fork quản lý công việc:** [https://github.com/LoudlyDawn2108/project-ptuddd](https://github.com/LoudlyDawn2108/project-ptuddd)
 2. **Nhánh gốc nội bộ:** Toàn bộ công việc bắt đầu từ nhánh `nhom/nhom11-65ktpm` và mở Pull Request về nhánh này.

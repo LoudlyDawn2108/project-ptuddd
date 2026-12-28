@@ -1,5 +1,4 @@
 ---
-# ═══ THÔNG TIN TRANG BÌA — sửa trực tiếp ở đây ═══
 output: docs/baocao_doan.docx
 toc_title: MỤC LỤC
 cover:
@@ -23,6 +22,73 @@ cover:
   place_date: Hà Nội, 2026
 ---
 
+<!-- MUC_LUC -->
+**MỤC LỤC**
+
+- [BẢNG PHÂN CÔNG NHIỆM VỤ](#bảng-phân-công-nhiệm-vụ)
+- [TÓM TẮT NỘI DUNG (ABSTRACT)](#tóm-tắt-nội-dung-abstract)
+- [DANH MỤC HÌNH ẢNH](#danh-mục-hình-ảnh)
+- [DANH MỤC BẢNG BIỂU](#danh-mục-bảng-biểu)
+- [DANH MỤC TỪ VIẾT TẮT VÀ THUẬT NGỮ](#danh-mục-từ-viết-tắt-và-thuật-ngữ)
+- [CHƯƠNG 1. MỞ ĐẦU](#chương-1-mở-đầu)
+  - [1.1. Lý do chọn đề tài](#11-lý-do-chọn-đề-tài)
+  - [1.2. Mục tiêu chính](#12-mục-tiêu-chính)
+  - [1.3. Kết quả dự kiến](#13-kết-quả-dự-kiến)
+- [CHƯƠNG 2. PHÂN TÍCH VÀ THIẾT KẾ HỆ THỐNG](#chương-2-phân-tích-và-thiết-kế-hệ-thống)
+  - [2.1. Công nghệ sử dụng](#21-công-nghệ-sử-dụng)
+    - [2.1.1. Kiến trúc tổng thể](#211-kiến-trúc-tổng-thể)
+    - [2.1.2. Dart](#212-dart)
+    - [2.1.3. Flutter SDK](#213-flutter-sdk)
+    - [2.1.4. Các thư viện Flutter chính](#214-các-thư-viện-flutter-chính)
+    - [2.1.5. FastAPI và PostgreSQL](#215-fastapi-và-postgresql)
+    - [2.1.6. Mô hình ngôn ngữ lớn và dịch vụ giọng nói](#216-mô-hình-ngôn-ngữ-lớn-và-dịch-vụ-giọng-nói)
+    - [2.1.7. Dữ liệu mở và công cụ khác](#217-dữ-liệu-mở-và-công-cụ-khác)
+  - [2.2. Quản lý trạng thái (State Management)](#22-quản-lý-trạng-thái-state-management)
+    - [2.2.1. Các đặc điểm của Dart được khai thác](#221-các-đặc-điểm-của-dart-được-khai-thác)
+    - [2.2.2. Cách Flutter dựng giao diện](#222-cách-flutter-dựng-giao-diện)
+    - [2.2.3. So sánh các giải pháp](#223-so-sánh-các-giải-pháp)
+    - [2.2.4. Vì sao chọn Riverpod mà không phải BLoC, Provider hay GetX](#224-vì-sao-chọn-riverpod-mà-không-phải-bloc-provider-hay-getx)
+    - [2.2.5. Riverpod được dùng trong ChaiLish như thế nào](#225-riverpod-được-dùng-trong-chailish-như-thế-nào)
+    - [2.2.6. Cấu trúc mã nguồn ứng dụng](#226-cấu-trúc-mã-nguồn-ứng-dụng)
+  - [2.3. Phân tích Usecase](#23-phân-tích-usecase)
+    - [2.3.1. Tác nhân và sơ đồ Usecase tổng quát](#231-tác-nhân-và-sơ-đồ-usecase-tổng-quát)
+    - [2.3.2. Các chức năng chính của người dùng](#232-các-chức-năng-chính-của-người-dùng)
+    - [2.3.3. Đặc tả ba ca sử dụng tiêu biểu](#233-đặc-tả-ba-ca-sử-dụng-tiêu-biểu)
+  - [2.4. Thiết kế điều hướng (Navigation Flow) và cấu trúc widget (Widget Tree)](#24-thiết-kế-điều-hướng-navigation-flow-và-cấu-trúc-widget-widget-tree)
+    - [2.4.1. Luồng điều hướng (Navigation Flow)](#241-luồng-điều-hướng-navigation-flow)
+    - [2.4.2. Cấu trúc widget (Widget Tree)](#242-cấu-trúc-widget-widget-tree)
+  - [2.5. Thiết kế cơ sở dữ liệu](#25-thiết-kế-cơ-sở-dữ-liệu)
+    - [2.5.1. SQLite trên thiết bị](#251-sqlite-trên-thiết-bị)
+    - [2.5.2. PostgreSQL trên server](#252-postgresql-trên-server)
+- [CHƯƠNG 3. KẾT QUẢ CÀI ĐẶT VÀ TRÌNH DIỄN](#chương-3-kết-quả-cài-đặt-và-trình-diễn)
+  - [3.1. Mô tả cài đặt các chức năng cốt lõi](#31-mô-tả-cài-đặt-các-chức-năng-cốt-lõi)
+    - [3.1.1. Trò chuyện với AI: xử lý trạng thái theo luồng](#311-trò-chuyện-với-ai-xử-lý-trạng-thái-theo-luồng)
+    - [3.1.2. Chấm phát âm đến từng âm tiết](#312-chấm-phát-âm-đến-từng-âm-tiết)
+    - [3.1.3. Kiểm tra từng nét viết Hán tự](#313-kiểm-tra-từng-nét-viết-hán-tự)
+    - [3.1.4. Lưu trữ và đồng bộ offline-first](#314-lưu-trữ-và-đồng-bộ-offline-first)
+    - [3.1.5. Ôn tập ngắt quãng với thuật toán SM-2](#315-ôn-tập-ngắt-quãng-với-thuật-toán-sm-2)
+    - [3.1.6. Mở khóa lộ trình và cá nhân hóa](#316-mở-khóa-lộ-trình-và-cá-nhân-hóa)
+  - [3.2. Demo giao diện (UI Gallery)](#32-demo-giao-diện-ui-gallery)
+    - [3.2.1. Tài khoản và cài đặt (UC01, UC02, UC13)](#321-tài-khoản-và-cài-đặt-uc01-uc02-uc13)
+    - [3.2.2. Trang chủ](#322-trang-chủ)
+    - [3.2.3. Kiểm tra đầu vào (UC03)](#323-kiểm-tra-đầu-vào-uc03)
+    - [3.2.4. Lộ trình, bài học và kiểm tra cuối chặng (UC04, UC05)](#324-lộ-trình-bài-học-và-kiểm-tra-cuối-chặng-uc04-uc05)
+    - [3.2.5. Luyện phát âm (UC06)](#325-luyện-phát-âm-uc06)
+    - [3.2.6. Luyện viết Hán tự (UC07)](#326-luyện-viết-hán-tự-uc07)
+    - [3.2.7. Flashcard (UC08)](#327-flashcard-uc08)
+    - [3.2.8. Trợ lý AI ôn bài (UC09, UC10)](#328-trợ-lý-ai-ôn-bài-uc09-uc10)
+    - [3.2.9. Thống kê, huy hiệu và xếp hạng (UC11, UC12)](#329-thống-kê-huy-hiệu-và-xếp-hạng-uc11-uc12)
+  - [3.3. Đánh giá tính đáp ứng (Responsiveness)](#33-đánh-giá-tính-đáp-ứng-responsiveness)
+    - [3.3.1. Cách giao diện tự thích ứng](#331-cách-giao-diện-tự-thích-ứng)
+    - [3.3.2. Kết quả trên các cỡ màn hình](#332-kết-quả-trên-các-cỡ-màn-hình)
+- [KẾT LUẬN VÀ HƯỚNG PHÁT TRIỂN](#kết-luận-và-hướng-phát-triển)
+  - [1. Kết quả đạt được](#1-kết-quả-đạt-được)
+  - [2. Hạn chế](#2-hạn-chế)
+  - [3. Hướng phát triển](#3-hướng-phát-triển)
+- [PHỤ LỤC. TIẾN ĐỘ THỰC HIỆN](#phụ-lục-tiến-độ-thực-hiện)
+- [TÀI LIỆU THAM KHẢO](#tài-liệu-tham-khảo)
+<!-- /MUC_LUC -->
+
 # BẢNG PHÂN CÔNG NHIỆM VỤ
 
 | STT | Họ và tên | Mã sinh viên | Nhiệm vụ | Mức độ hoàn thành |
@@ -33,7 +99,7 @@ cover:
 | 4 | Chu Hữu Đệ | 2251172273 | CSDL SQLite trên máy; màn đăng ký, đăng nhập, quên mật khẩu, hồ sơ, cài đặt; đồng bộ offline-first; màn luyện viết Hán tự và thuật toán kiểm tra nét; thông báo nhắc học; bảng xếp hạng. | 100% |
 | 5 | Phạm Vũ Ngọc Bảo | 2251172249 | Bản đồ lộ trình và luật mở khóa; bài kiểm tra đầu vào; Trang chủ và kế hoạch học hằng ngày; bài kiểm tra cuối chặng; thống kê tiến độ; huy hiệu; điều phối kiểm thử, slide và kịch bản demo. | 100% |
 
-# TÓM TẮT NỘI DUNG
+# TÓM TẮT NỘI DUNG (ABSTRACT)
 
 **ChaiLish** là ứng dụng di động giúp người Việt tự học tiếng Trung từ con số 0 đến trình độ sơ cấp (HSK 1 và HSK 2). Ứng dụng nhắm vào ba khó khăn mà người Việt thường gặp: phát âm sai thanh điệu và các cặp âm dễ nhầm, viết Hán tự sai thứ tự nét, và nhanh quên từ vựng vì không ôn đúng lúc.
 
@@ -45,21 +111,72 @@ Giải pháp của nhóm gồm hai phần. Phần chính là **ứng dụng Andr
 - **Lộ trình học có sẵn** gồm 30 bài với 298 từ vựng, mở khóa theo kết quả; flashcard theo thuật toán lặp lại ngắt quãng SM-2; bài kiểm tra đầu vào và cuối chặng; thống kê, chuỗi ngày học, huy hiệu, bảng xếp hạng.
 - **Hoạt động offline-first**: mất mạng vẫn học được, có mạng thì dữ liệu tự đồng bộ và không bị ghi trùng.
 
-Kết quả: toàn bộ luồng học chạy được trên Android với server thật; bộ kiểm thử tự động gồm 425 ca cho ứng dụng và 206 ca cho server đều đạt. Báo cáo cũng nêu rõ các phần chưa hoàn thành so với đề cương, chủ yếu là triển khai lên Internet, bật chấm phát âm online bằng Azure và kiểm thử với nhóm người dùng thật.
+Kết quả: toàn bộ luồng học chạy được trên điện thoại Android, nối với server FastAPI chạy trên máy tính của nhóm; bộ kiểm thử tự động gồm 425 ca cho ứng dụng và 206 ca cho server đều đạt. Báo cáo cũng nêu rõ các phần chưa hoàn thành so với đề cương, chủ yếu là triển khai lên Internet, bật chấm phát âm online bằng Azure và kiểm thử với nhóm người dùng thật.
 
 **Từ khóa:** Flutter; Dart; Riverpod; GoRouter; SQLite; offline-first; chấm phát âm; Hán tự; SM-2; mô hình ngôn ngữ lớn; FastAPI.
 
 # DANH MỤC HÌNH ẢNH
 
-[[DANH_MUC_HINH]]
+<!-- DANH_MUC_HINH -->
+- Hình 1. Kiến trúc tổng thể hệ thống ChaiLish
+- Hình 2. Quan hệ phụ thuộc giữa các provider: đổi người dùng thì mọi màn liên quan tự cập nhật
+- Hình 3. Luồng dữ liệu một chiều ở màn trò chuyện AI
+- Hình 4. Phân lớp mã nguồn trong ứng dụng Flutter
+- Hình 5. Sơ đồ Usecase tổng quát
+- Hình 6. Sơ đồ điều hướng giữa các màn hình
+- Hình 7. Luật kiểm tra đăng nhập khi chuyển màn hình
+- Hình 8. Cây widget gốc và Trang chủ
+- Hình 9. Cây widget màn trò chuyện AI
+- Hình 10. Lược đồ SQLite trên thiết bị
+- Hình 11. Lược đồ PostgreSQL: tài khoản, nội dung, lộ trình
+- Hình 12. Lược đồ PostgreSQL: kết quả học tập và trợ lý AI
+- Hình 13. Trình tự xử lý một lượt trò chuyện với AI
+- Hình 14. Quy trình chấm phát âm trên máy
+- Hình 15. Ghi dữ liệu khi mất mạng và đồng bộ khi có mạng lại
+- Hình 16. Đăng nhập, đăng ký và quên mật khẩu
+- Hình 17. Hồ sơ cá nhân và hai phần của màn cài đặt
+- Hình 18. Trang chủ của người mới, của người đã học và phần tính năng
+- Hình 19. Câu hỏi nghe, giải thích sau khi trả lời và kết quả
+- Hình 20. Bản đồ lộ trình, chi tiết bài học và chi tiết từ vựng
+- Hình 21. Luyện tập cuối bài, bài kiểm tra cuối chặng và kết quả
+- Hình 22. Đang nghe, kết quả chấm và chi tiết từng âm tiết
+- Hình 23. Xem thứ tự nét, báo sai thứ tự và kết quả viết chữ 你
+- Hình 24. Ba loại thẻ: nhớ nghĩa, nghe chọn chữ và viết chữ
+- Hình 25. Mở đầu theo tình huống, đang phân tích và kết quả trong khung chat
+- Hình 26. Phân tích ngữ pháp, danh sách lỗi và tổng kết phiên
+- Hình 27. Ngữ pháp hay sai và lịch sử trò chuyện
+- Hình 28. Thống kê phút học, độ chính xác thanh điệu và lịch học
+- Hình 29. Bộ sưu tập huy hiệu và bảng xếp hạng theo tuần
+- Hình 30. Trang chủ trên màn hình 360 × 640, 411 × 823 và 800 × 1280 dp
+- Hình 31. Màn luyện viết trên màn hình 360 × 640, 800 × 1280 và 800 × 411 dp
+- Hình 32. Trang chủ, thống kê và huy hiệu khi đặt cỡ chữ hệ thống 140%
+<!-- /DANH_MUC_HINH -->
 
 # DANH MỤC BẢNG BIỂU
 
-[[DANH_MUC_BANG]]
+<!-- DANH_MUC_BANG -->
+- Bảng 1. Danh mục từ viết tắt và thuật ngữ
+- Bảng 2. Các tính năng cần đạt theo đề cương
+- Bảng 3. Thư viện Flutter sử dụng trong ứng dụng
+- Bảng 4. Ba cây trong Flutter
+- Bảng 5. So sánh các giải pháp quản lý trạng thái phổ biến
+- Bảng 6. Các loại provider và cách dùng trong dự án
+- Bảng 7. Danh sách ca sử dụng
+- Bảng 8. Đặc tả UC06 - Luyện phát âm
+- Bảng 9. Đặc tả UC07 - Luyện viết Hán tự
+- Bảng 10. Đặc tả UC09 - Trò chuyện ôn bài cùng AI
+- Bảng 11. Các bảng SQLite
+- Bảng 12. Cơ chế thích ứng màn hình
+- Bảng 13. Kết quả kiểm tra hiển thị
+- Bảng 14. Đối chiếu tiến độ thực tế với đề cương theo từng tính năng
+- Bảng 15. Các mốc thực hiện
+- Bảng 16. Những điểm khác so với đề cương
+- Bảng 17. Vị trí mã nguồn của từng chức năng
+<!-- /DANH_MUC_BANG -->
 
 # DANH MỤC TỪ VIẾT TẮT VÀ THUẬT NGỮ
 
-Table: Bảng 1. Danh mục từ viết tắt và thuật ngữ
+**Bảng 1. Danh mục từ viết tắt và thuật ngữ**
 
 | Viết tắt / thuật ngữ | Diễn giải |
 |----|--------|
@@ -82,7 +199,7 @@ Table: Bảng 1. Danh mục từ viết tắt và thuật ngữ
 
 ## 1.1. Lý do chọn đề tài
 
-Nhu cầu học tiếng Trung ở Việt Nam tăng nhanh: thi chứng chỉ HSK, du học, làm việc trong doanh nghiệp Trung Quốc và Đài Loan, buôn bán, du lịch. Phần lớn người mới bắt đầu tự học bằng điện thoại, vào những khoảng thời gian ngắn trong ngày. Vì vậy một ứng dụng di động là hình thức phù hợp nhất.
+Người Việt học tiếng Trung vì nhiều mục đích: thi chứng chỉ HSK, du học, làm việc trong doanh nghiệp Trung Quốc và Đài Loan, buôn bán, du lịch. Người tự học thường chỉ có những khoảng thời gian ngắn trong ngày, và điện thoại là thiết bị luôn mang theo. Vì vậy ứng dụng di động là hình thức phù hợp.
 
 Khi tự học, người Việt thường gặp ba khó khăn mà sách và video không giải quyết được, vì cả ba đều cần **phản hồi ngay cho từng người**:
 
@@ -90,7 +207,7 @@ Khi tự học, người Việt thường gặp ba khó khăn mà sách và vide
 2. **Chữ viết.** Hán tự có nhiều nét, phải viết đúng hướng và đúng thứ tự. Tập viết trên giấy thì không có ai kiểm tra từng nét.
 3. **Ghi nhớ.** Từ vựng không được ôn đúng lúc sẽ quên rất nhanh. Người học cũng khó tự biết hôm nay cần ôn từ nào.
 
-Ngoài ra, nhiều ứng dụng hiện có chưa giải thích lỗi bằng tiếng Việt, chưa hiển thị âm Hán Việt (một lợi thế riêng của người Việt), hoặc bắt buộc phải có mạng. Người học dễ bỏ dở vì không biết nên học gì trước, học gì sau.
+Ngoài ra, một ứng dụng dành cho người Việt nên giải thích lỗi bằng tiếng Việt, hiển thị âm Hán Việt (một lợi thế riêng của người Việt) và dùng được khi mất mạng. Người học cũng cần một lộ trình có sẵn để biết nên học gì trước, học gì sau.
 
 Từ đó nhóm chọn xây dựng ChaiLish. Đề tài vừa có nhu cầu thực tế, vừa phù hợp với học phần vì phải dùng nhiều khả năng của thiết bị di động: micro, nhận dạng giọng nói, vẽ bằng cảm ứng, lưu trữ trên máy, thông báo hệ thống, làm việc khi mất mạng và gọi API theo luồng.
 
@@ -100,7 +217,7 @@ Từ đó nhóm chọn xây dựng ChaiLish. Đề tài vừa có nhu cầu th�
 
 **Mục tiêu cụ thể** lấy từ đề cương cuối môn học:
 
-Table: Bảng 2. Các tính năng cần đạt theo đề cương
+**Bảng 2. Các tính năng cần đạt theo đề cương**
 
 | Mã | Tính năng cần đạt |
 |:-:|--------|
@@ -170,6 +287,8 @@ flowchart LR
   SV -.-> AZ
 ```
 
+*Hình 1. Kiến trúc tổng thể hệ thống ChaiLish*
+
 ### 2.1.2. Dart
 
 **Định nghĩa.** Dart là ngôn ngữ lập trình hướng đối tượng, kiểu tĩnh do Google phát triển và là ngôn ngữ chính thức của Flutter. Dự án dùng Dart 3.13.
@@ -192,7 +311,7 @@ flowchart LR
 
 ### 2.1.4. Các thư viện Flutter chính
 
-Table: Bảng 3. Thư viện Flutter sử dụng trong ứng dụng
+**Bảng 3. Thư viện Flutter sử dụng trong ứng dụng**
 
 | Thư viện | Vai trò | Lý do chọn |
 |----|------|------|
@@ -229,7 +348,7 @@ Table: Bảng 3. Thư viện Flutter sử dụng trong ứng dụng
 - **Docker Compose và Nginx**: đóng gói server, CSDL và cổng HTTPS thành một lệnh khởi động.
 - **Git và GitHub**: mỗi tính năng là một issue, làm trên nhánh riêng và gộp bằng Pull Request.
 
-## 2.2. Quản lý trạng thái
+## 2.2. Quản lý trạng thái (State Management)
 
 ### 2.2.1. Các đặc điểm của Dart được khai thác
 
@@ -247,7 +366,7 @@ Table: Bảng 3. Thư viện Flutter sử dụng trong ứng dụng
 
 Trong Flutter, mọi thứ trên màn hình đều là **widget**, và widget là **bất biến**: nó chỉ là bản mô tả. Khi dữ liệu đổi, hàm `build()` tạo ra bản mô tả mới, Flutter so sánh và chỉ cập nhật phần khác. Công thức quen thuộc là *UI = f(state)*: giao diện là kết quả của trạng thái. Phía sau có ba cây:
 
-Table: Bảng 4. Ba cây trong Flutter
+**Bảng 4. Ba cây trong Flutter**
 
 | Cây | Vai trò | Vòng đời |
 |----|--------|------|
@@ -264,7 +383,7 @@ Từ cơ chế trên nảy sinh câu hỏi trung tâm: **trạng thái nên đ�
 
 ### 2.2.3. So sánh các giải pháp
 
-Table: Bảng 5. So sánh các giải pháp quản lý trạng thái phổ biến
+**Bảng 5. So sánh các giải pháp quản lý trạng thái phổ biến**
 
 | Tiêu chí | `setState` | Provider | BLoC | GetX | Riverpod |
 |---|---|---|---|---|---|
@@ -293,7 +412,7 @@ Table: Bảng 5. So sánh các giải pháp quản lý trạng thái phổ biế
 
 ### 2.2.5. Riverpod được dùng trong ChaiLish như thế nào
 
-Table: Bảng 6. Các loại provider và cách dùng trong dự án
+**Bảng 6. Các loại provider và cách dùng trong dự án**
 
 | Loại | Dùng khi | Ví dụ trong mã nguồn |
 |----|------|------|
@@ -327,6 +446,8 @@ flowchart LR
   G --> S4
 ```
 
+*Hình 2. Quan hệ phụ thuộc giữa các provider: đổi người dùng thì mọi màn liên quan tự cập nhật*
+
 Ở các màn phức tạp, dữ liệu đi theo **một chiều**. Widget không tự sửa trạng thái mà gọi hàm của controller; controller tạo trạng thái mới bằng `copyWith`; widget đang `watch` được dựng lại.
 
 ```mermaid
@@ -340,7 +461,9 @@ flowchart LR
   S -->|"dựng lại"| V
 ```
 
-**Riverpod làm khung để năm người làm song song.** Nhóm định nghĩa 12 "hợp đồng" là các lớp trừu tượng ở `core/contracts/`, mỗi hợp đồng gắn với một provider ban đầu trả về bản giả. Ai làm xong bản thật thì thay tại một chỗ trong `main.dart`, các màn khác không phải sửa:
+*Hình 3. Luồng dữ liệu một chiều ở màn trò chuyện AI*
+
+**Riverpod làm khung để năm người làm song song.** Nhóm định nghĩa 11 "hợp đồng" là các lớp trừu tượng ở `core/contracts/`, mỗi hợp đồng gắn với một provider ban đầu trả về bản giả. Ai làm xong bản thật thì thay tại một chỗ trong `main.dart`, các màn khác không phải sửa:
 
 ```dart
 runApp(
@@ -385,19 +508,23 @@ flowchart TB
   F --> K
 ```
 
+*Hình 4. Phân lớp mã nguồn trong ứng dụng Flutter*
+
 Ứng dụng có 14 thư mục tính năng cho người học (tài khoản, trang chủ, lộ trình, bài học, phát âm, viết, flashcard, trợ lý AI, kiểm tra đầu vào, kiểm tra cuối chặng, thống kê, huy hiệu, xếp hạng, thông báo) và một menu dành cho nhà phát triển. Tổng cộng khoảng 29.000 dòng Dart, chưa kể kiểm thử.
 
-## 2.3. Phân tích ca sử dụng
+## 2.3. Phân tích Usecase
 
-### 2.3.1. Tác nhân và sơ đồ tổng quát
+### 2.3.1. Tác nhân và sơ đồ Usecase tổng quát
 
 Hệ thống phục vụ một nhóm người dùng là **người học**. Hai tác nhân phụ là **dịch vụ giọng nói** và **mô hình ngôn ngữ**. Người chưa đăng nhập vẫn học được phần không cần tài khoản (bài học, viết, flashcard, phát âm); trợ lý AI và đồng bộ cần đăng nhập.
 
-![Hình 5. Sơ đồ ca sử dụng tổng quát](images/use-case.png){width=15cm}
+![Hình 5. Sơ đồ Usecase tổng quát](images/use-case.png)<!-- width=15cm -->
+
+*Hình 5. Sơ đồ Usecase tổng quát*
 
 ### 2.3.2. Các chức năng chính của người dùng
 
-Table: Bảng 7. Danh sách ca sử dụng
+**Bảng 7. Danh sách ca sử dụng**
 
 | Mã | Ca sử dụng | Mô tả ngắn |
 |:-:|----|--------|
@@ -417,7 +544,7 @@ Table: Bảng 7. Danh sách ca sử dụng
 
 ### 2.3.3. Đặc tả ba ca sử dụng tiêu biểu
 
-Table: Bảng 8. Đặc tả UC06 - Luyện phát âm
+**Bảng 8. Đặc tả UC06 - Luyện phát âm**
 
 | Mục | Nội dung |
 |----|--------|
@@ -426,7 +553,7 @@ Table: Bảng 8. Đặc tả UC06 - Luyện phát âm
 | Luồng phụ | Không nghe thấy tiếng: báo "Chưa nghe rõ", không ghi điểm. Bị từ chối quyền micro: hướng dẫn cấp quyền. Thiếu gói tiếng Trung: hướng dẫn cài. Chấm online lỗi: tự chấm trên máy |
 | Kết quả | Lượt luyện được lưu trên máy và xếp hàng đồng bộ |
 
-Table: Bảng 9. Đặc tả UC07 - Luyện viết Hán tự
+**Bảng 9. Đặc tả UC07 - Luyện viết Hán tự**
 
 | Mục | Nội dung |
 |----|--------|
@@ -435,7 +562,7 @@ Table: Bảng 9. Đặc tả UC07 - Luyện viết Hán tự
 | Luồng phụ | Nét sai hướng, sai thứ tự hoặc lệch: báo lỗi, bỏ nét đó, tính một lỗi. Xin gợi ý: hiện nét tiếp theo, trừ 5 điểm |
 | Kết quả | Điểm được lưu; chữ dưới 70 điểm xuất hiện ở kế hoạch hôm nay để ôn lại |
 
-Table: Bảng 10. Đặc tả UC09 - Trò chuyện ôn bài cùng AI
+**Bảng 10. Đặc tả UC09 - Trò chuyện ôn bài cùng AI**
 
 | Mục | Nội dung |
 |----|--------|
@@ -444,9 +571,9 @@ Table: Bảng 10. Đặc tả UC09 - Trò chuyện ôn bài cùng AI
 | Luồng phụ | Mất mạng giữa chừng: trả câu vừa gõ về ô nhập và không tính lượt. Phân tích lỗi: hội thoại vẫn tiếp tục. Kết thúc sớm: vẫn có tổng kết |
 | Kết quả | Phiên được lưu trên server; lỗi lặp lại được đưa vào mục Ngữ pháp hay sai |
 
-## 2.4. Thiết kế điều hướng và cấu trúc widget
+## 2.4. Thiết kế điều hướng (Navigation Flow) và cấu trúc widget (Widget Tree)
 
-### 2.4.1. Luồng điều hướng
+### 2.4.1. Luồng điều hướng (Navigation Flow)
 
 Ứng dụng dùng `go_router`: mỗi màn hình là một đường dẫn, tham số nằm ngay trong đường dẫn. Ví dụ `/writing?hanzi=你` mở thẳng màn luyện viết với chữ 你. Nhờ đó từ bất kỳ đâu cũng mở được đúng nội dung cần luyện mà không phải truyền đối tượng qua nhiều lớp.
 
@@ -474,6 +601,8 @@ flowchart TB
   AI --> SM["Tổng kết,<br/>lịch sử trò chuyện"]
 ```
 
+*Hình 6. Sơ đồ điều hướng giữa các màn hình*
+
 Trang chủ là trung tâm: từ đây tới bất kỳ chức năng nào chỉ mất một đến hai lần chạm. Thẻ "Kế hoạch học hôm nay" dẫn thẳng tới bài tiếp theo, thẻ đến hạn và chữ viết yếu, nên người học không phải tự tìm.
 
 **Chặn truy cập khi chưa đăng nhập** đặt tại một chỗ là hàm `redirect` của router, không phải ở từng màn. Khi bật cờ `REQUIRE_AUTH`, mọi lần chuyển trang đều đi qua luật ở Hình 7. Router cũng lắng nghe `currentUserProvider`, nên khi phiên hết hạn người dùng được đưa về màn đăng nhập ngay.
@@ -493,7 +622,9 @@ flowchart TD
   E -->|"Không"| O
 ```
 
-### 2.4.2. Cấu trúc widget
+*Hình 7. Luật kiểm tra đăng nhập khi chuyển màn hình*
+
+### 2.4.2. Cấu trúc widget (Widget Tree)
 
 Mọi màn hình dùng chung một bộ khung: `GlassScaffold` vẽ nền loang màu và `GlassAppBar` là thanh tiêu đề kính. Nhóm xây dựng thư viện widget dùng chung (`GlassCard`, `GlassButton`, `CookieIcon`, `Pressable`, `EntranceAnimation`) để năm người làm mà giao diện vẫn thống nhất.
 
@@ -514,6 +645,8 @@ flowchart LR
   SV --> STC["GlassCard<br/>thống kê, huy hiệu, xếp hạng"]
 ```
 
+*Hình 8. Cây widget gốc và Trang chủ*
+
 ```mermaid
 %% Hình 9. Cây widget màn trò chuyện AI
 %% width: 15cm
@@ -531,6 +664,8 @@ flowchart TD
   CO --> SG["Câu trả lời mẫu"]
   CO --> IB["ChatInputBar<br/>ô nhập + micro"]
 ```
+
+*Hình 9. Cây widget màn trò chuyện AI*
 
 Ba nguyên tắc nhóm áp dụng khi chia widget:
 
@@ -594,7 +729,9 @@ erDiagram
   local_writing_attempts ||--o| sync_outbox : "chờ gửi"
 ```
 
-Table: Bảng 11. Các bảng SQLite
+*Hình 10. Lược đồ SQLite trên thiết bị*
+
+**Bảng 11. Các bảng SQLite**
 
 | Bảng | Nội dung |
 |----|--------|
@@ -667,6 +804,8 @@ erDiagram
   }
 ```
 
+*Hình 11. Lược đồ PostgreSQL: tài khoản, nội dung, lộ trình*
+
 ```mermaid
 %% Hình 12. Lược đồ PostgreSQL: kết quả học tập và trợ lý AI
 %% width: 15.5cm
@@ -717,13 +856,15 @@ erDiagram
   }
 ```
 
+*Hình 12. Lược đồ PostgreSQL: kết quả học tập và trợ lý AI*
+
 **Bảo vệ dữ liệu.** Mật khẩu được băm bằng bcrypt; refresh token và mã OTP chỉ lưu dạng băm. Server lấy mã người dùng từ token chứ không tin mã do ứng dụng gửi. Khi truy cập dữ liệu của người khác, server trả lỗi 404 như thể dữ liệu không tồn tại. Đăng nhập sai quá 5 lần trong 15 phút sẽ bị tạm chặn. Bảng xếp hạng chỉ trả tên hiển thị và XP, không có email.
 
 # CHƯƠNG 3. KẾT QUẢ CÀI ĐẶT VÀ TRÌNH DIỄN
 
-## 3.1. Cài đặt các chức năng cốt lõi
+## 3.1. Mô tả cài đặt các chức năng cốt lõi
 
-Mục này trình bày năm phần xử lý tiêu biểu của ứng dụng. Mỗi phần gồm ý tưởng, đoạn mã chính và giải thích.
+Mục này trình bày sáu phần xử lý tiêu biểu của ứng dụng. Các đoạn mã được rút gọn cho dễ đọc và ghi rõ tệp nguồn; vị trí mã nguồn của mọi chức năng nằm ở Bảng 17.
 
 ### 3.1.1. Trò chuyện với AI: xử lý trạng thái theo luồng
 
@@ -757,6 +898,8 @@ sequenceDiagram
   end
   A-->>N: Chữ hiện dần, sau đó hiện điểm ngữ pháp
 ```
+
+*Hình 13. Trình tự xử lý một lượt trò chuyện với AI*
 
 Phía ứng dụng, `AiChatController` lắng nghe luồng và đổi trạng thái theo từng sự kiện (rút gọn từ `ai_chat_controller.dart`):
 
@@ -827,26 +970,33 @@ flowchart TB
   style R2 fill:none,stroke:none
 ```
 
+*Hình 14. Quy trình chấm phát âm trên máy*
+
 **Căn chỉnh trước khi so.** Nếu người học đọc thiếu chữ đầu, ví dụ đọc "hǎo" thay vì "nǐ hǎo", so theo vị trí sẽ báo sai cả hai âm tiết. Hàm `_alignSyllables` dùng quy hoạch động (cùng họ với thuật toán Levenshtein) để ghép "hǎo" với "hǎo" và chỉ báo thiếu "nǐ".
 
-**Trừ điểm theo mức độ.** Không phải lỗi nào cũng nặng như nhau. Nhóm lập bảng các cặp âm người Việt hay nhầm; nhầm trong cặp này bị trừ nhẹ hơn:
+**Trừ điểm theo mức độ.** Không phải lỗi nào cũng nặng như nhau. Nhóm lập bảng các cặp âm người Việt hay nhầm; nhầm trong cặp này bị trừ nhẹ hơn (rút gọn từ `offline_pronunciation_engine.dart`):
 
 ```dart
 if (expected.initial != actual.initial) {
   errors.add(PronunciationError.initial);
-  initialPen = _confusableInitials[expected.initial]?.contains(actual.initial) == true
-      ? 15.0    // cặp dễ nhầm: zh/z, sh/s, l/n...
-      : 40.0;   // sai hẳn
+  if (_confusableInitials[expected.initial]?.contains(actual.initial) == true) {
+    initialPen = 15.0;     // cặp dễ nhầm: zh/z, sh/s, l/n...
+  } else {
+    initialPen = 40.0;     // sai hẳn
+  }
 }
 // ... tương tự với vần: 15 hoặc 40
 if (expected.tone != actual.tone) {
   errors.add(PronunciationError.tone);
-  final easyToMix = (expected.tone == 2 && actual.tone == 3) ||
-                    (expected.tone == 3 && actual.tone == 2);
-  tonePen = easyToMix ? 35.0 : 50.0;
+  if ((expected.tone == 2 && actual.tone == 3) || (expected.tone == 3 && actual.tone == 2)) {
+    tonePen = 35.0;        // thanh 2 và thanh 3 hay lẫn nhau
+  } else {
+    tonePen = 50.0;
+  }
 }
-final penalty = initialPen * 0.40 + finalPen * 0.40 + tonePen * 0.50;
-score = max(0.0, 100.0 - penalty);
+// ... sai cả phụ âm đầu lẫn vần thì âm tiết được 0 điểm, còn lại:
+final wordPenalty = initialPen * 0.40 + finalPen * 0.40 + tonePen * 0.50;
+score = max(0.0, 100.0 - wordPenalty);
 ```
 
 Mỗi âm tiết được tô xanh, vàng hoặc đỏ theo điểm và loại lỗi, kèm mẹo phát âm tương ứng trong 33 mẹo nhóm đã soạn.
@@ -864,21 +1014,23 @@ Các bước trong `StrokeMatcher`:
 1. **Chuẩn hóa.** Tọa độ chạm được đổi về hệ 1024 x 1024, nên kết quả không phụ thuộc kích thước màn hình.
 2. **Lấy mẫu lại.** Nét vẽ và nét mẫu cùng được chia thành 32 điểm cách đều. Viết nhanh hay chậm không ảnh hưởng.
 3. **Đo bốn đại lượng**: khoảng cách hai đầu nét, khoảng cách trung bình, khoảng cách Fréchet (độ giống nhau về hình dáng) và cosin góc hướng đi.
-4. **Phân loại** theo thứ tự ở đoạn mã sau:
+4. **Phân loại** theo thứ tự ở đoạn mã sau (rút gọn từ `stroke_matcher.dart`; bản đầy đủ trả kèm các số đo):
 
 ```dart
 final forward = _evaluate(userResampled, userLen, expectedResampled, expectedLen);
-if (forward.passes) return matched;                    // đúng nét
+if (forward.passes) return StrokeMatchStatus.matched;            // đúng nét
 
-final reversed = _evaluate(userResampled.reversed.toList(), userLen,
-                           expectedResampled, expectedLen);
-if (reversed.passes || clearlyReversed) return wrongDirection;   // viết ngược hướng
+final reversedUser = userResampled.reversed.toList(growable: false);
+final reversed = _evaluate(reversedUser, userLen, expectedResampled, expectedLen);
+if (clearlyReversed) return StrokeMatchStatus.wrongDirection;    // viết ngược hướng
 
-for (var j = 0; j < strokes.medians.length; j++) {     // khớp với nét khác của chữ?
+for (var j = 0; j < strokes.medians.length; j++) {               // khớp với nét khác của chữ?
   if (j == expectedIndex) continue;
-  if (evaluateAgainst(j).passes) return wrongOrder;    // đúng nét nhưng sai thứ tự
+  final candidate = _evaluate(userResampled, userLen, otherResampled, otherLen);
+  if (candidate.passes) bestOtherIndex = j;
 }
-return offPath;                                        // lệch vị trí hoặc hình dáng
+if (bestOtherIndex != null) return StrokeMatchStatus.wrongOrder; // đúng nét nhưng sai thứ tự
+return StrokeMatchStatus.offPath;                                // lệch vị trí hoặc hình dáng
 ```
 
 Nhờ phân loại như vậy, ứng dụng nói được "nét này viết ngược hướng" thay vì chỉ "sai". Mỗi nét sai trừ từ 8 đến 20 điểm tùy số nét của chữ, mỗi lần xin gợi ý trừ 5 điểm.
@@ -908,6 +1060,10 @@ sequenceDiagram
   S-->>Q: thành công
   Q->>Q: xóa khỏi hàng đợi
 ```
+
+*Hình 15. Ghi dữ liệu khi mất mạng và đồng bộ khi có mạng lại*
+
+Hai hàm chính trong `sqlite_outbox.dart`:
 
 ```dart
 Future<void> enqueue(OutboxItem item) async {
@@ -942,6 +1098,8 @@ Mỗi từ sinh ba thẻ: nhìn chữ Hán nhớ nghĩa, nghe âm chọn chữ H
 
 EF' = EF + 0,1 − (5 − q) × (0,08 + (5 − q) × 0,02), không nhỏ hơn 1,3.
 
+Cách tính khoảng cách ngày ôn (rút gọn từ `sm2.dart`):
+
 ```dart
 final passed = quality >= 3;
 final repetitions = passed ? previous.repetitions + 1 : 0;   // quên thì học lại từ đầu
@@ -962,89 +1120,117 @@ Bài kế tiếp mở khi bài trước đạt từ 70 điểm; điểm từ 85 
 
 Kế hoạch học hôm nay ở Trang chủ gộp bốn nguồn: bài tiếp theo trên lộ trình, số thẻ đến hạn, các chữ Hán viết dưới 70 điểm ở lần gần nhất, và điểm ngữ pháp hay sai. Đây là phần trả lời câu hỏi "hôm nay học gì".
 
-## 3.2. Hình ảnh sản phẩm
+## 3.2. Demo giao diện (UI Gallery)
 
-Toàn bộ ảnh trong mục này chụp từ ứng dụng chạy trên điện thoại Samsung Galaxy Note 9 (Android 10), kết nối server thật của nhóm. Các ảnh được xếp theo ca sử dụng ở Bảng 7; trong mỗi hình, thứ tự các màn là từ trái sang phải.
+Toàn bộ ảnh trong mục này chụp từ ứng dụng chạy trên điện thoại Samsung Galaxy Note 9 (Android 10), nối với server FastAPI chạy trên máy tính của nhóm. Các ảnh được xếp theo ca sử dụng ở Bảng 7; trong mỗi hình, thứ tự các màn là từ trái sang phải.
 
 ### 3.2.1. Tài khoản và cài đặt (UC01, UC02, UC13)
 
-![Hình 16. Đăng nhập, đăng ký và quên mật khẩu](images/ui-tai-khoan.jpg){width=15.5cm}
+![Hình 16. Đăng nhập, đăng ký và quên mật khẩu](images/ui-tai-khoan.jpg)<!-- width=15.5cm -->
+
+*Hình 16. Đăng nhập, đăng ký và quên mật khẩu*
 
 Ba màn dùng chung một bố cục: tiêu đề, khung nhập liệu và một nút chính. Lỗi nhập sai (email không hợp lệ, mật khẩu dưới 8 ký tự) hiện ngay dưới ô tương ứng. Người dùng có thể bỏ qua bước này để xem trước bài học.
 
-![Hình 17. Hồ sơ cá nhân và hai phần của màn cài đặt](images/ui-ho-so.jpg){width=15.5cm}
+![Hình 17. Hồ sơ cá nhân và hai phần của màn cài đặt](images/ui-ho-so.jpg)<!-- width=15.5cm -->
+
+*Hình 17. Hồ sơ cá nhân và hai phần của màn cài đặt*
 
 Hồ sơ cho phép đổi tên hiển thị, ảnh đại diện và mục tiêu số phút học mỗi ngày. Màn cài đặt có hai chế độ chấm phát âm, giờ nhắc học hằng ngày và cảnh báo sắp mất chuỗi ngày học.
 
 ### 3.2.2. Trang chủ
 
-![Hình 18. Trang chủ của người mới, của người đã học và phần tính năng](images/ui-trang-chu.jpg){width=15.5cm}
+![Hình 18. Trang chủ của người mới, của người đã học và phần tính năng](images/ui-trang-chu.jpg)<!-- width=15.5cm -->
+
+*Hình 18. Trang chủ của người mới, của người đã học và phần tính năng*
 
 Trang chủ trả lời câu hỏi "hôm nay học gì". Người mới thấy lời mời làm bài kiểm tra đầu vào. Người đã học thấy bài tiếp theo, số thẻ đến hạn và những chữ Hán viết chưa tốt để bấm vào ôn ngay.
 
 ### 3.2.3. Kiểm tra đầu vào (UC03)
 
-![Hình 19. Câu hỏi nghe, giải thích sau khi trả lời và kết quả](images/ui-dau-vao.jpg){width=15.5cm}
+![Hình 19. Câu hỏi nghe, giải thích sau khi trả lời và kết quả](images/ui-dau-vao.jpg)<!-- width=15.5cm -->
+
+*Hình 19. Câu hỏi nghe, giải thích sau khi trả lời và kết quả*
 
 Mỗi câu có giải thích ngay sau khi chọn. Kết quả tách theo ba phần Pinyin, HSK 1, HSK 2 và cho biết bắt đầu từ bài nào.
 
 ### 3.2.4. Lộ trình, bài học và kiểm tra cuối chặng (UC04, UC05)
 
-![Hình 20. Bản đồ lộ trình, chi tiết bài học và chi tiết từ vựng](images/ui-lo-trinh.jpg){width=15.5cm}
+![Hình 20. Bản đồ lộ trình, chi tiết bài học và chi tiết từ vựng](images/ui-lo-trinh.jpg)<!-- width=15.5cm -->
+
+*Hình 20. Bản đồ lộ trình, chi tiết bài học và chi tiết từ vựng*
 
 Trên bản đồ, màu xanh lá là bài đã đạt kèm số sao, xanh dương là bài đang học, xám là bài còn khóa. Chi tiết bài học có từ vựng, ngữ pháp, hội thoại và lối vào các bài luyện.
 
-![Hình 21. Luyện tập cuối bài, bài kiểm tra cuối chặng và kết quả](images/ui-kiem-tra.jpg){width=15.5cm}
+![Hình 21. Luyện tập cuối bài, bài kiểm tra cuối chặng và kết quả](images/ui-kiem-tra.jpg)<!-- width=15.5cm -->
+
+*Hình 21. Luyện tập cuối bài, bài kiểm tra cuối chặng và kết quả*
 
 Bài kiểm tra cuối chặng gồm 12 câu làm trong 8 phút, có bốn dạng theo đề HSK: nghe rồi chọn, đọc đúng/sai, chọn pinyin cho chữ Hán và điền từ. Đạt từ 70% thì mở chặng tiếp theo và được thưởng 50 XP.
 
 ### 3.2.5. Luyện phát âm (UC06)
 
-![Hình 22. Đang nghe, kết quả chấm và chi tiết từng âm tiết](images/ui-phat-am.jpg){width=15.5cm}
+![Hình 22. Đang nghe, kết quả chấm và chi tiết từng âm tiết](images/ui-phat-am.jpg)<!-- width=15.5cm -->
+
+*Hình 22. Đang nghe, kết quả chấm và chi tiết từng âm tiết*
 
 Trong lúc thu âm, ứng dụng hiện ngay chữ nghe được. Kết quả nêu điểm tổng, điểm từng âm tiết và chỉ ra sai ở phụ âm đầu, vần hay thanh điệu, kèm mẹo sửa cho người Việt.
 
 ### 3.2.6. Luyện viết Hán tự (UC07)
 
-![Hình 23. Xem thứ tự nét, báo sai thứ tự và kết quả viết chữ 你](images/ui-luyen-viet.jpg){width=15.5cm}
+![Hình 23. Xem thứ tự nét, báo sai thứ tự và kết quả viết chữ 你](images/ui-luyen-viet.jpg)<!-- width=15.5cm -->
+
+*Hình 23. Xem thứ tự nét, báo sai thứ tự và kết quả viết chữ 你*
 
 Khi viết sai thứ tự, ứng dụng bỏ nét vừa viết, báo lỗi và tô nổi nét cần viết. Viết đủ nét thì hiện điểm, số lỗi và số lần xin gợi ý.
 
 ### 3.2.7. Flashcard (UC08)
 
-![Hình 24. Ba loại thẻ: nhớ nghĩa, nghe chọn chữ và viết chữ](images/ui-flashcard.jpg){width=15.5cm}
+![Hình 24. Ba loại thẻ: nhớ nghĩa, nghe chọn chữ và viết chữ](images/ui-flashcard.jpg)<!-- width=15.5cm -->
+
+*Hình 24. Ba loại thẻ: nhớ nghĩa, nghe chọn chữ và viết chữ*
 
 Trả lời xong, người học chọn một trong bốn mức Lại, Khó, Tốt, Dễ. Thuật toán SM-2 dùng mức này để tính ngày ôn tiếp theo.
 
 ### 3.2.8. Trợ lý AI ôn bài (UC09, UC10)
 
-![Hình 25. Mở đầu theo tình huống, đang phân tích và kết quả trong khung chat](images/ui-chat-ai.jpg){width=15.5cm}
+![Hình 25. Mở đầu theo tình huống, đang phân tích và kết quả trong khung chat](images/ui-chat-ai.jpg)<!-- width=15.5cm -->
+
+*Hình 25. Mở đầu theo tình huống, đang phân tích và kết quả trong khung chat*
 
 Trong ảnh, người học nói câu 你好我是很好. Ứng dụng nhận dạng câu, chấm phát âm và phân tích ngữ pháp cùng lúc; nhãn dưới câu cho biết có 2 lỗi, 75 điểm. AI vẫn trả lời để hội thoại không bị ngắt.
 
-![Hình 26. Phân tích ngữ pháp, danh sách lỗi và tổng kết phiên](images/ui-ngu-phap.jpg){width=15.5cm}
+![Hình 26. Phân tích ngữ pháp, danh sách lỗi và tổng kết phiên](images/ui-ngu-phap.jpg)<!-- width=15.5cm -->
+
+*Hình 26. Phân tích ngữ pháp, danh sách lỗi và tổng kết phiên*
 
 Bấm vào nhãn điểm sẽ mở bảng phân tích: câu chuẩn, thành phần câu và từng lỗi kèm lý do bằng tiếng Việt. Cuối phiên, ứng dụng gom các lỗi lại.
 
-![Hình 27. Ngữ pháp hay sai và lịch sử trò chuyện](images/ui-on-ngu-phap.jpg){width=10.2cm}
+![Hình 27. Ngữ pháp hay sai và lịch sử trò chuyện](images/ui-on-ngu-phap.jpg)<!-- width=10.2cm -->
+
+*Hình 27. Ngữ pháp hay sai và lịch sử trò chuyện*
 
 Màn Ngữ pháp hay sai liệt kê điểm sai lặp lại, câu đã sai và câu đúng. Bấm "Ôn điểm này cùng AI" để mở một phiên chỉ luyện điểm đó. Dùng đúng lại vài lần thì điểm đó tự rời danh sách.
 
 ### 3.2.9. Thống kê, huy hiệu và xếp hạng (UC11, UC12)
 
-![Hình 28. Thống kê phút học, độ chính xác thanh điệu và lịch học](images/ui-thong-ke.jpg){width=10.2cm}
+![Hình 28. Thống kê phút học, độ chính xác thanh điệu và lịch học](images/ui-thong-ke.jpg)<!-- width=10.2cm -->
 
-![Hình 29. Bộ sưu tập huy hiệu và bảng xếp hạng theo tuần](images/ui-huy-hieu.jpg){width=15.5cm}
+*Hình 28. Thống kê phút học, độ chính xác thanh điệu và lịch học*
+
+![Hình 29. Bộ sưu tập huy hiệu và bảng xếp hạng theo tuần](images/ui-huy-hieu.jpg)<!-- width=15.5cm -->
+
+*Hình 29. Bộ sưu tập huy hiệu và bảng xếp hạng theo tuần*
 
 Biểu đồ phút học và độ chính xác của từng thanh giúp người học thấy mình yếu ở đâu. Bảng xếp hạng tính XP của 7 ngày gần nhất hoặc toàn thời gian; các tài khoản trong ảnh là dữ liệu mẫu.
 
-## 3.3. Khả năng hiển thị trên các dòng máy khác nhau
+## 3.3. Đánh giá tính đáp ứng (Responsiveness)
 
 ### 3.3.1. Cách giao diện tự thích ứng
 
 Flutter đo kích thước bằng điểm ảnh logic (dp), nên cùng một bố cục cho kết quả gần như nhau trên các máy có mật độ điểm ảnh khác nhau. Phần khác biệt về bề rộng, chiều cao và thiết lập của từng máy được xử lý như sau:
 
-Table: Bảng 12. Cơ chế thích ứng màn hình
+**Bảng 12. Cơ chế thích ứng màn hình**
 
 | Tình huống | Cách xử lý trong mã nguồn |
 |-----|---------|
@@ -1058,7 +1244,7 @@ Table: Bảng 12. Cơ chế thích ứng màn hình
 | Cỡ chữ lớn của hệ thống | Chữ theo thiết lập của máy; chiều cao thẻ và lề biểu đồ tăng theo cỡ chữ |
 | Giao diện sáng, tối | Hai bộ màu, tự đổi theo thiết lập của máy |
 
-Khung viết chữ là nơi cần thích ứng nhất, vì nét của người dùng phải khớp với nét mẫu ở mọi cỡ màn hình:
+Khung viết chữ là nơi cần thích ứng nhất, vì nét của người dùng phải khớp với nét mẫu ở mọi cỡ màn hình (rút gọn từ `writing_screen.dart`):
 
 ```dart
 Expanded(
@@ -1079,21 +1265,27 @@ Tọa độ chạm được đổi về hệ tọa độ của dữ liệu nét 
 
 Nhóm kiểm tra bốn cỡ màn hình tiêu biểu: 360 × 640 dp (điện thoại nhỏ), 411 × 823 dp (điện thoại phổ biến), 800 × 1280 dp (máy tính bảng) và 800 × 411 dp (điện thoại xoay ngang). Ảnh chụp trên một máy thật là Samsung Galaxy Note 9; ứng dụng được dựng trong khung có đúng kích thước dp của từng loại máy. Trong Hình 30 và Hình 31, các ảnh giữ cùng tỉ lệ để thấy chênh lệch kích thước thật.
 
-![Hình 30. Trang chủ trên màn hình 360 × 640, 411 × 823 và 800 × 1280 dp](images/man-hinh-trang-chu.jpg){width=15.5cm}
+![Hình 30. Trang chủ trên màn hình 360 × 640, 411 × 823 và 800 × 1280 dp](images/man-hinh-trang-chu.jpg)<!-- width=15.5cm -->
+
+*Hình 30. Trang chủ trên màn hình 360 × 640, 411 × 823 và 800 × 1280 dp*
 
 Ở màn 360 dp, lời chào và hai nhãn xuống dòng nhưng không bị cắt. Ở máy tính bảng, lưới tính năng chuyển từ hai sang ba cột và phần Kế hoạch học hôm nay hiện đủ trong một màn hình.
 
-![Hình 31. Màn luyện viết trên màn hình 360 × 640, 800 × 1280 và 800 × 411 dp](images/man-hinh-luyen-viet.jpg){width=15.5cm}
+![Hình 31. Màn luyện viết trên màn hình 360 × 640, 800 × 1280 và 800 × 411 dp](images/man-hinh-luyen-viet.jpg)<!-- width=15.5cm -->
+
+*Hình 31. Màn luyện viết trên màn hình 360 × 640, 800 × 1280 và 800 × 411 dp*
 
 Khung viết luôn vuông và lớn nhất có thể. Khi xoay ngang, người học vẫn thấy cả khung viết lẫn các nút mà không phải cuộn trang.
 
-![Hình 32. Trang chủ, thống kê và huy hiệu khi đặt cỡ chữ hệ thống 140%](images/man-hinh-co-chu.jpg){width=15.5cm}
+![Hình 32. Trang chủ, thống kê và huy hiệu khi đặt cỡ chữ hệ thống 140%](images/man-hinh-co-chu.jpg)<!-- width=15.5cm -->
+
+*Hình 32. Trang chủ, thống kê và huy hiệu khi đặt cỡ chữ hệ thống 140%*
 
 Với cỡ chữ 140%, chữ dài tự xuống dòng, thẻ cao thêm theo nội dung và nhãn trục biểu đồ không bị vỡ.
 
 Bảng 13 tóm tắt kết quả kiểm tra. Hạn chế còn lại là máy tính bảng mới được tăng số cột và kích thước khung, chưa có bố cục hai khung hiển thị danh sách bên cạnh nội dung chi tiết.
 
-Table: Bảng 13. Kết quả kiểm tra hiển thị
+**Bảng 13. Kết quả kiểm tra hiển thị**
 
 | Cấu hình | Màn đã kiểm tra | Kết quả |
 |------|--------|-------|
@@ -1140,7 +1332,7 @@ Về kiến thức, qua đề tài các thành viên nắm được cách tổ c
 
 Nhóm chia công việc thành các issue trên GitHub, mỗi issue làm trên một nhánh riêng và hợp nhất bằng Pull Request sau khi được kiểm tra. Ngày trong các bảng dưới đây là ngày hợp nhất vào nhánh chung `nhom/nhom11-65ktpm`, năm 2026.
 
-Table: Bảng 14. Đối chiếu tiến độ thực tế với đề cương theo từng tính năng
+**Bảng 14. Đối chiếu tiến độ thực tế với đề cương theo từng tính năng**
 
 | Mã | Tính năng theo đề cương | Thực tế | Trạng thái | Hợp nhất |
 |:-:|-------|----------|:---:|:---:|
@@ -1158,7 +1350,7 @@ Table: Bảng 14. Đối chiếu tiến độ thực tế với đề cương th
 | MT12 | Bảng xếp hạng, huy hiệu | Xếp hạng tuần theo XP, 16 huy hiệu | Hoàn thành | 30/11 |
 | MT13 | Docker, HTTPS, kiểm thử tự động | Docker Compose và Nginx chạy nội bộ; 631 ca kiểm thử; chưa đưa lên Internet | Hoàn thành một phần | 21/11 – 28/12 |
 
-Table: Bảng 15. Các mốc thực hiện
+**Bảng 15. Các mốc thực hiện**
 
 | Giai đoạn | Công việc đã hợp nhất | Phụ trách chính |
 |:--:|------------|------|
@@ -1170,16 +1362,35 @@ Table: Bảng 15. Các mốc thực hiện
 | 30/11 | Kiểm thử toàn hệ thống, kịch bản demo | Cả nhóm |
 | 27/12 – 28/12 | Rà soát luồng học, hoàn thiện AI; chấm phát âm trong chat và màn Ngữ pháp hay sai | Phúc |
 
-Table: Bảng 16. Những điểm khác so với đề cương
+**Bảng 16. Những điểm khác so với đề cương**
 
 | Nội dung | Theo đề cương | Thực tế và lý do |
 |-----|-----|---------|
 | Mô hình AI | Claude API | Nhóm dùng Nemotron qua giao diện tương thích OpenAI; server vẫn hỗ trợ Claude, đổi mô hình chỉ cần sửa cấu hình |
 | Chấm phát âm online | Dùng Azure khi có mạng | Mã đã có, chưa có khóa dịch vụ; ứng dụng tự dùng bộ chấm trên máy |
 | Triển khai | Internet, có HTTPS | Mới chạy nội bộ bằng Docker Compose |
+| Tải bài học theo phiên bản | `GET /api/lessons?since_version=` | Chưa lọc theo phiên bản; ứng dụng tải lại toàn bộ 30 bài |
 | Khảo sát người dùng | Tối thiểu 15 người | Chưa thực hiện; các chức năng được kiểm tra bằng kiểm thử tự động và chạy trên máy thật |
 | So sánh offline với Azure | Có số liệu so sánh | Chưa thực hiện vì chưa có khóa dịch vụ |
 | Trợ lý AI | Trò chuyện, phân tích ngữ pháp | Làm thêm: chấm phát âm câu nói trong chat, màn Ngữ pháp hay sai, lịch sử trò chuyện |
+
+**Bảng 17. Vị trí mã nguồn của từng chức năng**
+
+| Chức năng | Mã nguồn chính | Kiểm thử |
+|-----|---------|--------------|
+| Tài khoản, cài đặt (MT3) | `features/auth/`; server: `routes/auth.py`, `routes/me.py` | `auth_screens_test.dart`, `test_auth.py`, `test_me.py` |
+| Trang chủ, kế hoạch ngày (MT9) | `features/home/`; server: `routes/daily_plan.py` | `home_dashboard_test.dart`, `test_daily_plan_api.py` |
+| Lộ trình, bài học (MT1, MT2) | `features/roadmap/`, `features/lessons/`; dữ liệu: `data/lessons/` | `roadmap_stage_map_test.dart`, `lesson_feature_test.dart`, `test_path_logic.py` |
+| Kiểm tra đầu vào, cuối chặng (MT8) | `features/placement/`, `features/stage_quiz/` | `placement_evaluator_test.dart`, `stage_quiz_evaluator_test.dart` |
+| Luyện phát âm (MT4) | `features/pronunciation/engine/` | `pronunciation_engine_test.dart`, `pronunciation_test_cases_test.dart` |
+| Luyện viết Hán tự (MT5) | `features/writing/domain/stroke_matcher.dart` | `stroke_matcher_test.dart`, `writing_screen_test.dart` |
+| Trợ lý AI, ngữ pháp hay sai (MT6) | `features/ai_chat/`; server: `services/ai/` | `ai_chat_controller_test.dart`, `grammar_review_test.dart`, `test_ai_api.py` |
+| Flashcard SM-2 (MT7) | `features/flashcard/domain/sm2.dart` | `sm2_test.dart`, `local_srs_service_test.dart` |
+| Đồng bộ offline-first (MT10) | `core/storage/`; server: `routes/sync.py`, `routes/events.py` | `sqlite_outbox_test.dart`, `test_sync_api.py`, `test_events.py` |
+| Thống kê, huy hiệu, xếp hạng (MT9, MT12) | `features/statistics/`, `features/badges/`, `features/leaderboard/` | `statistics_screen_test.dart`, `badges_test.dart`, `test_leaderboard_api.py` |
+| Nhắc học (MT9) | `features/notifications/` | `notification_logic_test.dart` |
+
+Đường dẫn mã ứng dụng tính từ `src/app/lib/`, mã server tính từ `src/server/app/` (tệp `routes/` nằm trong `api/`). Kiểm thử nằm trong `src/app/test/` và `src/server/tests/`.
 
 # TÀI LIỆU THAM KHẢO
 
