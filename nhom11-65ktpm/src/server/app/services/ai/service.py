@@ -1,5 +1,6 @@
 """Nghiệp vụ trợ lý ôn bài: giới hạn lượt dùng, lịch sử hội thoại, lưu kết quả, tổng kết."""
 
+import re
 import uuid
 from collections import Counter
 from datetime import UTC, datetime, time
@@ -236,6 +237,7 @@ def save_grammar_feedback(
         item = e.model_dump()
         gp = item.get("grammar_point_id")
         item["grammar_point_label"] = labels.get(gp) if gp else None
+        item["explanation_vi"] = hide_point_ids(item["explanation_vi"], labels)
         errors.append(item)
     feedback = GrammarFeedback(
         message_id=user_message.id,
@@ -248,7 +250,7 @@ def save_grammar_feedback(
         error_types=sorted({e["error_type"] for e in errors}),
         grammar_point_ids=sorted(set(analysis.grammar_point_ids)),
         score=max(0, min(100, int(analysis.score))),
-        overall_comment_vi=analysis.overall_comment_vi.strip(),
+        overall_comment_vi=hide_point_ids(analysis.overall_comment_vi, labels),
     )
     db.add(feedback)
     user_message.grammar_feedback = feedback
@@ -256,6 +258,18 @@ def save_grammar_feedback(
     add_usage(conv, model, usage)
     db.flush()
     return feedback
+
+
+_POINT_ID = r"gp-[a-z0-9]+(?:-[a-z0-9]+)*"
+
+
+def hide_point_ids(text: str, labels: dict[str, str]) -> str:
+    """Mô hình đôi khi chép id nội bộ ("gp-hen-adj") vào lời giải thích cho người học.
+    Đổi thành mẫu câu nếu biết id đó, không thì bỏ."""
+    text = re.sub(_POINT_ID, lambda m: labels.get(m[0], m[0]), text)
+    text = re.sub(rf"\s*\([^()]*{_POINT_ID}[^()]*\)", "", text)
+    text = re.sub(rf"\s*{_POINT_ID}", "", text)
+    return text.strip()
 
 
 def grammar_point_labels(grammar_points: list[dict] | None) -> dict[str, str]:

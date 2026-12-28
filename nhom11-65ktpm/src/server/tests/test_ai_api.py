@@ -579,3 +579,12 @@ def test_hsk2_lesson_knows_hsk1_words_and_grammar(client, auth_headers, fake_pro
     # Bài HSK1 thì không được lộ từ của HSK2.
     start(client, auth_headers, lessons[1].id)
     assert "天气" not in fake_provider.lesson_context
+
+
+def test_internal_grammar_ids_never_reach_the_learner():
+    labels = {"gp-hen-adj": "S + 很 + Tính từ"}
+    hide = service.hide_point_ids
+    assert hide("Dùng với 很 (Câu mẫu gp-hen-adj).", labels) == "Dùng với 很 (Câu mẫu S + 很 + Tính từ)."
+    assert hide("Thiếu 是 (xem gp-shi).", labels) == "Thiếu 是."
+    assert hide("Xem lại gp-shi nhé", labels) == "Xem lại nhé"
+    assert hide("Không có mã nào.", labels) == "Không có mã nào."

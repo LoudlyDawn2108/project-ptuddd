@@ -51,14 +51,15 @@ and level. Never replace it with a different answer to the question. If the sent
 already correct, repeat it unchanged and return no errors.
 - components: split the corrected sentence, in order, into sentence components \
 (subject, predicate, object, adverbial, attributive, complement, measure_word, \
-particle, other) with pinyin and a Vietnamese label such as "Chủ ngữ", "Vị ngữ", \
+particle, other), skipping punctuation, with pinyin and a Vietnamese label such as "Chủ ngữ", "Vị ngữ", \
 "Tân ngữ", "Trạng ngữ", "Định ngữ", "Bổ ngữ", "Lượng từ", "Trợ từ".
 - errors: one entry per mistake with the wrong span, its correction, the error type, \
 and a short explanation in Vietnamese that a beginner understands. Typical Vietnamese \
 learner mistakes: time/place words placed after the verb (word_order), missing or \
 wrong measure word, missing 了, 不 vs 没, missing 的/吗, using 是 before adjectives.
 - grammar_point_id / grammar_point_ids: use the ids from the lesson grammar points when \
-the sentence uses or should have used that point; otherwise null / empty list.
+the sentence uses or should have used that point; otherwise null / empty list. Never \
+write these ids inside explanation_vi or overall_comment_vi.
 - score: 0-100. 100 = correct and natural; deduct roughly 15-30 per real error \
 depending on severity; minor unnaturalness costs at most 10.
 - overall_comment_vi: one or two encouraging sentences in Vietnamese.
