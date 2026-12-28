@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/contracts/models/pronunciation.dart';
 import '../../../core/network/api_client.dart';
 import 'models/ai_chat_models.dart';
 
@@ -55,8 +56,12 @@ class AiChatRepository {
 
   AiChatRepository(this._api);
 
-  Future<AiConversation> startConversation(int lessonId) async {
-    final json = await _api.post('/ai/conversations', body: {'lesson_id': lessonId});
+  /// [focusGrammarPoint]: id điểm ngữ pháp hay sai muốn ôn riêng trong phiên này.
+  Future<AiConversation> startConversation(int lessonId, {String? focusGrammarPoint}) async {
+    final json = await _api.post(
+      '/ai/conversations',
+      body: {'lesson_id': lessonId, 'focus_grammar_point': ?focusGrammarPoint},
+    );
     return AiConversation.fromJson(json as Map<String, dynamic>);
   }
 
@@ -76,6 +81,22 @@ class AiChatRepository {
   Future<AiConversation> finishConversation(String id) async {
     final json = await _api.post('/ai/conversations/$id/finish');
     return AiConversation.fromJson(json as Map<String, dynamic>);
+  }
+
+  /// Lưu điểm phát âm của một câu đã nói để xem lại ở lịch sử và tổng kết.
+  Future<void> savePronunciation(String conversationId, String messageId, PronunciationResult result) =>
+      _api.put(
+        '/ai/conversations/$conversationId/messages/$messageId/pronunciation',
+        body: result.toJson(),
+      );
+
+  /// Các điểm ngữ pháp hay sai trong những phiên gần đây.
+  Future<List<GrammarReviewItem>> getGrammarReview() async {
+    final json = await _api.get('/ai/grammar-review') as Map<String, dynamic>;
+    return [
+      for (final item in json['items'] as List<dynamic>)
+        GrammarReviewItem.fromJson(item as Map<String, dynamic>),
+    ];
   }
 
   /// Gửi câu trả lời và nhận từng sự kiện phản hồi (gõ chữ, phân tích ngữ pháp...).

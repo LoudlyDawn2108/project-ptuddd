@@ -8,6 +8,7 @@ import '../../../core/constants/app_constants.dart';
 import '../../../core/contracts/contracts.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/glass.dart';
+import '../../ai_chat/presentation/widgets/grammar_review_card.dart';
 import '../../lessons/presentation/lesson_providers.dart';
 import '../domain/daily_plan.dart';
 import 'daily_plan_providers.dart';
@@ -225,6 +226,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   ),
                 ),
               ),
+              const GrammarReviewCard(padding: EdgeInsets.only(top: 10)),
               const SizedBox(height: 28),
               EntranceAnimation(index: 5, child: Text('Tính Năng Cốt Lõi', style: theme.textTheme.titleLarge)),
               const SizedBox(height: 12),

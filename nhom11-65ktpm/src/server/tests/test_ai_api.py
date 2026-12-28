@@ -403,3 +403,179 @@ def test_daily_conversation_limit(client, auth_headers, fake_provider, lessons, 
     start(client, auth_headers, lessons[0].id)
     res = client.post("/api/ai/conversations", json={"lesson_id": lessons[0].id}, headers=auth_headers)
     assert res.status_code == 429
+
+
+# ---------------------------------------------------------------- Chấm phát âm câu nói
+PRONUNCIATION = {
+    "overall": 82, "accuracy": 90, "tone": 70, "fluency": 92, "completeness": 100,
+    "source": "offline", "recognized_text": "我是学上",
+    "syllables": [
+        {"hanzi": "我", "expected": {"initial": "w", "final": "o", "tone": 3},
+         "actual": {"initial": "w", "final": "o", "tone": 3}, "score": 100, "status": "ok", "errors": []},
+        {"hanzi": "生", "expected": {"initial": "sh", "final": "eng", "tone": 5},
+         "actual": {"initial": "sh", "final": "ang", "tone": 4}, "score": 59, "status": "error",
+         "errors": ["final", "tone"]},
+    ],
+}  # fmt: skip
+
+
+def spoken_message_id(client, headers, conv_id) -> str:
+    events = parse_sse(send(client, headers, conv_id).text)
+    return dict(events)["user_message"]["id"]
+
+
+def test_pronunciation_is_saved_with_message_and_summarised(client, auth_headers, fake_provider, lessons):
+    conv = start(client, auth_headers, lessons[0].id)
+    message_id = spoken_message_id(client, auth_headers, conv["id"])
+    url = f"/api/ai/conversations/{conv['id']}/messages/{message_id}/pronunciation"
+    res = client.put(url, json=PRONUNCIATION, headers=auth_headers)
+    assert res.status_code == 200, res.text
+
+    data = client.get(f"/api/ai/conversations/{conv['id']}", headers=auth_headers).json()
+    assert data["messages"][0]["pronunciation"] is None
+    saved = data["messages"][1]["pronunciation"]
+    assert saved["overall"] == 82 and saved["recognized_text"] == "我是学上"
+    assert saved["syllables"][1]["errors"] == ["final", "tone"]
+
+    summary = client.post(f"/api/ai/conversations/{conv['id']}/finish", headers=auth_headers).json()["summary"]
+    assert summary["pronunciation_score"] == 82.0
+    assert summary["spoken_turns"] == 1 and summary["weak_syllables"] == ["生"]
+
+
+def test_pronunciation_rejects_bad_target_and_bad_data(client, register_user, fake_provider, lessons):
+    a = {"Authorization": f"Bearer {register_user(email='a@x.vn')['access_token']}"}
+    b = {"Authorization": f"Bearer {register_user(email='b@x.vn')['access_token']}"}
+    conv = start(client, a, lessons[0].id)
+    message_id = spoken_message_id(client, a, conv["id"])
+    base = f"/api/ai/conversations/{conv['id']}/messages"
+    url = f"{base}/{message_id}/pronunciation"
+
+    assert client.put(url, json=PRONUNCIATION, headers=b).status_code == 404
+    # Câu của AI không có phát âm để chấm.
+    opening = f"{base}/{conv['messages'][0]['id']}/pronunciation"
+    assert client.put(opening, json=PRONUNCIATION, headers=a).status_code == 404
+    assert client.put(url, json=PRONUNCIATION | {"overall": 120}, headers=a).status_code == 422
+    assert client.put(url, json=PRONUNCIATION | {"syllables": []}, headers=a).status_code == 422
+
+
+def test_summary_without_spoken_answers_has_no_pronunciation(client, auth_headers, fake_provider, lessons):
+    conv = start(client, auth_headers, lessons[0].id)
+    send(client, auth_headers, conv["id"])
+    summary = client.post(f"/api/ai/conversations/{conv['id']}/finish", headers=auth_headers).json()["summary"]
+    assert summary["pronunciation_score"] is None and summary["spoken_turns"] == 0
+
+
+# ---------------------------------------------------------------- Gợi ý ôn ngữ pháp hay sai
+def grammar_review(client, headers) -> dict:
+    res = client.get("/api/ai/grammar-review", headers=headers)
+    assert res.status_code == 200, res.text
+    return res.json()
+
+
+def test_grammar_review_groups_mistakes_across_sessions(client, auth_headers, fake_provider, lessons):
+    assert grammar_review(client, auth_headers) == {"answers_analyzed": 0, "items": []}
+    # Sai cùng một điểm ở hai phiên của hai bài khác nhau.
+    for lesson in lessons:
+        conv = start(client, auth_headers, lesson.id)
+        send(client, auth_headers, conv["id"], "我学生。")
+
+    data = grammar_review(client, auth_headers)
+    assert data["answers_analyzed"] == 2
+    [item] = data["items"]
+    assert item["key"] == "gp-shi" and item["kind"] == "grammar_point"
+    assert item["title"] == "A 是 B" and item["error_count"] == 2
+    # Dẫn về bài dạy điểm này, dù lỗi mắc ở bài khác.
+    assert item["lesson_id"] == lessons[0].id and item["lesson_title"] == "Chào hỏi"
+    assert len(item["mistakes"]) == 2
+    assert item["mistakes"][0]["corrected_sentence"] == "我是学生。"
+
+
+def test_grammar_review_drops_point_after_two_correct_answers(client, auth_headers, fake_provider, lessons):
+    conv = start(client, auth_headers, lessons[0].id)
+    send(client, auth_headers, conv["id"], "我学生。")
+    send(client, auth_headers, conv["id"], "我是学生。")
+    assert len(grammar_review(client, auth_headers)["items"]) == 1
+    send(client, auth_headers, conv["id"], "我是学生。")
+    assert grammar_review(client, auth_headers)["items"] == []
+
+
+def test_grammar_review_falls_back_to_error_type(client, auth_headers, fake_provider, lessons):
+    async def analyze(*, answer, **_):
+        analysis = make_analysis(answer, with_error=True)
+        analysis.errors[0].grammar_point_id = None
+        return GrammarResult(analysis=analysis, usage=Usage(), model="m")
+
+    fake_provider.analyze_grammar = analyze
+    conv = start(client, auth_headers, lessons[1].id)
+    send(client, auth_headers, conv["id"], "我学生。")
+    [item] = grammar_review(client, auth_headers)["items"]
+    assert item["kind"] == "error_type" and item["key"] == "type:verb_usage"
+    assert item["title"] == "Dùng sai động từ"
+    assert item["lesson_id"] == lessons[1].id and item["lesson_title"] == "Gia đình"
+
+
+def test_grammar_review_is_private(client, register_user, fake_provider, lessons):
+    a = {"Authorization": f"Bearer {register_user(email='a@x.vn')['access_token']}"}
+    b = {"Authorization": f"Bearer {register_user(email='b@x.vn')['access_token']}"}
+    conv = start(client, a, lessons[0].id)
+    send(client, a, conv["id"], "我学生。")
+    assert len(grammar_review(client, a)["items"]) == 1
+    assert grammar_review(client, b)["items"] == []
+    assert client.get("/api/ai/grammar-review").status_code == 401
+
+
+def test_focus_session_practises_the_weak_point(client, auth_headers, fake_provider, lessons):
+    body = {"lesson_id": lessons[0].id, "focus_grammar_point": "gp-shi"}
+    res = client.post("/api/ai/conversations", json=body, headers=auth_headers)
+    assert res.status_code == 201, res.text
+    conv = res.json()
+    assert conv["focus"] == {"id": "gp-shi", "pattern": "A 是 B"}
+    assert "Focus of this session" in fake_provider.lesson_context
+    [(_, opening)] = fake_provider.reply_histories[-1]
+    assert opening.startswith("[BẮT ĐẦU]") and "practise the pattern A 是 B" in opening
+    # Các lượt sau và khi mở lại phiên vẫn giữ điểm đang ôn.
+    fake_provider.lesson_context = ""
+    send(client, auth_headers, conv["id"])
+    assert "Focus of this session" in fake_provider.lesson_context
+    # Lời nhắc chỉ nằm ở lượt cuối gửi cho AI, không lẫn vào câu của người học đã lưu.
+    history = fake_provider.reply_histories[-1]
+    assert history[0] == ("user", "[BẮT ĐẦU]")
+    assert history[-1][1].startswith("我是学生。") and "practise the pattern" in history[-1][1]
+    saved = client.get(f"/api/ai/conversations/{conv['id']}", headers=auth_headers).json()
+    assert saved["messages"][1]["content"] == "我是学生。"
+    assert fake_provider.grammar_calls[-1]["answer"] == "我是学生。"
+    assert client.get(f"/api/ai/conversations/{conv['id']}", headers=auth_headers).json()["focus"]["id"] == "gp-shi"
+
+    # Phiên thường của cùng bài không dùng lại câu mở đầu của phiên ôn riêng.
+    plain = start(client, auth_headers, lessons[0].id)
+    assert plain["focus"] is None
+    assert "Focus of this session" not in fake_provider.lesson_context
+
+    res = client.post(
+        "/api/ai/conversations", json=body | {"focus_grammar_point": "gp-khong-co"}, headers=auth_headers
+    )
+    assert res.status_code == 404
+
+
+def test_hsk2_lesson_knows_hsk1_words_and_grammar(client, auth_headers, fake_provider, lessons, db_session):
+    lessons[0].course.order_index = 1
+    hsk2 = Course(code="HSK2", title="HSK 2", order_index=2)
+    lesson = Lesson(
+        code="hsk2-01", title="Thời tiết", order_index=1, course=hsk2,
+        grammar_points=[{"id": "gp-bi", "pattern": "A 比 B", "explanationVi": "so sánh"}],
+    )  # fmt: skip
+    lesson.words = [Word(code="tian-qi", hanzi="天气", pinyin="tiānqì", meaning_vi="thời tiết")]
+    db_session.add(hsk2)
+    db_session.commit()
+
+    conv = start(client, auth_headers, lesson.id)
+    ctx = fake_provider.lesson_context
+    assert "天气" in ctx and "你好" in ctx and "爸爸" in ctx
+    assert "gp-bi" in ctx and "gp-shi" in ctx
+    # Lỗi ở điểm của HSK1 cũng có tên dễ đọc.
+    events = dict(parse_sse(send(client, auth_headers, conv["id"], "我学生。").text))
+    assert events["grammar"]["errors"][0]["grammar_point_label"] == "A 是 B"
+
+    # Bài HSK1 thì không được lộ từ của HSK2.
+    start(client, auth_headers, lessons[1].id)
+    assert "天气" not in fake_provider.lesson_context

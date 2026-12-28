@@ -39,9 +39,11 @@ from app.schemas.ai import (
     ConversationListItem,
     ConversationOut,
     GrammarFeedbackOut,
+    GrammarReviewOut,
     MessageCreate,
+    PronunciationIn,
 )
-from app.services.ai import service
+from app.services.ai import review, service
 from app.services.ai.pricing import Usage
 from app.services.ai.providers import (
     AIProvider,
@@ -90,9 +92,9 @@ def _limit_error(exc: AiLimitError) -> HTTPException:
     return HTTPException(status_code=exc.status_code, detail=exc.message)
 
 
-def _lesson_context(db: Session, lesson_id: int | None):
+def _lesson_context(db: Session, lesson_id: int | None, focus: dict | None = None):
     try:
-        return service.lesson_context_for(db, lesson_id)
+        return service.lesson_context_for(db, lesson_id, focus)
     except LookupError as exc:
         raise HTTPException(status_code=404, detail="Không tìm thấy bài học") from exc
 
@@ -111,7 +113,13 @@ async def start_conversation(
         service.ensure_can_start(db, user)
     except AiLimitError as exc:
         raise _limit_error(exc) from exc
-    lesson_context = _lesson_context(db, body.lesson_id).render()
+    ctx = _lesson_context(db, body.lesson_id)
+    if body.focus_grammar_point:
+        try:
+            ctx.focus = service.find_focus(ctx, body.focus_grammar_point)
+        except LookupError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+    lesson_context = ctx.render()
 
     opening_key = (provider.name, provider.model, lesson_context)
     result = _opening_cache.get(opening_key)
@@ -119,8 +127,8 @@ async def start_conversation(
         try:
             async for item in provider.stream_reply(
                 lesson_context=lesson_context,
-                history=[service.ChatMessage("user", service.START_MARKER)],
-                cache_key=f"chailish-lesson-{body.lesson_id}",
+                history=service.opening_history(ctx.focus),
+                cache_key=service.cache_key(body.lesson_id, ctx.focus),
             ):
                 if isinstance(item, ReplyResult):
                     result = item
@@ -134,7 +142,9 @@ async def start_conversation(
         _opening_cache[opening_key] = replace(result, usage=Usage())
 
     # Chỉ tạo phiên khi AI đã mở đầu thành công -> lỗi AI không bị tính vào giới hạn.
-    conv = service.create_conversation(db, user, body.lesson_id, provider.name, provider.model)
+    conv = service.create_conversation(
+        db, user, body.lesson_id, provider.name, provider.model, focus=ctx.focus
+    )
     service.save_assistant_turn(db, conv, result.turn, result.model, result.usage)
     db.commit()
     db.refresh(conv)
@@ -162,7 +172,7 @@ async def send_message(
         service.ensure_can_send(db, user)
     except AiLimitError as exc:
         raise _limit_error(exc) from exc
-    ctx = _lesson_context(db, conv.lesson_id)
+    ctx = _lesson_context(db, conv.lesson_id, conv.focus)
 
     question = service.last_assistant_question(conv)
     user_msg = service.add_user_message(db, conv, body.content, body.input_method)
@@ -179,7 +189,7 @@ async def send_message(
         cache_key=service.cache_key_for(conv),
         question=question,
         answer=body.content,
-        grammar_points=ctx.grammar_points,
+        grammar_points=ctx.all_grammar_points,
     )
     return StreamingResponse(
         stream,
@@ -292,7 +302,39 @@ async def _stream_turn(
                     s.commit()
 
 
+# ---------------------------------------------------------------- Chấm phát âm câu nói
+@router.put(
+    "/conversations/{conversation_id}/messages/{message_id}/pronunciation",
+    response_model=AiMessageOut,
+    summary="Lưu kết quả chấm phát âm của một câu người học đã nói",
+)
+def save_pronunciation(
+    conversation_id: uuid.UUID,
+    message_id: uuid.UUID,
+    body: PronunciationIn,
+    user: CurrentUser,
+    db: DbSession,
+) -> AiMessage:
+    conv = get_owned_or_404(db, AiConversation, conversation_id, user)
+    message = db.get(AiMessage, message_id)
+    if message is None or message.conversation_id != conv.id or message.role != "user":
+        raise HTTPException(status_code=404, detail="Không tìm thấy câu trả lời")
+    message.pronunciation = body.model_dump()
+    db.commit()
+    db.refresh(message)
+    return message
+
+
 # ---------------------------------------------------------------- Xem lại / tổng kết
+@router.get(
+    "/grammar-review",
+    response_model=GrammarReviewOut,
+    summary="Điểm ngữ pháp tôi hay sai trong các phiên gần đây, để ôn lại",
+)
+def grammar_review(user: CurrentUser, db: DbSession) -> dict:
+    return review.build_grammar_review(db, user)
+
+
 @router.get(
     "/conversations",
     response_model=list[ConversationListItem],

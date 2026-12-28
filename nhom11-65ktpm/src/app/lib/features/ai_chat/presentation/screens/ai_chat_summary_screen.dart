@@ -7,8 +7,12 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/widgets/glass.dart';
 import '../../data/ai_chat_repository.dart';
 import '../../data/models/ai_chat_models.dart';
-import '../widgets/chat_bubbles.dart' show hanziFontFallback, scoreColor;
+import '../../application/ai_chat_controller.dart' show ChatBubble;
+import '../widgets/chat_bubbles.dart' show PronunciationChip, hanziFontFallback, scoreColor;
+import '../../data/chat_voice_services.dart';
 import '../widgets/grammar_analysis_view.dart';
+import '../widgets/grammar_review_card.dart';
+import '../widgets/pronunciation_result_view.dart';
 
 /// Kết thúc phiên (server tổng kết và lưu vào lịch sử ôn tập) rồi trả về phiên đầy đủ.
 final finishedConversationProvider =
@@ -133,14 +137,14 @@ class _WaitingForAnalysis extends StatelessWidget {
       );
 }
 
-class _SummaryBody extends StatelessWidget {
+class _SummaryBody extends ConsumerWidget {
   final AiConversation conversation;
   final VoidCallback? onPracticeAgain;
 
   const _SummaryBody({super.key, required this.conversation, this.onPracticeAgain});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final summary = conversation.summary;
     final theme = Theme.of(context);
     final answers = conversation.messages.where((m) => !m.isAssistant).toList();
@@ -169,6 +173,7 @@ class _SummaryBody extends StatelessWidget {
                       const SizedBox(height: 8),
                       Wrap(
                         spacing: 8,
+                        runSpacing: 4,
                         children: [
                           _Stat(icon: Icons.forum_outlined, label: '${summary?.turns ?? 0} lượt'),
                           _Stat(
@@ -183,6 +188,12 @@ class _SummaryBody extends StatelessWidget {
               ],
             ),
           )),
+        if (summary?.pronunciationScore != null) ...[
+          const SizedBox(height: 16),
+          Text('Phát âm', style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
+          const SizedBox(height: 8),
+          enter(_PronunciationSummary(summary: summary!)),
+        ],
         if (summary != null && summary.errorCounts.isNotEmpty) ...[
           const SizedBox(height: 16),
           Text('Lỗi hay gặp', style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
@@ -220,6 +231,10 @@ class _SummaryBody extends StatelessWidget {
             ],
           )),
         ],
+        if (summary != null && summary.errorCounts.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          enter(const GrammarReviewCard()),
+        ],
         const SizedBox(height: 16),
         Text('Lịch sử câu trả lời', style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
         const SizedBox(height: 4),
@@ -253,6 +268,18 @@ class _SummaryBody extends StatelessWidget {
                                     : 'Sửa: ${m.grammarFeedback!.correctedSentence ?? ''}',
                                 style: TextStyle(color: muted),
                               ),
+                        if (m.pronunciation != null) ...[
+                          const SizedBox(height: 6),
+                          PronunciationChip(
+                            bubble: ChatBubble.fromMessage(m),
+                            onTap: () => showPronunciationSheet(
+                              context,
+                              sentence: m.content,
+                              result: m.pronunciation,
+                              onListen: () => ref.read(chatTtsProvider).speak(m.content, slow: true),
+                            ),
+                          ),
+                        ],
                       ],
                     ),
                   ),
@@ -289,6 +316,53 @@ class _SummaryBody extends StatelessWidget {
           onPressed: () => Navigator.of(context).maybePop(true),
         ),
       ],
+    );
+  }
+}
+
+class _PronunciationSummary extends StatelessWidget {
+  final ConversationSummary summary;
+
+  const _PronunciationSummary({required this.summary});
+
+  @override
+  Widget build(BuildContext context) {
+    final score = summary.pronunciationScore!;
+    final weak = summary.weakSyllables;
+    return GlassCard(
+      key: const Key('summary-pronunciation'),
+      child: Row(
+        children: [
+          ScoreRing(score: score, size: 60),
+          const SizedBox(width: 16),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Trung bình ${summary.spokenTurns} câu nói được chấm'),
+                const SizedBox(height: 4),
+                weak.isEmpty
+                    ? const Text('Bạn đọc rõ mọi âm.')
+                    : Text.rich(
+                        TextSpan(
+                          text: 'Âm cần luyện: ',
+                          children: [
+                            TextSpan(
+                              text: weak.join('  '),
+                              style: const TextStyle(
+                                fontSize: 18,
+                                fontWeight: FontWeight.w600,
+                                fontFamilyFallback: hanziFontFallback,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

@@ -35,7 +35,13 @@ const componentColors = {
 };
 
 /// Mở bảng phân tích ngữ pháp chi tiết của một câu trả lời.
-Future<void> showGrammarAnalysisSheet(BuildContext context, GrammarFeedback feedback) {
+Future<void> showGrammarAnalysisSheet(BuildContext context, GrammarFeedback feedback) => showResultSheet(
+      context,
+      (scrollController) => GrammarAnalysisView(feedback: feedback, scrollController: scrollController),
+    );
+
+/// Bảng kính trượt từ dưới lên cho phần xem chi tiết một câu trả lời.
+Future<void> showResultSheet(BuildContext context, Widget Function(ScrollController) builder) {
   HapticFeedback.selectionClick();
   return showModalBottomSheet<void>(
     context: context,
@@ -61,9 +67,7 @@ Future<void> showGrammarAnalysisSheet(BuildContext context, GrammarFeedback feed
           child: Column(
             children: [
               const _DragHandle(),
-              Expanded(
-                child: GrammarAnalysisView(feedback: feedback, scrollController: scrollController),
-              ),
+              Expanded(child: builder(scrollController)),
             ],
           ),
         ),

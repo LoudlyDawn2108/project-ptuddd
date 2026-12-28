@@ -1,12 +1,12 @@
-import 'package:chailish/core/contracts/lesson_repository.dart';
-import 'package:chailish/core/contracts/models/lesson.dart';
-import 'package:chailish/core/contracts/speech_services.dart';
+import 'package:chailish/core/contracts/contracts.dart';
 import 'package:chailish/core/network/api_client.dart';
 import 'package:chailish/features/ai_chat/data/ai_chat_repository.dart';
 import 'package:chailish/features/ai_chat/data/chat_voice_services.dart';
 import 'package:chailish/features/ai_chat/data/models/ai_chat_models.dart';
 import 'package:chailish/features/ai_chat/presentation/screens/ai_chat_history_screen.dart';
 import 'package:chailish/features/ai_chat/presentation/screens/ai_chat_screen.dart';
+import 'package:chailish/features/pronunciation/engine/cedict_pinyin_service.dart';
+import 'package:chailish/features/pronunciation/engine/offline_pronunciation_engine.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -39,11 +39,19 @@ void main() {
   late FakeAiChatRepository repo;
   late FakeTts tts;
   late FakeSpeechInput speech;
+  late CountingRecorder recorder;
+  final pinyin = CedictPinyinService(_FakeLessons());
+  var recordsVoice = false;
+
+  // Nạp từ điển trước: đọc asset cần thời gian thật, không chạy trong đồng hồ giả của testWidgets.
+  setUpAll(() => pinyin.toPinyin('我'));
 
   setUp(() {
     repo = FakeAiChatRepository();
     tts = FakeTts();
     speech = FakeSpeechInput();
+    recorder = CountingRecorder();
+    recordsVoice = false;
   });
 
   Future<void> pumpScreen(WidgetTester tester) async {
@@ -53,6 +61,11 @@ void main() {
           aiChatRepositoryProvider.overrideWithValue(repo),
           chatTtsProvider.overrideWithValue(tts),
           chatSpeechInputProvider.overrideWithValue(speech),
+          chatRecordsVoiceProvider.overrideWithValue(recordsVoice),
+          voiceRecorderProvider.overrideWithValue(recorder),
+          progressServiceProvider.overrideWithValue(FakeProgressService()),
+          pinyinServiceProvider.overrideWithValue(pinyin),
+          pronunciationScorerProvider.overrideWithValue(OfflinePronunciationEngine()),
           lessonRepositoryProvider.overrideWithValue(_FakeLessons()),
         ],
         child: const MaterialApp(home: AiChatScreen(lessonId: 1, lessonTitle: 'Chào hỏi')),
@@ -218,6 +231,11 @@ void main() {
           aiChatRepositoryProvider.overrideWithValue(repo),
           chatTtsProvider.overrideWithValue(tts),
           chatSpeechInputProvider.overrideWithValue(speech),
+          chatRecordsVoiceProvider.overrideWithValue(recordsVoice),
+          voiceRecorderProvider.overrideWithValue(recorder),
+          progressServiceProvider.overrideWithValue(FakeProgressService()),
+          pinyinServiceProvider.overrideWithValue(pinyin),
+          pronunciationScorerProvider.overrideWithValue(OfflinePronunciationEngine()),
           lessonRepositoryProvider.overrideWithValue(_FakeLessons()),
         ],
         child: MaterialApp(
@@ -276,5 +294,129 @@ void main() {
     expect(find.text('Chào hỏi cơ bản'), findsNWidgets(2));
     expect(find.textContaining('Đang dở, chạm để học tiếp'), findsOneWidget);
     expect(find.text('85'), findsOneWidget);
+  });
+
+  group('trả lời bằng giọng nói', () {
+    Future<void> tapMic(WidgetTester tester) async {
+      await tester.tap(find.byKey(const Key('mic-button')));
+      await tester.pump();
+    }
+
+    Future<void> sendAndReply(WidgetTester tester) async {
+      await tester.tap(find.byKey(const Key('send-button')));
+      await tester.pump();
+      await repo.completeTurn();
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('đọc câu mẫu bị nghe trệch: giữ câu mẫu, chấm điểm và xem được âm sai', (tester) async {
+      await pumpScreen(tester);
+      await tester.tap(find.byKey(const Key('suggestion-0')));
+      await tester.pump();
+      expect(find.byKey(const Key('read-sample-hint')), findsOneWidget);
+
+      await tapMic(tester);
+      expect(find.byKey(const Key('read-sample-hint')), findsNothing);
+      speech.say('我是学上');
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(TextField, '我是学生。'), findsOneWidget);
+
+      await sendAndReply(tester);
+      expect(repo.sent.single, (content: '我是学生。', inputMethod: 'voice'));
+      final chip = find.byKey(const Key('pronunciation-chip-u1'));
+      expect(chip, findsOneWidget);
+      expect(find.textContaining('Phát âm · '), findsOneWidget);
+
+      await tester.tap(chip);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('syllable-3')), findsOneWidget);
+      expect(find.text('Âm cần luyện (1)'), findsOneWidget);
+      expect(find.textContaining('我是学上', findRichText: true), findsOneWidget);
+    });
+
+    testWidgets('chọn câu mẫu nhưng nói câu khác thì gửi đúng câu đã nói, không chấm theo mẫu', (tester) async {
+      await pumpScreen(tester);
+      await tester.tap(find.byKey(const Key('suggestion-0')));
+      await tester.pump();
+      await tapMic(tester);
+      speech.say('我是老师');
+      await tester.pumpAndSettle();
+      await sendAndReply(tester);
+      expect(repo.sent.single.content, '我是老师');
+      expect(find.text('Máy nghe rõ cả câu'), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('pronunciation-chip-u1')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('pronunciation-heard-note')), findsOneWidget);
+    });
+
+    testWidgets('gõ hoặc chọn mẫu mà không nói thì không có phần phát âm', (tester) async {
+      await pumpScreen(tester);
+      await tester.tap(find.byKey(const Key('suggestion-0')));
+      await tester.pump();
+      await sendAndReply(tester);
+      expect(repo.sent.single.inputMethod, 'text');
+      expect(find.byKey(const Key('pronunciation-chip-u1')), findsNothing);
+    });
+
+    testWidgets('gửi lỗi rồi gửi lại vẫn được chấm phát âm', (tester) async {
+      await pumpScreen(tester);
+      await tester.tap(find.byKey(const Key('suggestion-0')));
+      await tester.pump();
+      await tapMic(tester);
+      speech.say('我是学上');
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('send-button')));
+      await tester.pump();
+      repo.current!.add(const StreamFailed('AI đang quá tải'));
+      await repo.current!.close();
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(TextField, '我是学生。'), findsOneWidget);
+
+      await sendAndReply(tester);
+      expect(repo.sent.last.inputMethod, 'voice');
+      expect(find.textContaining('Phát âm · '), findsOneWidget);
+    });
+
+    testWidgets('tự bấm dừng vẫn giữ câu đã nghe; xoá trắng thì bỏ câu đã nói', (tester) async {
+      await pumpScreen(tester);
+      await tapMic(tester);
+      speech.say('我叫小明', isFinal: false);
+      await tester.pump();
+      await tapMic(tester);
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(TextField, '我叫小明'), findsOneWidget);
+
+      await tester.enterText(find.byKey(const Key('chat-input')), '');
+      await tester.enterText(find.byKey(const Key('chat-input')), '我是学生');
+      await tester.pump();
+      await sendAndReply(tester);
+      expect(repo.sent.single.inputMethod, 'text');
+    });
+
+    testWidgets('chỉ ghi âm khi server chấm được từ âm thanh', (tester) async {
+      await pumpScreen(tester);
+      await tapMic(tester);
+      speech.say('你好');
+      await tester.pumpAndSettle();
+      expect(recorder.started, 0);
+
+      await tester.pumpWidget(const SizedBox());
+      recordsVoice = true;
+      await pumpScreen(tester);
+      await tapMic(tester);
+      speech.say('你好');
+      await tester.pumpAndSettle();
+      expect(recorder.started, 1);
+      expect(recorder.stopped, 1);
+    });
+  });
+
+  testWidgets('phiên ôn riêng hiện điểm ngữ pháp đang luyện', (tester) async {
+    repo.startResult = conversation(focus: {'id': 'gp-shi', 'pattern': 'A 是 B'});
+    await pumpScreen(tester);
+    expect(find.byKey(const Key('chat-focus')), findsOneWidget);
+    expect(find.text('A 是 B'), findsOneWidget);
   });
 }

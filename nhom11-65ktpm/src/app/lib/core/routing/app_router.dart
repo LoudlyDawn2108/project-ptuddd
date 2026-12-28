@@ -23,6 +23,7 @@ import '../../features/flashcard/presentation/screens/flashcard_screen.dart';
 import '../../features/ai_chat/presentation/screens/ai_chat_history_screen.dart';
 import '../../features/ai_chat/presentation/screens/ai_chat_screen.dart';
 import '../../features/ai_chat/presentation/screens/ai_chat_summary_screen.dart';
+import '../../features/ai_chat/presentation/screens/grammar_review_screen.dart';
 import '../../features/statistics/presentation/screens/statistics_screen.dart';
 import '../../features/leaderboard/presentation/screens/leaderboard_screen.dart';
 import '../../features/badges/presentation/screens/badges_screen.dart';
@@ -149,11 +150,16 @@ GoRouter createAppRouter({
         lessonId: int.tryParse(state.uri.queryParameters['lessonId'] ?? '') ?? 1,
         lessonTitle: state.uri.queryParameters['title'],
         conversationId: state.uri.queryParameters['conversationId'],
+        focusGrammarPoint: state.uri.queryParameters['focus'],
       ),
     ),
     GoRoute(
       path: AppConstants.aiChatHistoryRoute,
       builder: (context, state) => const AiChatHistoryScreen(),
+    ),
+    GoRoute(
+      path: AppConstants.grammarReviewRoute,
+      builder: (context, state) => const GrammarReviewScreen(),
     ),
     GoRoute(
       path: '${AppConstants.aiChatRoute}/summary/:id',

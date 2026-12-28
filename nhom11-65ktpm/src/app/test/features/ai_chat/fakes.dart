@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:chailish/core/contracts/contracts.dart';
 import 'package:chailish/features/ai_chat/data/ai_chat_repository.dart';
 import 'package:chailish/features/ai_chat/data/chat_voice_services.dart';
 import 'package:chailish/features/ai_chat/data/models/ai_chat_models.dart';
@@ -45,7 +46,12 @@ Map<String, dynamic> grammarJson({required bool correct}) => {
       'overall_comment_vi': 'Tốt lắm!',
     };
 
-AiConversation conversation({int turnCount = 0, int maxTurns = 8, List<Map<String, dynamic>>? messages}) =>
+AiConversation conversation({
+  int turnCount = 0,
+  int maxTurns = 8,
+  List<Map<String, dynamic>>? messages,
+  Map<String, dynamic>? focus,
+}) =>
     AiConversation.fromJson({
       'id': 'c1',
       'lesson_id': 1,
@@ -53,6 +59,7 @@ AiConversation conversation({int turnCount = 0, int maxTurns = 8, List<Map<Strin
       'turn_count': turnCount,
       'max_turns': maxTurns,
       'overall_score': null,
+      'focus': focus,
       'summary': null,
       'messages': messages ?? [assistantJson('a1', '你好！你是学生吗？')],
       'disclaimer_vi': 'Phân tích do AI tạo ra và có thể chưa hoàn toàn chính xác.',
@@ -65,10 +72,29 @@ class FakeAiChatRepository implements AiChatRepository {
   final sent = <({String content, String inputMethod})>[];
   StreamController<AiChatStreamEvent>? current;
 
+  final startedFocus = <String?>[];
+
   @override
-  Future<AiConversation> startConversation(int lessonId) async {
+  Future<AiConversation> startConversation(int lessonId, {String? focusGrammarPoint}) async {
     if (startError != null) throw startError!;
+    startedFocus.add(focusGrammarPoint);
     return startResult;
+  }
+
+  final savedPronunciation = <({String messageId, PronunciationResult result})>[];
+
+  @override
+  Future<void> savePronunciation(String conversationId, String messageId, PronunciationResult result) async =>
+      savedPronunciation.add((messageId: messageId, result: result));
+
+  List<GrammarReviewItem> reviewItems = const [];
+
+  int reviewCalls = 0;
+
+  @override
+  Future<List<GrammarReviewItem>> getGrammarReview() async {
+    reviewCalls++;
+    return reviewItems;
   }
 
   @override
@@ -205,4 +231,54 @@ AiConversation completedConversation() => AiConversation.fromJson({
         },
       ],
       'disclaimer_vi': 'Phân tích do AI tạo ra và có thể chưa hoàn toàn chính xác.',
+    });
+
+/// Chỉ ghi lại sự kiện, không chạm CSDL trên máy.
+class FakeProgressService implements ProgressService {
+  final recorded = <LearningEvent>[];
+
+  @override
+  Future<void> record(LearningEvent event) async => recorded.add(event);
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+/// Bộ ghi âm giả: đếm số lần mở, trả về bản ghi không có file.
+class CountingRecorder extends FakeVoiceRecorder {
+  int started = 0;
+  int stopped = 0;
+
+  @override
+  Future<bool> start() async {
+    started++;
+    return true;
+  }
+
+  @override
+  Future<Recording?> stop() async {
+    stopped++;
+    return const Recording(path: null, duration: Duration(seconds: 2));
+  }
+}
+
+GrammarReviewItem reviewItem({String key = 'gp-shi', String kind = 'grammar_point', String title = 'A 是 B'}) =>
+    GrammarReviewItem.fromJson({
+      'key': key,
+      'kind': kind,
+      'title': title,
+      'explanation_vi': kind == 'grammar_point' ? 'Dùng 是 nối hai danh từ.' : null,
+      'examples': kind == 'grammar_point' ? ['我是学生。'] : <String>[],
+      'error_count': 3,
+      'lesson_id': 1,
+      'lesson_title': 'Chào hỏi',
+      'mistakes': [
+        {
+          'sentence': '我学生。',
+          'corrected_sentence': '我是学生。',
+          'span': '我学生',
+          'correction': '我是学生',
+          'explanation_vi': 'Thiếu động từ 是.',
+        },
+      ],
     });

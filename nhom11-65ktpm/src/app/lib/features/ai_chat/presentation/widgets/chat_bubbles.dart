@@ -157,8 +157,9 @@ class AssistantBubble extends StatelessWidget {
 class UserBubble extends StatelessWidget {
   final ChatBubble bubble;
   final VoidCallback? onOpenGrammar;
+  final VoidCallback? onOpenPronunciation;
 
-  const UserBubble({super.key, required this.bubble, this.onOpenGrammar});
+  const UserBubble({super.key, required this.bubble, this.onOpenGrammar, this.onOpenPronunciation});
 
   @override
   Widget build(BuildContext context) {
@@ -235,6 +236,10 @@ class UserBubble extends StatelessWidget {
               child: GrammarChip(bubble: bubble, onTap: onOpenGrammar),
             ),
           ),
+          if (bubble.pronunciationStatus != PronunciationStatus.none) ...[
+            const SizedBox(height: 6),
+            PronunciationChip(bubble: bubble, onTap: onOpenPronunciation),
+          ],
         ],
       ),
     );
@@ -272,36 +277,94 @@ class GrammarChip extends StatelessWidget {
         final g = bubble.grammar!;
         final color = scoreColor(g.score);
         final label = g.isCorrect ? 'Chính xác · ${g.score} điểm' : '${g.errors.length} lỗi · ${g.score} điểm';
-        return Pressable(
+        return _ResultPill(
           key: Key('grammar-chip-${bubble.id}'),
+          icon: g.isCorrect ? CupertinoIcons.checkmark_seal_fill : CupertinoIcons.exclamationmark_circle_fill,
+          label: label,
+          color: color,
           onTap: onTap,
-          child: GlassSurface(
-            borderRadius: BorderRadius.circular(100),
-            tint: color.withValues(alpha: 0.14),
-            shadow: false,
-            padding: const EdgeInsets.fromLTRB(8, 5, 12, 5),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  g.isCorrect ? CupertinoIcons.checkmark_seal_fill : CupertinoIcons.exclamationmark_circle_fill,
-                  size: 17,
-                  color: color,
-                ),
-                const SizedBox(width: 5),
-                Text(
-                  label,
-                  style: style?.copyWith(color: color, fontWeight: FontWeight.w700),
-                ),
-                if (onTap != null) ...[
-                  const SizedBox(width: 2),
-                  Icon(CupertinoIcons.chevron_forward, size: 13, color: color),
-                ],
-              ],
-            ),
-          ),
         );
     }
+  }
+}
+
+/// Nhãn phát âm dưới câu đã nói: đang chấm / điểm / máy nghe rõ trọn câu.
+class PronunciationChip extends StatelessWidget {
+  final ChatBubble bubble;
+  final VoidCallback? onTap;
+
+  const PronunciationChip({super.key, required this.bubble, this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final key = Key('pronunciation-chip-${bubble.id}');
+    switch (bubble.pronunciationStatus) {
+      case PronunciationStatus.none:
+        return const SizedBox.shrink();
+      case PronunciationStatus.pending:
+        return Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const CupertinoActivityIndicator(radius: 7),
+            const SizedBox(width: 6),
+            Text('Đang chấm phát âm...', style: Theme.of(context).textTheme.labelMedium),
+          ],
+        );
+      case PronunciationStatus.heard:
+        return _ResultPill(
+          key: key,
+          icon: CupertinoIcons.ear,
+          label: 'Máy nghe rõ cả câu',
+          color: AppColors.jadeGreen,
+          onTap: onTap,
+        );
+      case PronunciationStatus.done:
+        final score = bubble.pronunciation!.overall.round();
+        return _ResultPill(
+          key: key,
+          icon: CupertinoIcons.waveform,
+          label: 'Phát âm · $score điểm',
+          color: scoreColor(score),
+          onTap: onTap,
+        );
+    }
+  }
+}
+
+class _ResultPill extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final Color color;
+  final VoidCallback? onTap;
+
+  const _ResultPill({super.key, required this.icon, required this.label, required this.color, this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return Pressable(
+      onTap: onTap,
+      child: GlassSurface(
+        borderRadius: BorderRadius.circular(100),
+        tint: color.withValues(alpha: 0.14),
+        shadow: false,
+        padding: const EdgeInsets.fromLTRB(8, 5, 12, 5),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 17, color: color),
+            const SizedBox(width: 5),
+            Text(
+              label,
+              style: Theme.of(context).textTheme.labelMedium?.copyWith(color: color, fontWeight: FontWeight.w700),
+            ),
+            if (onTap != null) ...[
+              const SizedBox(width: 2),
+              Icon(CupertinoIcons.chevron_forward, size: 13, color: color),
+            ],
+          ],
+        ),
+      ),
+    );
   }
 }
 

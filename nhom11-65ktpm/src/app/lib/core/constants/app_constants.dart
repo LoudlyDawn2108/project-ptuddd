@@ -40,6 +40,7 @@ class AppConstants {
   static const String flashcardRoute = '/flashcard';
   static const String aiChatRoute = '/ai-chat';
   static const String aiChatHistoryRoute = '/ai-chat/history';
+  static const String grammarReviewRoute = '/ai-chat/grammar-review';
   static const String statisticsRoute = '/statistics';
   static const String leaderboardRoute = '/leaderboard';
   static const String badgesRoute = '/badges';
