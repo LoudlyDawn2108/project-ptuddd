@@ -326,11 +326,11 @@ class _BadgeSliverGrid extends StatelessWidget {
     return SliverPadding(
       padding: const EdgeInsets.symmetric(horizontal: 16),
       sliver: SliverGrid(
-        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-          crossAxisCount: 2,
+        gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
+          maxCrossAxisExtent: 260,
           crossAxisSpacing: 12,
           mainAxisSpacing: 12,
-          mainAxisExtent: 224,
+          mainAxisExtent: MediaQuery.textScalerOf(context).scale(118) + 110,
         ),
         delegate: SliverChildBuilderDelegate((context, i) {
           final status = badges[i];
@@ -447,7 +447,7 @@ class _BadgeCard extends StatelessWidget {
           const SizedBox(height: 4),
           Text(
             def.description,
-            maxLines: 2,
+            maxLines: 3,
             overflow: TextOverflow.ellipsis,
             style: theme.textTheme.bodySmall?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,

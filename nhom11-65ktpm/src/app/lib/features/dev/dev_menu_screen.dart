@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -20,6 +22,27 @@ class DevMenuScreen extends ConsumerStatefulWidget {
 
 class _DevMenuScreenState extends ConsumerState<DevMenuScreen> {
   bool _busy = false;
+  int _pendingCount = 0;
+  StreamSubscription<int>? _pendingSub;
+
+  @override
+  void initState() {
+    super.initState();
+    // `pendingChanges` chỉ phát khi có thay đổi nên phải đọc số hiện có trước.
+    final outbox = ref.read(outboxProvider);
+    void update(int count) {
+      if (mounted) setState(() => _pendingCount = count);
+    }
+
+    _pendingSub = outbox.pendingChanges.listen(update);
+    outbox.pendingCount().then(update);
+  }
+
+  @override
+  void dispose() {
+    _pendingSub?.cancel();
+    super.dispose();
+  }
 
   Future<void> _run(String done, Future<void> Function() action) async {
     setState(() => _busy = true);
@@ -165,10 +188,7 @@ class _DevMenuScreenState extends ConsumerState<DevMenuScreen> {
                     ],
                   ),
                   const SizedBox(height: 8),
-                  StreamBuilder<int>(
-                    stream: ref.watch(outboxProvider).pendingChanges,
-                    builder: (context, snap) => Text('Outbox đang chờ gửi: ${snap.data ?? 0}', style: muted),
-                  ),
+                  Text('Outbox đang chờ gửi: $_pendingCount', style: muted),
                 ]),
                 section('Hợp đồng giữa các tính năng', [
                   Text(

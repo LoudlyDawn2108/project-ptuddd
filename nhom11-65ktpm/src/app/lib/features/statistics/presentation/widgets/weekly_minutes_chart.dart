@@ -111,7 +111,7 @@ class WeeklyMinutesChartCard extends StatelessWidget {
                   leftTitles: AxisTitles(
                     sideTitles: SideTitles(
                       showTitles: true,
-                      reservedSize: 34,
+                      reservedSize: MediaQuery.textScalerOf(context).scale(26) + 8,
                       interval: yInterval,
                       getTitlesWidget: (value, meta) {
                         if (value > chartMaxY) return const SizedBox.shrink();
@@ -119,6 +119,8 @@ class WeeklyMinutesChartCard extends StatelessWidget {
                           meta: meta,
                           child: Text(
                             '${value.toInt()}p',
+                            maxLines: 1,
+                            softWrap: false,
                             style: theme.textTheme.labelSmall?.copyWith(
                               color: scheme.onSurfaceVariant,
                             ),
@@ -130,7 +132,7 @@ class WeeklyMinutesChartCard extends StatelessWidget {
                   bottomTitles: AxisTitles(
                     sideTitles: SideTitles(
                       showTitles: true,
-                      reservedSize: 28,
+                      reservedSize: MediaQuery.textScalerOf(context).scale(20) + 8,
                       getTitlesWidget: (value, meta) {
                         final index = value.toInt();
                         if (index < 0 || index >= weeklyMinutes.length) {

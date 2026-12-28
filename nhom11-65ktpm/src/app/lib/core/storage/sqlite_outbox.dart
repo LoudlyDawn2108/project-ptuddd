@@ -34,6 +34,9 @@ class SQLiteOutbox implements Outbox {
   final List<OutboxItem> _fallbackItems = <OutboxItem>[];
   final Map<String, DateTime> _nextRetryById = <String, DateTime>{};
 
+  /// Mục bị server từ chối (4xx) hoặc hỏng dữ liệu: vẫn chờ hết giờ thử lại dù mạng đã có.
+  final Set<String> _rejectedIds = <String>{};
+
   Future<void>? _running;
   Timer? _retryTimer;
   bool _flushRequested = false;
@@ -57,6 +60,7 @@ class SQLiteOutbox implements Outbox {
   /// Xoá trạng thái chờ backoff (vd. khi mạng vừa khôi phục).
   void resetBackoff() {
     _nextRetryById.clear();
+    _rejectedIds.clear();
     _retryTimer?.cancel();
     _retryTimer = null;
   }
@@ -91,6 +95,7 @@ class SQLiteOutbox implements Outbox {
   @override
   Future<void> enqueue(OutboxItem item) async {
     _nextRetryById.remove(item.id);
+    _rejectedIds.remove(item.id);
     final db = await _databaseHelper.openIfAvailable();
     if (db == null) {
       _fallbackItems.removeWhere((existing) => existing.id == item.id);
@@ -137,8 +142,38 @@ class SQLiteOutbox implements Outbox {
       final ignoreBackoff = _ignoreBackoffRequested;
       _ignoreBackoffRequested = false;
       final shouldContinue = await _flush(ignoreBackoff: ignoreBackoff);
-      if (!shouldContinue) break;
+      if (!shouldContinue) _flushRequested = false;
+      await _armRetryTimer();
     }
+  }
+
+  /// Hẹn lần gửi tới theo mục đến hạn sớm nhất còn trong hàng đợi. Phải tính lại sau mỗi
+  /// lượt: mỗi lần thất bại chỉ biết giờ của mục vừa lỗi, có thể đã ghi đè hẹn của mục khác.
+  Future<void> _armRetryTimer() async {
+    if (_nextRetryById.isEmpty || _disposed) return;
+    if ((await _api.storage.getToken()) == null) return;
+    final db = await _databaseHelper.openIfAvailable();
+    final ids = db == null
+        ? _fallbackItems.map((i) => i.id).toSet()
+        : (await db.query('sync_outbox', columns: ['id'])).map((r) => r['id'] as String).toSet();
+    _nextRetryById.removeWhere((id, _) => !ids.contains(id));
+    _rejectedIds.removeWhere((id) => !ids.contains(id));
+    if (_nextRetryById.isEmpty) return;
+    final earliest = _nextRetryById.values.reduce((a, b) => a.isBefore(b) ? a : b);
+    final delay = earliest.difference(_clock());
+    _scheduleRetry(delay < const Duration(seconds: 1) ? const Duration(seconds: 1) : delay);
+  }
+
+  /// Vừa gửi thành công nghĩa là server đã sống lại: các mục đang chờ vì lỗi kết nối
+  /// được gửi ngay, không đợi hết giờ thử lại (có thể tới 5 phút).
+  void _onServerReachable(Iterable<String> sentIds) {
+    for (final id in sentIds) {
+      _nextRetryById.remove(id);
+      _rejectedIds.remove(id);
+    }
+    final waiting = _nextRetryById.length;
+    _nextRetryById.removeWhere((id, _) => !_rejectedIds.contains(id));
+    if (_nextRetryById.length != waiting) _flushRequested = true;
   }
 
   Future<bool> _flush({required bool ignoreBackoff}) async {
@@ -219,14 +254,14 @@ class SQLiteOutbox implements Outbox {
         }
       } catch (e) {
         debugPrint('SQLiteOutbox: Dữ liệu Outbox không hợp lệ ($kind): $e');
-        await _recordFailures(db, readyRows);
+        await _recordFailures(db, readyRows, rejected: true);
         return false;
       }
 
       try {
         await _sendBatch(kind, ids, payloads);
       } catch (e) {
-        await _recordFailures(db, readyRows);
+        await _recordFailures(db, readyRows, rejected: !_shouldStopFlushingAfterError(e));
         debugPrint(
           'SQLiteOutbox: Chưa gửi được ${ids.length} mục ($kind). '
           'Dữ liệu vẫn được giữ lại. Lỗi: $e',
@@ -244,9 +279,7 @@ class SQLiteOutbox implements Outbox {
             await txn.delete('sync_outbox', where: 'id = ?', whereArgs: [id]);
           }
         });
-        for (final id in ids) {
-          _nextRetryById.remove(id);
-        }
+        _onServerReachable(ids);
         _emitCount(await pendingCount());
       } catch (e) {
         debugPrint(
@@ -282,12 +315,12 @@ class SQLiteOutbox implements Outbox {
 
   Future<void> _recordFailures(
     sqflite.Database db,
-    List<Map<String, Object?>> failedRows,
-  ) async {
+    List<Map<String, Object?>> failedRows, {
+    required bool rejected,
+  }) async {
     final now = _clock();
 
-    final shortestDelay = await db.transaction<Duration?>((txn) async {
-      Duration? shortest;
+    await db.transaction((txn) async {
       for (final row in failedRows) {
         final id = row['id'] as String;
         final nextAttempts = ((row['attempts'] as num?)?.toInt() ?? 0) + 1;
@@ -295,18 +328,10 @@ class SQLiteOutbox implements Outbox {
           'UPDATE sync_outbox SET attempts = ? WHERE id = ?',
           [nextAttempts, id],
         );
-        final delay = _backoffCalculator(nextAttempts);
-        _nextRetryById[id] = now.add(delay);
-        if (shortest == null || delay < shortest) {
-          shortest = delay;
-        }
+        _nextRetryById[id] = now.add(_backoffCalculator(nextAttempts));
+        rejected ? _rejectedIds.add(id) : _rejectedIds.remove(id);
       }
-      return shortest;
     });
-
-    if (shortestDelay != null) {
-      _scheduleRetry(shortestDelay);
-    }
   }
 
   Future<bool> _flushFallback({required bool ignoreBackoff}) async {
@@ -340,23 +365,15 @@ class SQLiteOutbox implements Outbox {
             [for (final item in ready) item.id],
             [for (final item in ready) item.payload],
           );
-          for (final item in ready) {
-            _fallbackItems.remove(item);
-            _nextRetryById.remove(item.id);
-          }
+          ready.forEach(_fallbackItems.remove);
+          _onServerReachable([for (final item in ready) item.id]);
           _emitCount(_fallbackItems.length);
         } catch (e) {
-          Duration? shortestDelay;
+          final rejected = !_shouldStopFlushingAfterError(e);
           for (final item in ready) {
             item.attempts++;
-            final delay = _backoffCalculator(item.attempts);
-            _nextRetryById[item.id] = now.add(delay);
-            if (shortestDelay == null || delay < shortestDelay) {
-              shortestDelay = delay;
-            }
-          }
-          if (shortestDelay != null) {
-            _scheduleRetry(shortestDelay);
+            _nextRetryById[item.id] = now.add(_backoffCalculator(item.attempts));
+            rejected ? _rejectedIds.add(item.id) : _rejectedIds.remove(item.id);
           }
           debugPrint(
             'SQLiteOutbox: Chưa gửi được ${ready.length} mục ($kind), sẽ thử lại ($e)',
@@ -384,7 +401,7 @@ class SQLiteOutbox implements Outbox {
   void _scheduleRetry(Duration delay) {
     _retryTimer?.cancel();
     _retryTimer = null;
-    if (_disposed || delay < const Duration(seconds: 1)) return;
+    if (_disposed) return;
     _retryTimer = Timer(delay, () {
       if (!_disposed) {
         unawaited(flush());

@@ -453,11 +453,15 @@ class GlassButton extends StatelessWidget {
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
         if (icon != null) ...[Icon(icon, color: fg, size: 20), const SizedBox(width: 8)],
+        // Nút hẹp (máy nhỏ, cỡ chữ lớn): thu nhỏ chữ cho vừa thay vì cắt bằng dấu "…".
         Flexible(
-          child: Text(
-            label,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(color: fg, fontWeight: FontWeight.w700, fontSize: 16),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              label,
+              maxLines: 1,
+              style: TextStyle(color: fg, fontWeight: FontWeight.w700, fontSize: 16),
+            ),
           ),
         ),
       ],
@@ -470,7 +474,7 @@ class GlassButton extends StatelessWidget {
         child: GlassSurface(
           borderRadius: BorderRadius.circular(100),
           tint: prominent ? scheme.primary.withValues(alpha: 0.88) : null,
-          padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 15),
+          padding: EdgeInsets.symmetric(horizontal: expand ? 12 : 22, vertical: 15),
           child: row,
         ),
       ),

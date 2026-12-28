@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 
 import '../../../../core/contracts/models/hanzi.dart';
@@ -100,7 +101,9 @@ class HanziWritingCanvas extends StatelessWidget {
             );
 
             if (interactive) {
-              content = GestureDetector(
+              // Ngưỡng nhận nét nhỏ hơn ngưỡng cuộn: khi bảng viết nằm trong vùng cuộn
+              // (màn thấp), nét sổ dọc không bị hiểu nhầm thành thao tác cuộn trang.
+              final canvas = GestureDetector(
                 key: const Key('writing-canvas-gesture'),
                 behavior: HitTestBehavior.opaque,
                 onPanStart: (details) => onStrokeStart?.call(
@@ -112,6 +115,12 @@ class HanziWritingCanvas extends StatelessWidget {
                 onPanEnd: (_) => onStrokeEnd?.call(),
                 onPanCancel: () => onStrokeEnd?.call(),
                 child: content,
+              );
+              content = MediaQuery(
+                data: MediaQuery.of(context).copyWith(
+                  gestureSettings: const DeviceGestureSettings(touchSlop: 4),
+                ),
+                child: canvas,
               );
             }
 

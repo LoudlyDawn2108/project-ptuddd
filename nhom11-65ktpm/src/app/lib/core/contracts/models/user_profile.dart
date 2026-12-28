@@ -52,3 +52,11 @@ class UserProfile {
     placementDone: j['placement_done'] as bool? ?? false,
   );
 }
+
+/// Tên trình độ hiển thị cho người dùng (`beginner` → "Mới bắt đầu", `HSK1` → "HSK 1").
+String levelLabel(String level) => switch (level) {
+  'beginner' => 'Mới bắt đầu',
+  'HSK1' => 'HSK 1',
+  'HSK2' => 'HSK 2',
+  _ => level,
+};

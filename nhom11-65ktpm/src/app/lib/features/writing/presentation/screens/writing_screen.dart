@@ -670,6 +670,35 @@ class _WritingScreenState extends ConsumerState<WritingScreen>
                                 onHint: () => _showNextStrokeHint(strokes),
                               );
 
+                        // Điện thoại xoay ngang: bảng viết bên trái, điều khiển bên phải.
+                        if (compact && viewport.maxWidth > viewport.maxHeight * 1.4) {
+                          return Row(
+                            children: [
+                              buildCanvas(
+                                math.min(viewport.maxHeight, viewport.maxWidth * 0.45),
+                              ),
+                              const SizedBox(width: 16),
+                              Expanded(
+                                child: Center(
+                                  child: SingleChildScrollView(
+                                    child: Column(
+                                      children: [
+                                        header,
+                                        const SizedBox(height: 8),
+                                        strip,
+                                        const SizedBox(height: 8),
+                                        modeRow,
+                                        const SizedBox(height: 12),
+                                        controls,
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          );
+                        }
+
                         if (compact) {
                           return SingleChildScrollView(
                             child: Column(
@@ -707,7 +736,7 @@ class _WritingScreenState extends ConsumerState<WritingScreen>
                                   builder: (context, box) {
                                     final side = math
                                         .min(box.maxWidth, box.maxHeight)
-                                        .clamp(160.0, 440.0);
+                                        .clamp(160.0, 600.0);
                                     return buildCanvas(side);
                                   },
                                 ),

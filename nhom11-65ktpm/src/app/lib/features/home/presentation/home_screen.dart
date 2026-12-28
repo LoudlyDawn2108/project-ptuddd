@@ -232,14 +232,17 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               const SizedBox(height: 12),
               EntranceAnimation(index: 6, child: _FeaturedAiCard(onTap: _openAiChat)),
               const SizedBox(height: 12),
-              GridView.count(
-                crossAxisCount: 2,
+              // 2 cột trên điện thoại, nhiều cột hơn trên máy tính bảng / màn ngang.
+              GridView(
+                gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
+                  maxCrossAxisExtent: 250,
+                  mainAxisExtent: MediaQuery.textScalerOf(context).scale(48) + 124,
+                  crossAxisSpacing: 12,
+                  mainAxisSpacing: 12,
+                ),
                 shrinkWrap: true,
                 padding: EdgeInsets.zero,
                 physics: const NeverScrollableScrollPhysics(),
-                crossAxisSpacing: 12,
-                mainAxisSpacing: 12,
-                childAspectRatio: 1.02,
                 children: [
                   for (var i = 0; i < _features.length; i++)
                     EntranceAnimation(

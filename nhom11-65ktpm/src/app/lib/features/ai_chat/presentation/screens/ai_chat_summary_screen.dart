@@ -459,7 +459,7 @@ class _TopErrorTile extends StatelessWidget {
                 ),
                 const Icon(Icons.arrow_forward, size: 16),
                 Text(
-                  error['correction'] as String? ?? '',
+                  (error['correction'] as String? ?? '').isEmpty ? 'bỏ đi' : error['correction'] as String,
                   style: hanzi.copyWith(color: AppColors.jadeGreen, fontWeight: FontWeight.w600),
                 ),
               ],

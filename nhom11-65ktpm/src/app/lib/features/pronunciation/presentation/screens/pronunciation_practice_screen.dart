@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/contracts/models/pronunciation.dart';
@@ -34,6 +35,24 @@ class _PronunciationPracticeScreenState extends ConsumerState<PronunciationPract
   int _errorSnackToken = 0;
   final _resultKey = GlobalKey();
 
+  ColorScheme get _scheme => Theme.of(context).colorScheme;
+
+  /// Đưa mép trên thẻ kết quả về ngay dưới thanh tiêu đề. `Scrollable.ensureVisible` với
+  /// `alignment` cuộn quá đầu thẻ khi thẻ cao hơn màn hình, làm khuất điểm tổng.
+  void _scrollToResult() {
+    final card = _resultKey.currentContext;
+    final box = card?.findRenderObject();
+    if (card == null || box == null || !mounted) return;
+    final position = Scrollable.of(card).position;
+    final top = RenderAbstractViewport.of(box).getOffsetToReveal(box, 0).offset;
+    final target = top - MediaQuery.paddingOf(card).top - 12;
+    position.animateTo(
+      target.clamp(position.minScrollExtent, position.maxScrollExtent),
+      duration: const Duration(milliseconds: 350),
+      curve: Curves.easeOutCubic,
+    );
+  }
+
   @override
   void initState() {
     super.initState();
@@ -55,10 +74,11 @@ class _PronunciationPracticeScreenState extends ConsumerState<PronunciationPract
       isScrollControlled: true,
       builder: (context) {
         final errorSyllables = res.syllables.where((s) => s.status != SyllableStatus.ok).toList();
+        final scheme = Theme.of(context).colorScheme;
         return Container(
-          decoration: const BoxDecoration(
-            color: Color(0xFF1E232A),
-            borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+          decoration: BoxDecoration(
+            color: scheme.surface,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
           ),
           padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
           child: Column(
@@ -70,7 +90,7 @@ class _PronunciationPracticeScreenState extends ConsumerState<PronunciationPract
                   width: 44,
                   height: 4,
                   decoration: BoxDecoration(
-                    color: Colors.white24,
+                    color: scheme.outlineVariant,
                     borderRadius: BorderRadius.circular(2),
                   ),
                 ),
@@ -82,14 +102,14 @@ class _PronunciationPracticeScreenState extends ConsumerState<PronunciationPract
                   SizedBox(width: 10),
                   Text(
                     'Bài Tập Bổ Trợ Phát Âm',
-                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.white),
+                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
                   ),
                 ],
               ),
               const SizedBox(height: 8),
-              const Text(
+              Text(
                 'Luyện tập các cặp âm tương phản để khắc phục lỗi ngữ âm thường gặp của người Việt:',
-                style: TextStyle(color: AppColors.cloud, fontSize: 13),
+                style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 13),
               ),
               const SizedBox(height: 16),
               if (errorSyllables.isEmpty)
@@ -110,9 +130,9 @@ class _PronunciationPracticeScreenState extends ConsumerState<PronunciationPract
                     margin: const EdgeInsets.only(bottom: 10),
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.05),
+                      color: scheme.onSurface.withValues(alpha: 0.05),
                       borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: Colors.white12),
+                      border: Border.all(color: scheme.outlineVariant),
                     ),
                     child: Row(
                       children: [
@@ -133,7 +153,7 @@ class _PronunciationPracticeScreenState extends ConsumerState<PronunciationPract
                             children: [
                               Text(
                                 'Luyện âm: ${s.expected.initial.isNotEmpty ? s.expected.initial : s.expected.finalPart} (Thanh ${s.expected.tone})',
-                                style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: Colors.white),
+                                style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
                               ),
                               Text(
                                 s.expected.tone == 3
@@ -141,7 +161,7 @@ class _PronunciationPracticeScreenState extends ConsumerState<PronunciationPract
                                     : s.expected.initial == 'zh' || s.expected.initial == 'z'
                                         ? 'Cặp đối chiếu: 这 (zhè) ↔ 早 (zǎo)'
                                         : 'Lặp lại 3 lần to và rõ ràng âm tiết "${s.hanzi}".',
-                                style: const TextStyle(color: AppColors.cloud, fontSize: 12),
+                                style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 12),
                               ),
                             ],
                           ),
@@ -180,10 +200,7 @@ class _PronunciationPracticeScreenState extends ConsumerState<PronunciationPract
       // Thẻ kết quả nằm dưới nút micro: cuộn tới để người học thấy điểm ngay.
       if (next.result != null && prev?.result == null) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
-          final card = _resultKey.currentContext;
-          if (card != null) {
-            Scrollable.ensureVisible(card, duration: const Duration(milliseconds: 350), alignment: 0.1);
-          }
+          _scrollToResult();
         });
       }
       if (next.permissionDenied && next.errorMessage != null && prev?.permissionDenied != true) {
@@ -235,17 +252,17 @@ class _PronunciationPracticeScreenState extends ConsumerState<PronunciationPract
     });
 
     if (state.isInitializing) {
-      return const GlassScaffold(
-        appBar: GlassAppBar(
+      return GlassScaffold(
+        appBar: const GlassAppBar(
           title: Text('Luyện Phát Âm'),
         ),
         body: Center(
           child: GlassCard(
-            padding: EdgeInsets.symmetric(horizontal: 32, vertical: 28),
+            padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 28),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                SizedBox(
+                const SizedBox(
                   width: 42,
                   height: 42,
                   child: CircularProgressIndicator(
@@ -253,21 +270,20 @@ class _PronunciationPracticeScreenState extends ConsumerState<PronunciationPract
                     valueColor: AlwaysStoppedAnimation<Color>(AppColors.primary),
                   ),
                 ),
-                SizedBox(height: 20),
-                Text(
+                const SizedBox(height: 20),
+                const Text(
                   'Đang chuẩn bị âm thanh & micro...',
                   style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w600,
-                    color: Colors.white,
                   ),
                 ),
-                SizedBox(height: 8),
+                const SizedBox(height: 8),
                 Text(
                   'Sẵn sàng phát âm và nhận diện không gián đoạn',
                   style: TextStyle(
                     fontSize: 13,
-                    color: AppColors.cloud,
+                    color: _scheme.onSurfaceVariant,
                   ),
                 ),
               ],
@@ -332,7 +348,7 @@ class _PronunciationPracticeScreenState extends ConsumerState<PronunciationPract
                         serverHasOnline
                             ? 'Chế độ Offline: Kiểm tra đúng/sai chữ Hán. Chuyển sang Online (Azure) để chấm chi tiết thanh điệu & âm phổ.'
                             : 'Đang chấm trên máy: kiểm tra đúng/sai theo chữ Hán nghe được. Máy chủ chưa bật chấm online.',
-                        style: const TextStyle(fontSize: 12, color: AppColors.cloud),
+                        style: TextStyle(fontSize: 12, color: _scheme.onSurfaceVariant),
                       ),
                     ),
                   ],
@@ -390,9 +406,9 @@ class _PronunciationPracticeScreenState extends ConsumerState<PronunciationPract
                   const SizedBox(height: 4),
                   Text(
                     curWord.meaning,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 14,
-                      color: AppColors.cloud,
+                      color: _scheme.onSurfaceVariant,
                     ),
                   ),
                   const SizedBox(height: 20),
@@ -519,7 +535,7 @@ class _PronunciationPracticeScreenState extends ConsumerState<PronunciationPract
             const SizedBox(height: 8),
             Text(
               state.isRecording ? 'Đang lắng nghe... Chạm nút để gửi hoặc dừng nói 2.5s' : 'Chạm vào micro để bắt đầu nói',
-              style: const TextStyle(color: AppColors.cloud, fontSize: 13),
+              style: TextStyle(color: _scheme.onSurfaceVariant, fontSize: 13),
             ),
 
             if (kDebugMode && !state.isRecording && !state.isAssessing) ...[
@@ -603,7 +619,7 @@ class _PronunciationPracticeScreenState extends ConsumerState<PronunciationPract
                     const Text('Kết Quả Đánh Giá Chi Tiết', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
                     Text(
                       'Nguồn: ${res.source == ScoringSource.online ? "Azure Speech (Online)" : "Engine Offline (Kiểm tra đúng/sai chữ)"}',
-                      style: const TextStyle(color: AppColors.cloud, fontSize: 12),
+                      style: TextStyle(color: _scheme.onSurfaceVariant, fontSize: 12),
                     ),
                   ],
                 ),
@@ -662,7 +678,7 @@ class _PronunciationPracticeScreenState extends ConsumerState<PronunciationPract
                     Expanded(
                       child: Text(
                         'Âm nhận diện được: "${res.recognizedText}"',
-                        style: const TextStyle(fontSize: 13, color: AppColors.slate, fontWeight: FontWeight.w500),
+                        style: TextStyle(fontSize: 13, color: _scheme.onSurface, fontWeight: FontWeight.w500),
                       ),
                     ),
                   ],
@@ -761,7 +777,7 @@ class _PronunciationPracticeScreenState extends ConsumerState<PronunciationPract
                 const SizedBox(height: 4),
                 Text(
                   advice,
-                  style: const TextStyle(fontSize: 13, height: 1.4, color: AppColors.slate),
+                  style: TextStyle(fontSize: 13, height: 1.4, color: _scheme.onSurface),
                 ),
               ],
             ),
@@ -787,7 +803,8 @@ class _PronunciationPracticeScreenState extends ConsumerState<PronunciationPract
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(label, style: const TextStyle(fontSize: 13, color: AppColors.slate)),
+              Expanded(child: Text(label, style: TextStyle(fontSize: 13, color: _scheme.onSurface))),
+              const SizedBox(width: 8),
               Text(
                 '${score.toInt()} đ ($desc)',
                 style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: barColor),
@@ -871,19 +888,25 @@ class _PronunciationPracticeScreenState extends ConsumerState<PronunciationPract
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Row(
-                children: [
-                  Text(
-                    s.hanzi,
-                    style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
-                  ),
-                  const SizedBox(width: 10),
-                  Text(
-                    '${s.expected.initial}${s.expected.finalPart}${s.expected.tone}',
-                    style: const TextStyle(fontSize: 16, color: AppColors.cloud, fontWeight: FontWeight.w600),
-                  ),
-                ],
+              Expanded(
+                child: Row(
+                  children: [
+                    Text(
+                      s.hanzi,
+                      style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
+                    ),
+                    const SizedBox(width: 10),
+                    Flexible(
+                      child: Text(
+                        '${s.expected.initial}${s.expected.finalPart}${s.expected.tone}',
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontSize: 16, color: _scheme.onSurfaceVariant, fontWeight: FontWeight.w600),
+                      ),
+                    ),
+                  ],
+                ),
               ),
+              const SizedBox(width: 8),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
                 decoration: ShapeDecoration(
@@ -899,10 +922,10 @@ class _PronunciationPracticeScreenState extends ConsumerState<PronunciationPract
           ),
           const SizedBox(height: 10),
           Table(
-            border: TableBorder.all(color: Colors.white.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(8)),
+            border: TableBorder.all(color: _scheme.outlineVariant.withValues(alpha: 0.6), borderRadius: BorderRadius.circular(8)),
             children: [
               TableRow(
-                decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.04)),
+                decoration: BoxDecoration(color: _scheme.onSurface.withValues(alpha: 0.04)),
                 children: const [
                   Padding(padding: EdgeInsets.all(6), child: Text('Thành phần', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11))),
                   Padding(padding: EdgeInsets.all(6), child: Text('Mẫu chuẩn', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11))),
@@ -963,7 +986,7 @@ class _PronunciationPracticeScreenState extends ConsumerState<PronunciationPract
               Expanded(
                 child: Text(
                   tip,
-                  style: const TextStyle(fontSize: 12, color: AppColors.cloud, fontStyle: FontStyle.italic),
+                  style: TextStyle(fontSize: 12, color: _scheme.onSurfaceVariant, fontStyle: FontStyle.italic),
                 ),
               ),
             ],

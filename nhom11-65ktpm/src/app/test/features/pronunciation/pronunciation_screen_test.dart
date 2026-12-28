@@ -206,7 +206,7 @@ void main() {
     progress = _FakeProgressService();
   });
 
-  Widget buildTestApp({Widget? child}) {
+  Widget buildTestApp({Widget? child, ThemeData? theme}) {
     return ProviderScope(
       overrides: [
         lessonRepositoryProvider.overrideWithValue(AssetLessonRepository()),
@@ -218,7 +218,7 @@ void main() {
         progressServiceProvider.overrideWithValue(progress),
       ],
       child: MaterialApp(
-        theme: AppTheme.lightTheme,
+        theme: theme ?? AppTheme.lightTheme,
         home: child ?? const PronunciationPracticeScreen(
           targetHanzi: '你好',
           targetPinyin: 'nǐ hǎo',
@@ -469,5 +469,42 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('再见'), findsOneWidget);
+  });
+
+  testWidgets('giao diện tối: chữ kết quả sáng màu, thẻ điểm hiện ngay dưới thanh tiêu đề', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(360, 640));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    scorer.presetResult = const PronunciationResult(
+      overall: 65,
+      accuracy: 60,
+      fluency: 70,
+      completeness: 100,
+      tone: 60,
+      source: ScoringSource.offline,
+      recognizedText: 'ni hao',
+      syllables: [
+        SyllableScore(
+          hanzi: '你',
+          expected: SyllableParts(initial: 'n', finalPart: 'i', tone: 3),
+          actual: SyllableParts(initial: 'n', finalPart: 'i', tone: 2),
+          score: 60,
+          status: SyllableStatus.warn,
+          errors: [PronunciationError.tone],
+        ),
+      ],
+    );
+    await tester.pumpWidget(buildTestApp(theme: AppTheme.darkTheme));
+    await tester.pumpAndSettle();
+    final chip = find.text('nǐ hǎo (Chuẩn 100đ)');
+    await tester.ensureVisible(chip);
+    await tester.tap(chip);
+    await tester.pumpAndSettle();
+
+    for (final label in ['1. Độ chính xác âm tiết (Accuracy)', '4. Độ trọn vẹn từ (Completeness)']) {
+      final color = tester.widget<Text>(find.text(label)).style!.color!;
+      expect(color.computeLuminance(), greaterThan(0.5), reason: label);
+    }
+    // Thẻ cao hơn màn hình: tiêu đề và điểm tổng không được trôi lên dưới thanh tiêu đề.
+    expect(tester.getTopLeft(find.text('Kết Quả Đánh Giá Chi Tiết')).dy, inInclusiveRange(kToolbarHeight, 160));
   });
 }

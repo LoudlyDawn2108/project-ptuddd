@@ -103,6 +103,7 @@ class GrammarAnalysisView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final components = [for (final c in feedback.components) if (!c.isPunctuation) c];
     final theme = Theme.of(context);
     var i = 0;
     Widget enter(Widget child) => EntranceAnimation(index: i++, child: child);
@@ -117,10 +118,10 @@ class GrammarAnalysisView extends StatelessWidget {
         const SizedBox(height: 20),
         _SectionTitle('So sánh câu', icon: Icons.compare_arrows),
         enter(_SentenceComparison(feedback: feedback)),
-        if (feedback.components.isNotEmpty) ...[
+        if (components.isNotEmpty) ...[
           const SizedBox(height: 20),
           _SectionTitle('Thành phần câu', icon: Icons.account_tree_outlined),
-          enter(_ComponentBreakdown(components: feedback.components)),
+          enter(_ComponentBreakdown(components: components)),
         ],
         const SizedBox(height: 20),
         _SectionTitle(
@@ -457,7 +458,7 @@ class _ErrorCard extends StatelessWidget {
                   ),
                 ),
                 Icon(Icons.arrow_forward, size: 18, color: Theme.of(context).colorScheme.onSurfaceVariant),
-                Text(error.correction, style: hanzi.copyWith(color: AppColors.jadeGreen, fontWeight: FontWeight.w600)),
+                Text(error.correction.isEmpty ? 'bỏ đi' : error.correction, style: hanzi.copyWith(color: AppColors.jadeGreen, fontWeight: FontWeight.w600)),
               ],
             ),
             const SizedBox(height: 6),

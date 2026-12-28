@@ -40,6 +40,9 @@ class SentenceComponent {
         role: json['role'] as String? ?? 'other',
         labelVi: json['label_vi'] as String? ?? '',
       );
+
+  /// Mô hình đôi khi trả cả dấu câu ("，", "。") như một thành phần câu.
+  bool get isPunctuation => RegExp(r'^[\p{P}\p{S}\s]*$', unicode: true).hasMatch(text);
 }
 
 class GrammarErrorItem {

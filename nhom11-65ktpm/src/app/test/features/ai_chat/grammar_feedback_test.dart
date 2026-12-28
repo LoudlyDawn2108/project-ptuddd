@@ -65,6 +65,25 @@ void main() {
       expect(find.text('Vị ngữ'), findsNWidgets(2));
     });
 
+    testWidgets('ẩn dấu câu khỏi thành phần câu, lỗi thừa từ ghi "bỏ đi"', (tester) async {
+      // Câu thật từ QA: "你好我是很好" → AI trả "，" với nhãn Trợ từ và correction rỗng cho 是.
+      final json = grammarJson(correct: false)
+        ..['components'] = [
+          {'text': '我', 'pinyin': 'wǒ', 'role': 'subject', 'label_vi': 'Chủ ngữ'},
+          {'text': '，', 'pinyin': '', 'role': 'particle', 'label_vi': 'Trợ từ'},
+        ]
+        ..['errors'] = [
+          {'span': '是', 'correction': '', 'error_type': 'word_choice', 'explanation_vi': 'Không cần 是.'},
+        ];
+      await tester.pumpWidget(
+          MaterialApp(home: Scaffold(body: GrammarAnalysisView(feedback: GrammarFeedback.fromJson(json)))));
+      await tester.pumpAndSettle();
+      expect(find.text('Chủ ngữ'), findsOneWidget);
+      expect(find.text('Trợ từ'), findsNothing);
+      await tester.scrollUntilVisible(find.text('bỏ đi'), 200);
+      expect(find.text('bỏ đi'), findsOneWidget);
+    });
+
     testWidgets('correct sentence shows no errors', (tester) async {
       final feedback = GrammarFeedback.fromJson(grammarJson(correct: true));
       await tester.pumpWidget(MaterialApp(home: Scaffold(body: GrammarAnalysisView(feedback: feedback))));

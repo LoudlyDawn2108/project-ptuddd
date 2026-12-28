@@ -280,8 +280,8 @@ class _MyRankCard extends StatelessWidget {
                 const SizedBox(height: 2),
                 Text(
                   period == LeaderboardPeriod.week
-                      ? 'Thứ hạng tuần này · ${user!.level}'
-                      : 'Thứ hạng toàn thời gian · ${user!.level}',
+                      ? 'Thứ hạng tuần này · ${levelLabel(user!.level)}'
+                      : 'Thứ hạng toàn thời gian · ${levelLabel(user!.level)}',
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: scheme.onSurfaceVariant,
                   ),
@@ -402,7 +402,7 @@ class _TopPodiumTile extends StatelessWidget {
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  'Hạng #${entry.rank} · ${entry.level}',
+                  'Hạng #${entry.rank} · ${levelLabel(entry.level)}',
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: scheme.onSurfaceVariant,
                   ),
@@ -481,7 +481,7 @@ class _LeaderboardListCard extends StatelessWidget {
                               ),
                             ),
                             Text(
-                              entries[i].level,
+                              levelLabel(entries[i].level),
                               style: theme.textTheme.bodySmall?.copyWith(
                                 color: scheme.onSurfaceVariant,
                               ),

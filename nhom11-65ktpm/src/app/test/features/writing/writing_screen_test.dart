@@ -662,5 +662,26 @@ void main() {
         '口',
       );
     });
+
+    testWidgets('màn thấp: nét sổ dọc là nét viết, không phải cuộn trang', (tester) async {
+      final repo = FakeHanziRepository();
+      final kou = (await repo.strokes('口'))!;
+      for (final size in const [Size(360, 480), Size(800, 380)]) {
+        await tester.binding.setSurfaceSize(size);
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+        await tester.pumpWidget(const SizedBox());
+        await tester.pumpWidget(buildTestApp(initialHanzi: '口', hanziRepo: repo));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('writing-mode-trace')));
+        await tester.pumpAndSettle();
+        final canvas = find.byKey(const Key('writing-canvas-gesture'));
+        await tester.ensureVisible(canvas);
+        await tester.pumpAndSettle();
+        await _drawMedianStroke(tester, canvas, kou.medians[0]);
+        await tester.pumpAndSettle();
+        expect(find.text('1 / 3 nét'), findsOneWidget, reason: '$size');
+        expect(tester.takeException(), isNull, reason: '$size');
+      }
+    });
   });
 }

@@ -241,6 +241,64 @@ void main() {
       },
     );
 
+    group('sau khi server sống lại', () {
+      late int Function(String id) statusFor;
+      late List<String> delivered;
+      late ApiClient flakyApi;
+
+      OutboxItem item(String id) =>
+          OutboxItem(id: id, kind: 'srs_card', payload: {'id': id}, createdAt: DateTime.utc(2026, 1, 1));
+
+      setUp(() async {
+        await storage.saveToken('t');
+        delivered = [];
+        flakyApi = ApiClient(
+          baseUrl: 'http://x/api',
+          storage: storage,
+          client: MockClient((request) async {
+            final ids = [for (final i in (jsonDecode(request.body) as Map)['items'] as List) (i as Map)['id'] as String];
+            final status = ids.map(statusFor).firstWhere((s) => s != 200, orElse: () => 200);
+            if (status == 200) delivered.addAll(ids);
+            return http.Response('{}', status);
+          }),
+        );
+      });
+
+      test('gửi được một mục thì các mục đang chờ thử lại đi ngay', () async {
+        final outbox = SQLiteOutbox(databaseHelper, flakyApi, backoffCalculator: (_) => const Duration(minutes: 5));
+        addTearDown(outbox.dispose);
+        statusFor = (_) => 503;
+        await outbox.enqueue(item('a'));
+        await outbox.flush();
+        expect(outbox.nextRetryAtFor('a'), isNotNull);
+
+        statusFor = (_) => 200;
+        await outbox.enqueue(item('b'));
+        await outbox.flush();
+        expect(delivered, containsAll(['a', 'b']));
+        expect(await outbox.pendingCount(), 0);
+      });
+
+      test('hẹn thử lại của mục sau không làm mất hẹn của mục trước', () async {
+        final delays = [const Duration(milliseconds: 2200), const Duration(seconds: 1)];
+        final outbox = SQLiteOutbox(databaseHelper, flakyApi, backoffCalculator: (_) => delays.removeAt(0));
+        addTearDown(outbox.dispose);
+        statusFor = (_) => 422; // server từ chối: phải chờ đúng giờ của từng mục
+        await outbox.enqueue(item('a'));
+        await outbox.flush();
+        await outbox.enqueue(item('b'));
+        await outbox.flush();
+        expect(delays, isEmpty);
+
+        statusFor = (_) => 200;
+        await Future<void>.delayed(const Duration(milliseconds: 1500));
+        expect(delivered, ['b']);
+        await Future<void>.delayed(const Duration(milliseconds: 1500));
+        expect(delivered, ['b', 'a']);
+        expect(await outbox.pendingCount(), 0);
+      });
+    });
+
     test('defaultBackoff tăng theo cấp số nhân 2s, 4s, 8s... tối đa 5 phút', () {
       expect(SQLiteOutbox.defaultBackoff(1), const Duration(seconds: 2));
       expect(SQLiteOutbox.defaultBackoff(2), const Duration(seconds: 4));

@@ -237,7 +237,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                         spacing: 8,
                         runSpacing: 6,
                         children: [
-                          _InfoPill(label: user.level, color: AppColors.sky),
+                          _InfoPill(label: levelLabel(user.level), color: AppColors.sky),
                           _InfoPill(label: '${user.xpTotal} XP', color: AppColors.clay),
                         ],
                       ),
