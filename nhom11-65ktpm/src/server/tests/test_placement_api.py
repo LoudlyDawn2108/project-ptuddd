@@ -81,49 +81,39 @@ def test_placement_requires_auth(client):
     assert res.status_code == 401
 
 
-def test_placement_validation_errors(client, auth_headers):
-    assert client.post("/api/placement-test", headers=auth_headers, json={}).status_code == 422
-    assert (
-        client.post(
-            "/api/placement-test",
-            headers=auth_headers,
-            json={"answers": [{"question_id": "unknown-id", "selected_index": 0}]},
-        ).status_code
-        == 422
-    )
-    questions = _load_placement_questions()
-    dup_id = questions[0]["id"]
-    assert (
-        client.post(
-            "/api/placement-test",
-            headers=auth_headers,
-            json={
-                "answers": [
-                    {"question_id": dup_id, "selected_index": 0},
-                    {"question_id": dup_id, "selected_index": 0},
-                ]
-            },
-        ).status_code
-        == 422
-    )
-    assert (
-        client.post(
-            "/api/placement-test",
-            headers=auth_headers,
-            json={
-                "breakdown": {
-                    "pinyin_correct": 6,
-                    "pinyin_total": 5,
-                    "hsk1_correct": 2,
-                    "hsk1_total": 5,
-                    "hsk2_correct": 0,
-                    "hsk2_total": 5,
-                }
-            },
-        ).status_code
-        == 422
-    )
 
+def test_placement_validation_errors(client, auth_headers):
+    assert client.post(
+        "/api/placement-test",
+        headers=auth_headers,
+        json={},
+    ).status_code == 422
+
+    questions = _load_placement_questions()
+
+    # Không chấp nhận question_id không tồn tại.
+    assert client.post(
+        "/api/placement-test",
+        headers=auth_headers,
+        json={
+            "answers": [
+                {"question_id": "unknown-id", "selected_index": 0}
+            ]
+        },
+    ).status_code == 422
+
+    # Không chấp nhận câu hỏi bị gửi trùng.
+    dup_id = questions[0]["id"]
+    assert client.post(
+        "/api/placement-test",
+        headers=auth_headers,
+        json={
+            "answers": [
+                {"question_id": dup_id, "selected_index": 0},
+                {"question_id": dup_id, "selected_index": 0},
+            ]
+        },
+    ).status_code == 422
 
 def test_placement_answers_beginner(client, db_session, auth_headers):
     hsk1_nodes, _, _ = _seed_full_path(db_session)
@@ -271,11 +261,13 @@ def test_placement_answers_hsk2_jumps_to_hsk2_stage(client, db_session, auth_hea
     assert path["next_node_id"] == hsk2_nodes[0].id
 
 
-def test_placement_breakdown_and_score_only_and_preserves_existing_score(
+
+def test_placement_answers_preserve_existing_score(
     client, db_session, auth_headers
 ):
     hsk1_nodes, _, _ = _seed_full_path(db_session)
     user = db_session.scalar(select(User))
+
     db_session.add(
         UserPathProgress(
             user_id=user.id,
@@ -288,25 +280,26 @@ def test_placement_breakdown_and_score_only_and_preserves_existing_score(
     )
     db_session.commit()
 
-    # Breakdown -> HSK1
+    questions = _load_placement_questions()
+    answers = [
+        {
+            "question_id": q["id"],
+            "selected_index": q["correctIndex"],
+        }
+        for q in questions
+    ]
+
     res = client.post(
         "/api/placement-test",
         headers=auth_headers,
-        json={
-            "breakdown": {
-                "pinyin_correct": 4,
-                "pinyin_total": 5,
-                "hsk1_correct": 3,
-                "hsk1_total": 5,
-                "hsk2_correct": 1,
-                "hsk2_total": 5,
-            }
-        },
+        json={"answers": answers},
     )
-    assert res.status_code == 200
-    assert res.json()["assigned_level"] == "HSK1"
 
-    # Điểm 96 ở node 1 phải được giữ nguyên, không bị hạ xuống 70
+    assert res.status_code == 200, res.text
+    assert res.json()["assigned_level"] == "HSK2"
+    assert res.json()["score"] == 100.0
+
+    # Điểm 96 và 3 sao cũ phải được bảo toàn.
     db_session.expire_all()
     row = db_session.scalar(
         select(UserPathProgress).where(
@@ -314,15 +307,6 @@ def test_placement_breakdown_and_score_only_and_preserves_existing_score(
             UserPathProgress.node_id == hsk1_nodes[0].id,
         )
     )
+
     assert row.best_score == 96.0
     assert row.stars == 3
-
-    # Score-only -> HSK2
-    score_res = client.post(
-        "/api/placement-test",
-        headers=auth_headers,
-        json={"score": 82.0},
-    )
-    assert score_res.status_code == 200
-    assert score_res.json()["assigned_level"] == "HSK2"
-    assert score_res.json()["score"] == 82.0

@@ -11,6 +11,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:http/testing.dart';
+import 'package:chailish/features/placement/data/placement_repository.dart';
 
 class _FakeTtsService implements TtsService {
   final List<({String text, bool slow})> calls = [];
@@ -30,6 +31,28 @@ class _FakeTtsService implements TtsService {
   }
 }
 
+class _FakePlacementRepository extends PlacementRepository {
+  _FakePlacementRepository(super.api, super.storage);
+
+  @override
+  Future<PlacementSubmitResponse?> submitResult({
+    required Map<String, int> answers,
+    required int durationSec,
+    required String eventId,
+  }) async {
+    return const PlacementSubmitResponse(
+      assignedLevel: 'HSK2',
+      score: 100,
+      unlockedCount: 1,
+      placementDone: true,
+    );
+  }
+
+  @override
+  Future<List<QuizQuestion>> loadQuestions() async {
+    return [];
+  }
+}
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -101,6 +124,15 @@ void main() {
     return ProviderScope(
       overrides: [
         placementQuestionsProvider.overrideWith((_) async => sampleQuestions),
+        placementRepositoryProvider.overrideWithValue(
+  _FakePlacementRepository(
+    ApiClient(
+      baseUrl: 'http://x/api',
+      storage: SecureStorageService(const FlutterSecureStorage()),
+    ),
+    SecureStorageService(const FlutterSecureStorage()),
+  ),
+),
         ttsServiceProvider.overrideWithValue(fakeTts),
         progressServiceProvider.overrideWithValue(progressService),
         secureStorageProvider.overrideWithValue(
