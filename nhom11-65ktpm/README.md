@@ -31,7 +31,7 @@ Mỗi dòng là một yêu cầu của học phần, kèm mục tương ứng tr
 | Chức năng cốt lõi, đoạn mã tiêu biểu | 3.1 | [`ai_chat_controller.dart`](src/app/lib/features/ai_chat/application/ai_chat_controller.dart), [`offline_pronunciation_engine.dart`](src/app/lib/features/pronunciation/engine/offline_pronunciation_engine.dart), [`stroke_matcher.dart`](src/app/lib/features/writing/domain/stroke_matcher.dart) |
 | Ảnh giao diện theo từng Usecase | 3.2 | [`report/images/`](report/images), [video demo](docs/video/ChaiLish-demo.mp4) |
 | Tính đáp ứng trên các cỡ màn hình | 3.3 | [`writing_screen.dart`](src/app/lib/features/writing/presentation/screens/writing_screen.dart) |
-| Kết quả, hạn chế, hướng phát triển | Kết luận | mục 8 bên dưới |
+| Kết quả, hạn chế, hướng phát triển | Kết luận | [report/baocao.md](report/baocao.md#kết-luận-và-hướng-phát-triển) |
 | Tiến độ so với đề cương, vị trí mã nguồn từng chức năng | Phụ lục (Bảng 14 đến 17) | [danhsachnhom.md](danhsachnhom.md) |
 
 ---
@@ -331,20 +331,7 @@ pytest -v
 
 ---
 
-## ⚠️ 8. Phần Chưa Hoàn Thành So Với Đề Cương
-
-- Server mới chạy nội bộ bằng Docker Compose, chưa triển khai lên Internet.
-- Chấm phát âm online đã viết phần gọi Azure nhưng chưa có khóa dịch vụ, nên hiện chấm bằng engine trên máy; chưa có số liệu so sánh hai cách chấm.
-- Mã OTP quên mật khẩu chưa gửi qua email.
-- Workflow GitHub Actions đã viết ([.github/workflows/ci.yml](.github/workflows/ci.yml)) nhưng chưa bật, vì GitHub chỉ đọc `.github/` ở gốc kho; nhóm chạy cùng các bước bằng `scripts/ci.sh`.
-- Chưa kiểm thử với nhóm 15 người dùng.
-- Máy tính bảng đã tăng số cột và cỡ khung viết, chưa có bố cục hai khung.
-
-Phân tích đầy đủ ở phần Kết luận và Bảng 16 của [báo cáo](docs/baocao_doan.pdf).
-
----
-
-## 🌿 9. Quy Định Phối Hợp Làm Việc Trên Git (Git Workflow)
+## 🌿 8. Quy Định Phối Hợp Làm Việc Trên Git (Git Workflow)
 
 1. **Kho Fork quản lý công việc:** [https://github.com/LoudlyDawn2108/project-ptuddd](https://github.com/LoudlyDawn2108/project-ptuddd)
 2. **Nhánh gốc nội bộ:** Toàn bộ công việc bắt đầu từ nhánh `nhom/nhom11-65ktpm` và mở Pull Request về nhánh này.
