@@ -9,7 +9,9 @@
 > **Giảng viên hướng dẫn:** Thầy Đỗ Oanh Cường  
 > **Nhóm thực hiện:** Nhóm 11  
 > **Kho lưu trữ nội bộ:** [LoudlyDawn2108/project-ptuddd](https://github.com/LoudlyDawn2108/project-ptuddd)  
-> **Nhánh phát triển chính:** `nhom/nhom11-65ktpm`
+> **Nhánh phát triển chính:** `nhom/nhom11-65ktpm`  
+> **Báo cáo cuối kỳ:** [PDF](docs/baocao_doan.pdf) · [Word](docs/baocao_doan.docx)  
+> **Video demo (8 phút 48 giây, có phụ đề):** [docs/video/ChaiLish-demo.mp4](docs/video/ChaiLish-demo.mp4)
 
 ---
 

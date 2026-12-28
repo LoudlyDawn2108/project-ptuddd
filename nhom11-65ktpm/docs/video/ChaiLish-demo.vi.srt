@@ -1,0 +1,263 @@
+1
+00:00:00,300 --> 00:00:07,799
+ChaiLish – Ứng dụng học tiếng Trung cho người Việt. Nhóm 11, lớp 65KTPM.
+
+2
+00:00:08,199 --> 00:00:15,800
+Nội dung demo gồm 12 phần, quay trực tiếp trên điện thoại Android.
+
+3
+00:00:16,608 --> 00:00:20,341
+Mở ứng dụng lần đầu. Chưa có tài khoản vẫn xem được bài học.
+
+4
+00:00:20,391 --> 00:00:24,384
+Màn đăng nhập, có mục quên mật khẩu bằng mã OTP.
+
+5
+00:00:24,434 --> 00:00:35,700
+Đăng ký tài khoản mới bằng email và mật khẩu.
+
+6
+00:00:35,750 --> 00:00:40,213
+Đăng ký xong, ứng dụng tự đăng nhập và về Trang chủ.
+
+7
+00:00:40,263 --> 00:00:42,648
+Trang chủ: lời chào, chuỗi ngày học, điểm XP và mục tiêu phút học.
+
+8
+00:00:42,698 --> 00:00:48,039
+Kế hoạch hôm nay: bài tiếp theo, thẻ cần ôn, chữ cần viết lại.
+
+9
+00:00:48,089 --> 00:00:53,761
+Bên dưới là các tính năng: AI, bài học, lộ trình, phát âm, viết, flashcard.
+
+10
+00:00:54,408 --> 00:00:58,236
+Người mới làm bài kiểm tra 15 câu để biết nên bắt đầu từ đâu.
+
+11
+00:00:58,286 --> 00:01:04,854
+Câu nghe: bấm Nghe mẫu rồi chọn âm tiết đúng thanh điệu.
+
+12
+00:01:04,904 --> 00:01:12,584
+Trả lời xong có giải thích ngay.
+
+13
+00:01:12,634 --> 00:01:29,075
+Các câu còn lại: nghe, chọn pinyin, đọc hiểu, điền chỗ trống (tua nhanh).
+
+14
+00:01:29,125 --> 00:01:32,901
+Kết quả chia theo ba cấp và gợi ý điểm bắt đầu trên lộ trình.
+
+15
+00:01:36,236 --> 00:01:40,629
+Bản đồ lộ trình: 30 bài chia hai chặng HSK 1 và HSK 2.
+
+16
+00:01:40,679 --> 00:01:48,047
+Bài kế tiếp chỉ mở khi bài trước đạt từ 70 điểm.
+
+17
+00:01:48,097 --> 00:01:58,551
+Danh sách bài học: từ vựng, ngữ pháp và hội thoại theo chủ đề.
+
+18
+00:01:58,601 --> 00:02:03,725
+Mỗi từ có chữ Hán, pinyin, nghĩa và âm Hán Việt.
+
+19
+00:02:03,775 --> 00:02:10,838
+Chi tiết từ: nghe mẫu, câu ví dụ, luyện viết và luyện nói.
+
+20
+00:02:10,888 --> 00:02:14,142
+Tiếp theo là ngữ pháp và hội thoại; cuối bài có luyện tập và chat với AI.
+
+21
+00:02:16,113 --> 00:02:27,776
+Luyện phát âm: chọn từ, nghe mẫu rồi nói vào micro.
+
+22
+00:02:27,826 --> 00:02:31,810
+Nghe mẫu ở tốc độ thường hoặc chậm 0,7 lần.
+
+23
+00:02:31,860 --> 00:02:44,776
+Cố ý nói nhầm thành 您好 (nín hǎo).
+
+24
+00:02:44,826 --> 00:02:49,828
+Ứng dụng chỉ ra âm tiết sai: 您 (nín) thay vì 你 (nǐ).
+
+25
+00:02:49,878 --> 00:02:55,063
+Có điểm từng âm tiết và mẹo sửa cho người Việt.
+
+26
+00:02:57,039 --> 00:03:01,032
+Luyện viết Hán tự: 434 chữ có dữ liệu từng nét.
+
+27
+00:03:01,082 --> 00:03:08,580
+Chế độ Xem: hoạt ảnh thứ tự nét chuẩn của chữ 你.
+
+28
+00:03:08,630 --> 00:03:11,502
+Chế độ Tô: viết theo nét mờ, mỗi nét được kiểm tra khi nhấc tay.
+
+29
+00:03:11,552 --> 00:03:14,858
+Cố ý viết sai thứ tự: bị báo lỗi và tô nổi nét cần viết.
+
+30
+00:03:14,908 --> 00:03:20,936
+Viết lại cho đúng.
+
+31
+00:03:20,986 --> 00:03:25,267
+Đủ nét thì hiện điểm, số lỗi và số lần xin gợi ý.
+
+32
+00:03:28,107 --> 00:03:53,193
+Luyện tập cuối bài: chọn nghĩa đúng cho từng từ.
+
+33
+00:03:53,243 --> 00:04:05,805
+Các câu còn lại (tua nhanh).
+
+34
+00:04:05,855 --> 00:04:09,631
+Đạt từ 70 điểm thì mở bài kế tiếp; từ của bài tự vào flashcard.
+
+35
+00:04:10,275 --> 00:04:17,816
+Từ vừa học đã nằm trong hàng thẻ ôn hôm nay.
+
+36
+00:04:17,866 --> 00:04:28,001
+Thẻ nghe: nghe âm rồi chọn chữ Hán.
+
+37
+00:04:28,051 --> 00:04:32,436
+Thẻ viết: nhìn pinyin và nghĩa, viết lại chữ Hán.
+
+38
+00:04:32,486 --> 00:04:36,401
+Trả lời sai thì hiện đáp án, chọn Lại để gặp lại sớm.
+
+39
+00:04:36,451 --> 00:04:38,514
+Thẻ nghĩa: nhìn chữ Hán, nhớ nghĩa, chạm để lật thẻ.
+
+40
+00:04:38,564 --> 00:04:46,679
+Tự đánh giá mức nhớ; SM-2 tính ngày ôn tiếp theo.
+
+41
+00:04:47,342 --> 00:04:59,583
+Trợ lý AI trò chuyện đúng chủ đề bài vừa học.
+
+42
+00:04:59,633 --> 00:05:03,392
+AI đưa ra tình huống, vai của hai người và câu mở đầu.
+
+43
+00:05:03,442 --> 00:05:17,809
+Trả lời bằng giọng nói (giọng mẫu). Câu này cố ý sai: 我是很好.
+
+44
+00:05:17,859 --> 00:05:28,974
+Phân tích ngữ pháp, chấm phát âm và câu trả lời của AI chạy song song.
+
+45
+00:05:29,024 --> 00:05:33,644
+Nhãn dưới câu cho biết số lỗi và điểm ngữ pháp.
+
+46
+00:05:33,694 --> 00:05:42,383
+Bảng phân tích: câu chuẩn, thành phần câu, lỗi và lý do.
+
+47
+00:05:44,546 --> 00:05:57,739
+Có thể chọn câu trả lời mẫu khi chưa biết nói gì.
+
+48
+00:05:57,789 --> 00:06:05,861
+Câu đúng được 100 điểm. Kết thúc sớm vẫn có tổng kết.
+
+49
+00:06:05,911 --> 00:06:14,418
+Tổng kết: điểm trung bình, lỗi hay gặp và điểm cần ôn.
+
+50
+00:06:14,468 --> 00:06:19,122
+Ngữ pháp hay sai: gom lỗi lặp lại và mở phiên AI chỉ luyện điểm đó.
+
+51
+00:06:19,775 --> 00:06:30,421
+Cuối mỗi chặng có bài kiểm tra 12 câu theo dạng đề HSK.
+
+52
+00:06:30,471 --> 00:06:45,221
+Làm trong 8 phút, bốn dạng: nghe, đọc đúng/sai, chọn pinyin, điền từ.
+
+53
+00:06:45,271 --> 00:07:01,214
+Có thể quay lại câu trước để sửa; chỉ chấm điểm khi nộp bài (tua nhanh).
+
+54
+00:07:01,264 --> 00:07:08,449
+Kết quả: điểm, đạt hay chưa đạt và giải thích từng câu.
+
+55
+00:07:11,439 --> 00:07:22,049
+Thống kê: phút học theo ngày và độ chính xác từng thanh điệu.
+
+56
+00:07:22,099 --> 00:07:26,258
+Lịch học cho thấy ngày nào học nhiều, ngày nào bỏ lỡ.
+
+57
+00:07:26,308 --> 00:07:33,919
+16 huy hiệu, mỗi huy hiệu ghi rõ điều kiện đạt.
+
+58
+00:07:33,969 --> 00:07:42,189
+Bảng xếp hạng theo XP trong tuần (tài khoản và số liệu là dữ liệu mẫu).
+
+59
+00:07:42,239 --> 00:07:53,015
+Hồ sơ và cài đặt: mục tiêu phút học, giờ nhắc học hằng ngày.
+
+60
+00:07:53,692 --> 00:07:55,034
+Tắt server để giả lập mất mạng.
+
+61
+00:07:55,084 --> 00:08:22,994
+Vẫn ôn flashcard bình thường, kết quả lưu vào SQLite trên máy.
+
+62
+00:08:23,044 --> 00:08:31,689
+Màn của nhóm phát triển: ghi thêm một sự kiện khi server đang tắt.
+
+63
+00:08:31,739 --> 00:08:34,298
+Các kết quả chưa gửi được nằm chờ trong hàng đợi, không bị mất.
+
+64
+00:08:34,348 --> 00:08:39,295
+Bật lại server. Ứng dụng tự gửi lại theo lịch thử lại tăng dần.
+
+65
+00:08:39,345 --> 00:08:43,121
+Hàng đợi về 0. Mỗi sự kiện có mã riêng nên gửi lại không bị ghi trùng.
+
+66
+00:08:43,466 --> 00:08:47,966
+Cảm ơn thầy và các bạn đã theo dõi.
