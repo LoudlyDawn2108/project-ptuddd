@@ -2,9 +2,14 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/contracts/models/pronunciation.dart';
+import '../../../core/contracts/progress_service.dart';
 import '../../../core/network/api_client.dart';
+import '../../pronunciation/domain/pronunciation_event.dart';
 import '../data/ai_chat_repository.dart';
 import '../data/models/ai_chat_models.dart';
+import 'answer_pronunciation.dart';
+import 'grammar_review_provider.dart';
 
 enum ChatPhase {
   /// Đang tạo phiên, chờ AI mở đầu.
@@ -28,6 +33,9 @@ enum ChatPhase {
 
 enum GrammarStatus { none, pending, done, failed }
 
+/// Chấm phát âm câu nói. `heard`: máy nghe rõ trọn câu nhưng không có câu mẫu để cho điểm.
+enum PronunciationStatus { none, pending, done, heard }
+
 /// Dữ liệu một bong bóng chat trên màn hình.
 class ChatBubble {
   final String id;
@@ -40,6 +48,8 @@ class ChatBubble {
   final bool isStreaming;
   final GrammarStatus grammarStatus;
   final GrammarFeedback? grammar;
+  final PronunciationStatus pronunciationStatus;
+  final PronunciationResult? pronunciation;
 
   const ChatBubble({
     required this.id,
@@ -52,6 +62,8 @@ class ChatBubble {
     this.isStreaming = false,
     this.grammarStatus = GrammarStatus.none,
     this.grammar,
+    this.pronunciationStatus = PronunciationStatus.none,
+    this.pronunciation,
   });
 
   factory ChatBubble.fromMessage(AiChatMessage m) => ChatBubble(
@@ -66,6 +78,9 @@ class ChatBubble {
             ? GrammarStatus.none
             : (m.grammarFeedback != null ? GrammarStatus.done : GrammarStatus.failed),
         grammar: m.grammarFeedback,
+        pronunciationStatus:
+            m.pronunciation == null ? PronunciationStatus.none : PronunciationStatus.done,
+        pronunciation: m.pronunciation,
       );
 
   ChatBubble copyWith({
@@ -74,6 +89,8 @@ class ChatBubble {
     bool? isStreaming,
     GrammarStatus? grammarStatus,
     GrammarFeedback? grammar,
+    PronunciationStatus? pronunciationStatus,
+    PronunciationResult? pronunciation,
   }) =>
       ChatBubble(
         id: id ?? this.id,
@@ -86,6 +103,8 @@ class ChatBubble {
         isStreaming: isStreaming ?? this.isStreaming,
         grammarStatus: grammarStatus ?? this.grammarStatus,
         grammar: grammar ?? this.grammar,
+        pronunciationStatus: pronunciationStatus ?? this.pronunciationStatus,
+        pronunciation: pronunciation ?? this.pronunciation,
       );
 }
 
@@ -106,6 +125,9 @@ class AiChatState {
   /// Không mở được phiên vì chưa đăng nhập (hoặc phiên đăng nhập đã hết hạn).
   final bool needsLogin;
 
+  /// Điểm ngữ pháp đang ôn riêng; `null` là phiên ôn cả bài.
+  final GrammarFocus? focus;
+
   const AiChatState({
     this.lessonId,
     this.conversationId,
@@ -118,6 +140,7 @@ class AiChatState {
     this.revealedTranslations = const {},
     this.disclaimer = '',
     this.needsLogin = false,
+    this.focus,
   });
 
   bool get canSend => phase == ChatPhase.ready && conversationId != null;
@@ -146,6 +169,7 @@ class AiChatState {
     Set<String>? revealedTranslations,
     String? disclaimer,
     bool? needsLogin,
+    GrammarFocus? focus,
   }) =>
       AiChatState(
         lessonId: lessonId ?? this.lessonId,
@@ -159,6 +183,7 @@ class AiChatState {
         revealedTranslations: revealedTranslations ?? this.revealedTranslations,
         disclaimer: disclaimer ?? this.disclaimer,
         needsLogin: needsLogin ?? this.needsLogin,
+        focus: focus ?? this.focus,
       );
 }
 
@@ -172,6 +197,9 @@ class AiChatController extends Notifier<AiChatState> {
   /// Các lượt chưa nhận đủ dữ liệu. Phân tích ngữ pháp tới sau câu trả lời của AI nên
   /// lượt trước có thể còn mở khi người học đã gửi câu tiếp theo.
   final _openTurns = <StreamSubscription<AiChatStreamEvent>, Completer<void>>{};
+
+  /// Các câu nói đang chấm phát âm và lưu lên server.
+  final _scoring = <Future<void>>{};
 
   /// Cách mở phiên gần nhất (phiên mới hay phiên dở), để nút Thử lại làm đúng việc đó.
   Future<AiConversation> Function()? _load;
@@ -198,12 +226,16 @@ class AiChatController extends Notifier<AiChatState> {
     _openTurns.clear();
   }
 
-  /// Chờ phân tích ngữ pháp của các câu đã gửi; `null` nếu không còn câu nào đang phân tích.
-  Future<void>? get pendingAnalysis =>
-      _openTurns.isEmpty ? null : Future.wait([for (final c in _openTurns.values) c.future]);
+  /// Chờ phân tích ngữ pháp và chấm phát âm của các câu đã gửi; `null` nếu đã xong hết.
+  Future<void>? get pendingAnalysis => _openTurns.isEmpty && _scoring.isEmpty
+      ? null
+      : Future.wait([for (final c in _openTurns.values) c.future, ..._scoring]);
 
-  /// Mở phiên mới cho bài học.
-  Future<void> start(int lessonId) => _open(lessonId, () => _repo.startConversation(lessonId));
+  /// Mở phiên mới cho bài học, có thể chỉ ôn riêng một điểm ngữ pháp hay sai.
+  Future<void> start(int lessonId, {String? focusGrammarPoint}) => _open(
+        lessonId,
+        () => _repo.startConversation(lessonId, focusGrammarPoint: focusGrammarPoint),
+      );
 
   /// Mở lại phiên đang dở từ lịch sử.
   Future<void> resume(String conversationId, {required int lessonId}) =>
@@ -223,6 +255,7 @@ class AiChatController extends Notifier<AiChatState> {
         turnCount: conv.turnCount,
         maxTurns: conv.maxTurns,
         disclaimer: conv.disclaimerVi,
+        focus: conv.focus,
         clearError: true,
       );
     } catch (e) {
@@ -255,8 +288,63 @@ class AiChatController extends Notifier<AiChatState> {
 
   void clearError() => state = state.copyWith(clearError: true, clearFailedInput: true);
 
-  /// Gửi câu trả lời; [inputMethod] là `text` (gõ phím) hoặc `voice` (nói).
-  Future<void> send(String text, {String inputMethod = 'text'}) async {
+  /// Chấm câu nói sau khi lượt đã được server ghi nhận, rồi lưu điểm vào tin nhắn và tiến độ.
+  /// Rời màn hình giữa chừng thì vẫn chấm và lưu nốt, chỉ không cập nhật giao diện nữa.
+  void _scoreVoice(String conversationId, String messageId, String sentence, VoiceAnswer voice) {
+    final scorer = ref.read(answerPronunciationProvider);
+    final progress = ref.read(progressServiceProvider);
+    final repo = _repo;
+
+    void show(PronunciationStatus status, [PronunciationResult? result]) {
+      if (!ref.mounted) return;
+      state = state.copyWith(
+        bubbles: [
+          for (final b in state.bubbles)
+            b.id == messageId ? b.copyWith(pronunciationStatus: status, pronunciation: result) : b,
+        ],
+      );
+    }
+
+    Future<void> run() async {
+      AnswerScore score;
+      try {
+        score = await scorer.score(sentence, voice);
+      } catch (_) {
+        score = const AnswerNotScored();
+      } finally {
+        await voice.discard();
+      }
+      switch (score) {
+        case AnswerNotScored():
+          show(PronunciationStatus.none);
+        case AnswerHeardClearly():
+          show(PronunciationStatus.heard);
+        case AnswerScored(:final result):
+          show(PronunciationStatus.done, result);
+          // Không lưu được thì điểm vẫn hiện trong phiên này, hội thoại không bị ảnh hưởng.
+          try {
+            await progress.record(
+              pronunciationScoredEvent(
+                result,
+                refId: sentence,
+                durationSec: voice.duration.inSeconds.clamp(1, 60),
+              ),
+            );
+          } catch (_) {}
+          try {
+            await repo.savePronunciation(conversationId, messageId, result);
+          } catch (_) {}
+      }
+    }
+
+    late final Future<void> job;
+    job = run().whenComplete(() => _scoring.remove(job));
+    _scoring.add(job);
+  }
+
+  /// Gửi câu trả lời; có [voice] nghĩa là người học đã nói câu này và cần chấm phát âm.
+  Future<void> send(String text, {VoiceAnswer? voice}) async {
+    final inputMethod = voice == null ? 'text' : 'voice';
     final content = text.trim();
     final conversationId = state.conversationId;
     if (content.isEmpty || conversationId == null || !state.canSend) return;
@@ -274,6 +362,8 @@ class AiChatController extends Notifier<AiChatState> {
           text: content,
           inputMethod: inputMethod,
           grammarStatus: GrammarStatus.pending,
+          pronunciationStatus:
+              voice == null ? PronunciationStatus.none : PronunciationStatus.pending,
         ),
         const ChatBubble(id: _pendingAiId, isAssistant: true, text: '', isStreaming: true),
       ],
@@ -331,6 +421,8 @@ class AiChatController extends Notifier<AiChatState> {
               userBubbleId,
               (b) => b.copyWith(grammar: feedback, grammarStatus: GrammarStatus.done),
             );
+            // Câu này có thể thêm hoặc bớt một điểm cần ôn trên Trang chủ.
+            ref.invalidate(grammarReviewProvider);
           case GrammarFailed():
             updateBubble(userBubbleId, (b) => b.copyWith(grammarStatus: GrammarStatus.failed));
           case AssistantMessageReceived(:final message):
@@ -347,6 +439,7 @@ class AiChatController extends Notifier<AiChatState> {
               maxTurns: maxTurns,
               phase: shouldFinish ? ChatPhase.finished : ChatPhase.ready,
             );
+            if (voice != null) _scoreVoice(conversationId, userBubbleId, content, voice);
           case StreamFailed(:final message):
             finished ? settleGrammar() : fail(message);
         }

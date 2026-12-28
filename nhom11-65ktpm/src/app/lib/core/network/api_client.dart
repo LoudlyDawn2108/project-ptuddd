@@ -91,6 +91,9 @@ class ApiClient {
   Future<dynamic> patch(String endpoint, {Map<String, dynamic>? body, bool requireAuth = true}) =>
       _sendJson('PATCH', endpoint, body: body, requireAuth: requireAuth);
 
+  Future<dynamic> put(String endpoint, {Map<String, dynamic>? body, bool requireAuth = true}) =>
+      _sendJson('PUT', endpoint, body: body, requireAuth: requireAuth);
+
   Future<dynamic> _sendJson(
     String method,
     String endpoint, {

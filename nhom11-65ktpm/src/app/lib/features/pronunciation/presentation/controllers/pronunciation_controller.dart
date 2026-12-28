@@ -4,12 +4,12 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/contracts/lesson_repository.dart';
-import '../../../../core/contracts/models/learning_event.dart';
 import '../../../../core/contracts/models/pronunciation.dart';
 import '../../../../core/contracts/progress_service.dart';
 import '../../../../core/contracts/pronunciation_scorer.dart';
 import '../../../../core/contracts/speech_services.dart';
 import '../../../../core/network/api_client.dart';
+import '../../domain/pronunciation_event.dart';
 import '../../engine/pinyin_syllables.dart';
 
 class PracticeWordItem {
@@ -365,29 +365,9 @@ class PronunciationController extends Notifier<PronunciationState> {
 
   Future<void> _recordEvent(PronunciationResult res, int durSec) async {
     try {
-      final sums = <String, double>{}, counts = <String, int>{};
-      for (final s in res.syllables.where((s) => s.expected.tone > 0)) {
-        final k = '${s.expected.tone}';
-        sums[k] = (sums[k] ?? 0) + s.score;
-        counts[k] = (counts[k] ?? 0) + 1;
-      }
-      final toneScores = {for (final k in sums.keys) k: (sums[k]! / counts[k]!).round()};
-
-      final xpGained = res.overall >= 90 ? 5 : 2;
-      final progressService = ref.read(progressServiceProvider);
-      await progressService.record(
-        LearningEvent(
-          type: LearningEventType.pronunciationScored,
-          score: res.overall,
-          refId: state.currentWord.hanzi,
-          xp: xpGained,
-          durationSec: durSec,
-          data: {
-            'tones': toneScores,
-            'source': res.source.name,
-          },
-        ),
-      );
+      await ref.read(progressServiceProvider).record(
+            pronunciationScoredEvent(res, refId: state.currentWord.hanzi, durationSec: durSec),
+          );
     } catch (e) {
       debugPrint('Failed to record pronunciation_scored event: $e');
     }

@@ -7,15 +7,19 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/contracts/models/lesson.dart';
+import '../../../../core/contracts/models/pronunciation.dart';
 import '../../../../core/contracts/speech_services.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/widgets/glass.dart';
 import '../../../lessons/presentation/lesson_providers.dart';
 import '../../application/ai_chat_controller.dart';
+import '../../application/answer_pronunciation.dart';
 import '../../data/chat_voice_services.dart';
+import '../../data/models/ai_chat_models.dart';
 import '../widgets/chat_bubbles.dart';
 import '../widgets/chat_input_bar.dart';
 import '../widgets/grammar_analysis_view.dart';
+import '../widgets/pronunciation_result_view.dart';
 import 'ai_chat_summary_screen.dart';
 
 /// Màn hình trò chuyện ôn bài cùng trợ lý AI sau mỗi bài học.
@@ -26,7 +30,16 @@ class AiChatScreen extends ConsumerStatefulWidget {
   /// Có giá trị: mở tiếp phiên đang dở này thay vì tạo phiên mới.
   final String? conversationId;
 
-  const AiChatScreen({super.key, required this.lessonId, this.lessonTitle, this.conversationId});
+  /// Id điểm ngữ pháp hay sai: mở phiên chỉ ôn riêng điểm này.
+  final String? focusGrammarPoint;
+
+  const AiChatScreen({
+    super.key,
+    required this.lessonId,
+    this.lessonTitle,
+    this.conversationId,
+    this.focusGrammarPoint,
+  });
 
   @override
   ConsumerState<AiChatScreen> createState() => _AiChatScreenState();
@@ -36,7 +49,29 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen> {
   final _input = TextEditingController();
   final _scroll = ScrollController();
   bool _listening = false;
-  bool _usedVoice = false;
+
+  /// Chữ máy nghe được ở câu vừa nói; rỗng nếu câu trong ô nhập là gõ hoặc chọn mẫu.
+  String _heard = '';
+
+  /// Chữ app vừa điền vào ô nhập, để biết người học đã sửa hay chưa.
+  String _shown = '';
+
+  /// Câu trả lời mẫu người học đã chọn: đọc câu này thì được chấm theo nó.
+  SuggestedReply? _sample;
+  Recording? _recording;
+  DateTime? _startedAt;
+  Duration _spokeFor = Duration.zero;
+
+  /// Câu nói kèm lần gửi gần nhất, để khôi phục khi gửi lỗi.
+  VoiceAnswer? _sentVoice;
+
+  /// Tăng mỗi lần bắt đầu hoặc bỏ một câu nói: kết quả tới muộn của câu cũ bị bỏ qua.
+  int _session = 0;
+
+  /// Việc đang làm nốt sau khi ngừng nghe; phải xong trước khi gửi.
+  Future<void>? _settling;
+  ChatSpeechInput? _speech;
+  VoiceRecorder? _recorder;
 
   /// Bám theo câu mới nhất khi nội dung cao thêm (pinyin, gợi ý, kết quả ngữ pháp...).
   /// Người học cuộn lên đọc lại thì thôi, gửi câu tiếp theo thì bám lại.
@@ -54,17 +89,24 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen> {
   @override
   void initState() {
     super.initState();
+    _input.addListener(_onInputChanged);
     Future.microtask(() {
-      final controller = ref.read(aiChatControllerProvider.notifier);
       final conversationId = widget.conversationId;
       return conversationId == null
-          ? controller.start(widget.lessonId)
-          : controller.resume(conversationId, lessonId: widget.lessonId);
+          ? _startNew()
+          : ref.read(aiChatControllerProvider.notifier).resume(conversationId, lessonId: widget.lessonId);
     });
   }
 
+  Future<void> _startNew() => ref
+      .read(aiChatControllerProvider.notifier)
+      .start(widget.lessonId, focusGrammarPoint: widget.focusGrammarPoint);
+
   @override
   void dispose() {
+    if (_listening) _speech?.stop();
+    _recorder?.cancel();
+    _dropVoice();
     _input.dispose();
     _scroll.dispose();
     super.dispose();
@@ -82,46 +124,173 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen> {
     });
   }
 
+  void _setInput(String text) {
+    _shown = text;
+    _input.value = TextEditingValue(text: text, selection: TextSelection.collapsed(offset: text.length));
+  }
+
+  /// Người học xoá trắng ô nhập: bỏ luôn câu vừa nói, câu tiếp theo tính là câu mới.
+  void _onInputChanged() {
+    if (_input.text.isEmpty && !_listening) _dropVoice();
+  }
+
+  /// Lấy câu vừa nói ra để gửi; `null` nếu câu trong ô nhập là gõ hoặc chọn mẫu.
+  VoiceAnswer? _takeVoice() {
+    if (_heard.isEmpty) return null;
+    final voice = VoiceAnswer(heard: _heard, sample: _sample, recording: _recording, duration: _spokeFor);
+    _heard = '';
+    _recording = null;
+    return voice;
+  }
+
+  void _dropVoice() {
+    _session++;
+    _takeVoice()?.discard();
+  }
+
+  Future<bool> _isReadingOf(SuggestedReply sample, String heard) async {
+    try {
+      // Nút Gửi chờ bước này nên phải có hạn: quá giờ thì gửi đúng chữ máy nghe được.
+      return await ref
+          .read(answerPronunciationProvider)
+          .isReadingOf(sample, heard)
+          .timeout(const Duration(seconds: 2));
+    } catch (_) {
+      return false;
+    }
+  }
+
+  void _chooseSample(SuggestedReply sample) {
+    // Đang nghe: người học chọn câu để đọc, giữ nguyên chữ đang hiện.
+    if (_listening) {
+      _sample = sample;
+      return;
+    }
+    final heard = _heard;
+    _setInput(sample.hanzi);
+    _sample = sample;
+    if (heard.isEmpty) return;
+    // Vừa nói câu này nhưng máy nghe trệch thì vẫn chấm phát âm; chọn câu khác thì bỏ câu đã nói.
+    _settling = _isReadingOf(sample, heard).then((same) {
+      if (!same && mounted && _heard == heard) _dropVoice();
+    });
+  }
+
   Future<void> _send() async {
+    if (_listening) await _stopListening();
+    await _settling;
+    if (!mounted) return;
     final text = _input.text.trim();
     if (text.isEmpty) return;
-    if (_listening) await _toggleMic();
-    final method = _usedVoice ? 'voice' : 'text';
+    final voice = _sentVoice = _takeVoice();
     _followLatest = true;
+    _sample = null;
     _input.clear();
-    _usedVoice = false;
-    await ref.read(aiChatControllerProvider.notifier).send(text, inputMethod: method);
+    await ref.read(aiChatControllerProvider.notifier).send(text, voice: voice);
+  }
+
+  /// Gửi lỗi: trả lại câu vào ô nhập, kèm phần đã nói để gửi lại vẫn được chấm phát âm.
+  void _restoreFailed(String text) {
+    final voice = _sentVoice;
+    if (_input.text.isNotEmpty) {
+      voice?.discard();
+      return;
+    }
+    _setInput(text);
+    if (voice == null) return;
+    _heard = voice.heard;
+    _sample = voice.sample;
+    _recording = voice.recording;
+    _spokeFor = voice.duration;
   }
 
   Future<void> _toggleMic() async {
+    if (_listening) return _stopListening();
     final speech = ref.read(chatSpeechInputProvider);
-    if (_listening) {
-      await speech.stop();
-      if (mounted) setState(() => _listening = false);
-      return;
-    }
+    _speech = speech;
     if (!await speech.initialize()) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Không dùng được micro. Hãy cấp quyền ghi âm cho ứng dụng.')),
-      );
+      _showNotice('Không dùng được micro. Hãy cấp quyền ghi âm cho ứng dụng.');
       return;
     }
+    if (!mounted || _listening) return;
+    // Câu mẫu còn nguyên trong ô nhập nghĩa là người học sắp đọc câu đó.
+    if (_input.text.trim() != _sample?.hanzi) _sample = null;
+    _dropVoice();
+    final session = _session;
+    _startedAt = DateTime.now();
     setState(() => _listening = true);
+    if (ref.read(chatRecordsVoiceProvider)) {
+      final recorder = ref.read(voiceRecorderProvider);
+      try {
+        if (await recorder.start()) _recorder = recorder;
+      } catch (_) {
+        // Không ghi âm được thì vẫn trả lời bằng giọng nói, chỉ chấm trên máy.
+      }
+      // Người học đã bấm dừng hoặc rời màn trong lúc chờ mở bộ ghi âm.
+      if (!mounted || session != _session || !_listening) {
+        _recorder = null;
+        await recorder.cancel();
+        return;
+      }
+    }
     await speech.listen(onResult: (text, isFinal) {
-      if (!mounted) return;
-      _input.text = text;
-      _input.selection = TextSelection.collapsed(offset: text.length);
-      _usedVoice = true;
-      if (isFinal) setState(() => _listening = false);
+      if (!mounted || session != _session) return;
+      // Chữ cuối có thể tới sau khi đã dừng: đừng đè lên phần người học vừa sửa.
+      if (!_listening && _input.text != _shown) return;
+      _heard = text;
+      _setInput(text);
+      if (isFinal) _finishListening();
     }, onError: _onSpeechError);
+  }
+
+  Future<void> _stopListening() async {
+    final session = _session;
+    await _speech?.stop();
+    // Bộ nhận dạng thường trả nốt chữ cuối ngay sau khi dừng.
+    await Future<void>.delayed(const Duration(milliseconds: 350));
+    if (mounted && _listening && session == _session) _finishListening();
+    await _settling;
+  }
+
+  void _finishListening() {
+    if (_startedAt != null) _spokeFor = DateTime.now().difference(_startedAt!);
+    if (_listening) setState(() => _listening = false);
+    _settling = _settleVoice(_session);
+  }
+
+  Future<void> _settleVoice(int session) async {
+    final recorder = _recorder;
+    _recorder = null;
+    if (recorder != null) {
+      Recording? recording;
+      try {
+        recording = await recorder.stop();
+      } catch (_) {}
+      if (!mounted || session != _session || _heard.isEmpty) {
+        await VoiceAnswer(heard: '', recording: recording).discard();
+        return;
+      }
+      _recording = recording;
+    }
+    final sample = _sample, heard = _heard;
+    if (sample == null || heard.isEmpty) return;
+    // Đọc câu mẫu mà máy nghe trệch vài âm: gửi đúng câu mẫu, chỗ trệch để phần phát âm chỉ ra
+    // thay vì thành lỗi ngữ pháp.
+    if (await _isReadingOf(sample, heard) &&
+        mounted &&
+        session == _session &&
+        _heard == heard &&
+        _input.text == _shown) {
+      _setInput(sample.hanzi);
+    }
   }
 
   void _onSpeechError(String error) {
     if (!mounted || !_listening) return;
-    setState(() => _listening = false);
+    _finishListening();
     // Đã nghe được chữ thì giữ nguyên câu trong ô nhập, không cần báo lỗi.
-    if (_input.text.trim().isNotEmpty) return;
+    if (_heard.trim().isNotEmpty) return;
     final message = switch (error) {
       kMissingChineseSpeechPack => error,
       'error_no_match' || 'error_speech_timeout' => 'Chưa nghe rõ. Bạn bấm micro và nói lại nhé.',
@@ -129,15 +298,17 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen> {
         'Nhận dạng giọng nói cần Internet. Bạn kiểm tra mạng hoặc gõ câu trả lời nhé.',
       _ => 'Không nghe được giọng nói. Bạn thử lại hoặc gõ câu trả lời nhé.',
     };
-    // Đặt phía trên ô nhập để không che nút micro: người học bấm nói lại được ngay.
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(message),
-        behavior: SnackBarBehavior.floating,
-        margin: const EdgeInsets.fromLTRB(16, 0, 16, 96),
-      ),
-    );
+    _showNotice(message);
   }
+
+  /// Đặt phía trên ô nhập để không che nút micro và nút Gửi: người học thử lại được ngay.
+  void _showNotice(String message) => ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(message),
+          behavior: SnackBarBehavior.floating,
+          margin: const EdgeInsets.fromLTRB(16, 0, 16, 96),
+        ),
+      );
 
   Future<void> _login() async {
     await context.push(AppConstants.loginRoute);
@@ -156,7 +327,7 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen> {
           pendingAnalysis: controller.pendingAnalysis,
           onPracticeAgain: () {
             Navigator.of(context).pop();
-            controller.start(widget.lessonId);
+            _startNew();
           },
         ),
       ),
@@ -191,6 +362,8 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen> {
     final tts = ref.read(chatTtsProvider);
     final theme = Theme.of(context);
     final scenario = ref.watch(lessonDetailProvider(widget.lessonId)).value?.aiScenario;
+    // Hỏi trước xem server có chấm được từ âm thanh không, để lúc bấm micro khỏi chờ.
+    ref.watch(chatRecordsVoiceProvider);
 
     ref.listen(aiChatControllerProvider, (prev, next) {
       if (prev?.bubbles.length != next.bubbles.length ||
@@ -199,11 +372,9 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen> {
       }
       final error = next.errorMessage;
       if (error != null && error != prev?.errorMessage && next.phase != ChatPhase.startFailed) {
-        if (next.failedInput != null && _input.text.isEmpty) {
-          _input.text = next.failedInput!;
-        }
+        if (next.failedInput != null) _restoreFailed(next.failedInput!);
         HapticFeedback.heavyImpact();
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error)));
+        _showNotice(error);
         controller.clearError();
       }
     });
@@ -273,6 +444,7 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen> {
               builder: (context) {
                 final top = MediaQuery.paddingOf(context).top;
                 final header = <Widget>[
+                  if (state.focus != null) _FocusCard(focus: state.focus!),
                   if (scenario != null && scenario.situation.isNotEmpty) _ScenarioCard(scenario: scenario),
                   if (state.disclaimer.isNotEmpty) _Disclaimer(text: state.disclaimer),
                 ];
@@ -310,6 +482,12 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen> {
                                   onOpenGrammar: bubble.grammar == null
                                       ? null
                                       : () => showGrammarAnalysisSheet(context, bubble.grammar!),
+                                  onOpenPronunciation: () => showPronunciationSheet(
+                                    context,
+                                    sentence: bubble.text,
+                                    result: bubble.pronunciation,
+                                    onListen: () => tts.speak(bubble.text, slow: true),
+                                  ),
                                 );
                           return EntranceAnimation(
                             enabled: index >= _revealed,
@@ -333,12 +511,16 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen> {
                               children: [
                                 SuggestedRepliesBar(
                                   suggestions: state.suggestions,
-                                  onSelected: (s) {
-                                    _input.text = s.hanzi;
-                                    _input.selection = TextSelection.collapsed(offset: s.hanzi.length);
-                                    _usedVoice = false;
-                                  },
+                                  onSelected: _chooseSample,
                                 ),
+                                if (!_listening && state.canSend)
+                                  ValueListenableBuilder(
+                                    valueListenable: _input,
+                                    builder: (context, value, _) =>
+                                        _heard.isEmpty && _sample != null && value.text == _sample!.hanzi
+                                            ? const _ReadSampleHint()
+                                            : const SizedBox.shrink(),
+                                  ),
                                 ChatInputBar(
                                   controller: _input,
                                   enabled: state.canSend,
@@ -445,6 +627,73 @@ class _ScenarioCard extends StatelessWidget {
           Text(scenario.situation, style: theme.textTheme.bodyMedium),
           if (scenario.learnerRole.isNotEmpty) role('Bạn đóng vai', scenario.learnerRole),
           if (scenario.aiRole.isNotEmpty) role('AI đóng vai', scenario.aiRole),
+        ],
+      ),
+    );
+  }
+}
+
+/// Phiên ôn riêng: nhắc người học đang luyện điểm ngữ pháp nào.
+class _FocusCard extends StatelessWidget {
+  final GrammarFocus focus;
+
+  const _FocusCard({required this.focus});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return GlassCard(
+      key: const Key('chat-focus'),
+      padding: const EdgeInsets.all(14),
+      borderRadius: BorderRadius.circular(22),
+      child: Row(
+        children: [
+          Icon(CupertinoIcons.scope, size: 20, color: theme.colorScheme.primary),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Đang ôn điểm hay sai', style: theme.textTheme.labelLarge),
+                const SizedBox(height: 2),
+                Text(
+                  focus.pattern,
+                  style: const TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w700,
+                    fontFamilyFallback: hanziFontFallback,
+                  ),
+                ),
+                Text('Cố gắng dùng mẫu câu này khi trả lời.', style: theme.textTheme.bodySmall),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Đã chọn câu mẫu: cho biết có thể đọc câu đó để được chấm phát âm.
+class _ReadSampleHint extends StatelessWidget {
+  const _ReadSampleHint();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 0, 20, 6),
+      child: Row(
+        key: const Key('read-sample-hint'),
+        children: [
+          Icon(CupertinoIcons.mic, size: 14, color: theme.colorScheme.primary),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(
+              'Bấm micro và đọc câu này để được chấm phát âm',
+              style: theme.textTheme.labelMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+            ),
+          ),
         ],
       ),
     );

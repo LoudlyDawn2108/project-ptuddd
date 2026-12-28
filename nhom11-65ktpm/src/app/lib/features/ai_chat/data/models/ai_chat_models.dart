@@ -2,6 +2,8 @@
 /// (xem `nhom11-65ktpm/docs/api-tro-ly-ai.md`).
 library;
 
+import '../../../../core/contracts/models/pronunciation.dart';
+
 List<Map<String, dynamic>> _mapList(Object? value) =>
     (value as List<dynamic>? ?? const []).cast<Map<String, dynamic>>();
 
@@ -117,6 +119,9 @@ class AiChatMessage {
   final String? inputMethod;
   final GrammarFeedback? grammarFeedback;
 
+  /// Điểm phát âm nếu người học trả lời bằng giọng nói và câu đã được chấm.
+  final PronunciationResult? pronunciation;
+
   const AiChatMessage({
     required this.id,
     required this.role,
@@ -126,6 +131,7 @@ class AiChatMessage {
     this.suggestedReplies = const [],
     this.inputMethod,
     this.grammarFeedback,
+    this.pronunciation,
   });
 
   bool get isAssistant => role == 'assistant';
@@ -141,6 +147,84 @@ class AiChatMessage {
         grammarFeedback: json['grammar_feedback'] == null
             ? null
             : GrammarFeedback.fromJson(json['grammar_feedback'] as Map<String, dynamic>),
+        pronunciation: json['pronunciation'] == null
+            ? null
+            : PronunciationResult.fromJson(json['pronunciation'] as Map<String, dynamic>),
+      );
+}
+
+/// Điểm ngữ pháp mà phiên này ôn riêng.
+class GrammarFocus {
+  final String id;
+  final String pattern;
+
+  const GrammarFocus({required this.id, required this.pattern});
+
+  factory GrammarFocus.fromJson(Map<String, dynamic> json) =>
+      GrammarFocus(id: json['id'] as String, pattern: json['pattern'] as String? ?? '');
+}
+
+/// Một câu người học từng viết sai, để nhắc lại khi ôn.
+class GrammarMistake {
+  final String sentence;
+  final String? correctedSentence;
+  final String span;
+  final String correction;
+  final String explanationVi;
+
+  const GrammarMistake({
+    required this.sentence,
+    required this.correctedSentence,
+    required this.span,
+    required this.correction,
+    required this.explanationVi,
+  });
+
+  factory GrammarMistake.fromJson(Map<String, dynamic> json) => GrammarMistake(
+        sentence: json['sentence'] as String? ?? '',
+        correctedSentence: json['corrected_sentence'] as String?,
+        span: json['span'] as String? ?? '',
+        correction: json['correction'] as String? ?? '',
+        explanationVi: json['explanation_vi'] as String? ?? '',
+      );
+}
+
+/// Điểm ngữ pháp (hoặc loại lỗi) hay sai trong các phiên gần đây.
+class GrammarReviewItem {
+  final String key;
+
+  /// `true`: một điểm ngữ pháp của bài học, mở được phiên AI ôn riêng điểm này.
+  final bool isGrammarPoint;
+  final String title;
+  final String? explanationVi;
+  final List<String> examples;
+  final int errorCount;
+  final int? lessonId;
+  final String? lessonTitle;
+  final List<GrammarMistake> mistakes;
+
+  const GrammarReviewItem({
+    required this.key,
+    required this.isGrammarPoint,
+    required this.title,
+    required this.explanationVi,
+    required this.examples,
+    required this.errorCount,
+    required this.lessonId,
+    required this.lessonTitle,
+    required this.mistakes,
+  });
+
+  factory GrammarReviewItem.fromJson(Map<String, dynamic> json) => GrammarReviewItem(
+        key: json['key'] as String,
+        isGrammarPoint: json['kind'] == 'grammar_point',
+        title: json['title'] as String? ?? '',
+        explanationVi: json['explanation_vi'] as String?,
+        examples: (json['examples'] as List<dynamic>? ?? const []).cast<String>(),
+        errorCount: (json['error_count'] as num?)?.toInt() ?? 0,
+        lessonId: (json['lesson_id'] as num?)?.toInt(),
+        lessonTitle: json['lesson_title'] as String?,
+        mistakes: _mapList(json['mistakes']).map(GrammarMistake.fromJson).toList(),
       );
 }
 
@@ -153,6 +237,13 @@ class ConversationSummary {
   final List<String> grammarPointsToReview;
   final String commentVi;
 
+  /// Điểm phát âm trung bình của các câu đã nói; `null` nếu phiên không có câu nào được chấm.
+  final double? pronunciationScore;
+  final int spokenTurns;
+
+  /// Các chữ đọc chưa chuẩn, hay gặp nhất trước.
+  final List<String> weakSyllables;
+
   const ConversationSummary({
     required this.overallScore,
     required this.turns,
@@ -161,6 +252,9 @@ class ConversationSummary {
     required this.topErrors,
     required this.grammarPointsToReview,
     required this.commentVi,
+    this.pronunciationScore,
+    this.spokenTurns = 0,
+    this.weakSyllables = const [],
   });
 
   factory ConversationSummary.fromJson(Map<String, dynamic> json) => ConversationSummary(
@@ -173,6 +267,9 @@ class ConversationSummary {
         grammarPointsToReview:
             (json['grammar_points_to_review'] as List<dynamic>? ?? const []).cast<String>(),
         commentVi: json['comment_vi'] as String? ?? '',
+        pronunciationScore: (json['pronunciation_score'] as num?)?.toDouble(),
+        spokenTurns: (json['spoken_turns'] as num?)?.toInt() ?? 0,
+        weakSyllables: (json['weak_syllables'] as List<dynamic>? ?? const []).cast<String>(),
       );
 }
 
@@ -188,6 +285,9 @@ class AiConversation {
   final String disclaimerVi;
   final DateTime? createdAt;
 
+  /// Điểm ngữ pháp đang ôn riêng; `null` là phiên ôn cả bài.
+  final GrammarFocus? focus;
+
   const AiConversation({
     required this.id,
     required this.lessonId,
@@ -199,6 +299,7 @@ class AiConversation {
     required this.messages,
     required this.disclaimerVi,
     this.createdAt,
+    this.focus,
   });
 
   bool get isCompleted => status == 'completed';
@@ -216,5 +317,8 @@ class AiConversation {
         messages: _mapList(json['messages']).map(AiChatMessage.fromJson).toList(),
         disclaimerVi: json['disclaimer_vi'] as String? ?? '',
         createdAt: DateTime.tryParse(json['created_at'] as String? ?? '')?.toLocal(),
+        focus: json['focus'] == null
+            ? null
+            : GrammarFocus.fromJson(json['focus'] as Map<String, dynamic>),
       );
 }

@@ -1,19 +1,42 @@
+import 'package:chailish/core/contracts/contracts.dart';
 import 'package:chailish/core/network/api_client.dart';
 import 'package:chailish/features/ai_chat/application/ai_chat_controller.dart';
+import 'package:chailish/features/ai_chat/application/answer_pronunciation.dart';
+import 'package:chailish/features/ai_chat/application/grammar_review_provider.dart';
 import 'package:chailish/features/ai_chat/data/ai_chat_repository.dart';
 import 'package:chailish/features/ai_chat/data/models/ai_chat_models.dart';
+import 'package:chailish/features/pronunciation/engine/cedict_pinyin_service.dart';
+import 'package:chailish/features/pronunciation/engine/offline_pronunciation_engine.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'fakes.dart';
 
+class _NoLessons extends LessonRepository {
+  @override
+  Future<List<Lesson>> lessons() async => const [];
+
+  @override
+  Future<Lesson?> lessonById(int id) async => null;
+}
+
 void main() {
   late FakeAiChatRepository repo;
   late ProviderContainer container;
+  late FakeProgressService progress;
 
   setUp(() {
     repo = FakeAiChatRepository();
-    container = ProviderContainer(overrides: [aiChatRepositoryProvider.overrideWithValue(repo)]);
+    progress = FakeProgressService();
+    container = ProviderContainer(overrides: [
+      aiChatRepositoryProvider.overrideWithValue(repo),
+      progressServiceProvider.overrideWithValue(progress),
+      currentUserProvider.overrideWith(
+        (ref) async => const UserProfile(id: 'u', email: 'a@x.vn', fullName: 'An'),
+      ),
+      pinyinServiceProvider.overrideWithValue(CedictPinyinService(_NoLessons())),
+      pronunciationScorerProvider.overrideWithValue(OfflinePronunciationEngine()),
+    ]);
     // Giữ provider autoDispose sống trong suốt test.
     container.listen(aiChatControllerProvider, (_, _) {});
   });
@@ -40,7 +63,7 @@ void main() {
 
   test('send streams reply, attaches grammar and updates turn count', () async {
     await controller().start(1);
-    final sending = controller().send(' 我学生。 ', inputMethod: 'voice');
+    final sending = controller().send(' 我学生。 ', voice: const VoiceAnswer(heard: '我学生'));
 
     expect(state().phase, ChatPhase.thinking);
     expect(state().bubbles.length, 3);
@@ -172,5 +195,80 @@ void main() {
     expect(repo.resumed, ['c1']);
     expect(state().phase, ChatPhase.ready);
     expect(state().bubbles, isNotEmpty);
+  });
+
+  group('chấm phát âm câu nói', () {
+    const sample = SuggestedReply(hanzi: '我是学生。', pinyin: 'wǒ shì xuésheng.', translationVi: 'Tôi là học sinh.');
+    ChatBubble answer() => state().bubbles.firstWhere((b) => b.id == 'u1');
+
+    test('đọc trệch câu mẫu: có điểm, lưu lên server và ghi tiến độ một lần', () async {
+      await controller().start(1);
+      final sending = controller().send(
+        '我是学生。',
+        voice: const VoiceAnswer(heard: '我是学上', sample: sample, duration: Duration(seconds: 3)),
+      );
+      expect(state().bubbles[1].pronunciationStatus, PronunciationStatus.pending);
+      await repo.completeTurn();
+      await sending;
+      // Tổng kết phải chờ cả phần chấm phát âm.
+      await controller().pendingAnalysis;
+
+      expect(answer().pronunciationStatus, PronunciationStatus.done);
+      final result = answer().pronunciation!;
+      expect(result.overall, inExclusiveRange(50, 100));
+      expect(result.syllables.last.status, isNot(SyllableStatus.ok));
+      expect(repo.savedPronunciation.single.messageId, 'u1');
+      final event = progress.recorded.single;
+      expect(event.type, LearningEventType.pronunciationScored);
+      expect(event.durationSec, 3);
+      expect(event.score, result.overall);
+      expect(controller().pendingAnalysis, isNull);
+    });
+
+    test('nói tự do trên máy: báo nghe rõ, không cho điểm 100 giả', () async {
+      await controller().start(1);
+      final sending = controller().send('我是老师', voice: const VoiceAnswer(heard: '我是老师'));
+      await repo.completeTurn();
+      await sending;
+      await controller().pendingAnalysis;
+      expect(answer().pronunciationStatus, PronunciationStatus.heard);
+      expect(repo.savedPronunciation, isEmpty);
+      expect(progress.recorded, isEmpty);
+    });
+
+    test('gửi lỗi thì không chấm và không ghi tiến độ', () async {
+      await controller().start(1);
+      final sending = controller().send('我是学生。', voice: const VoiceAnswer(heard: '我是学生', sample: sample));
+      repo.current!.add(const UserMessageSaved('u1'));
+      repo.current!.add(const StreamFailed('AI đang quá tải'));
+      await repo.current!.close();
+      await sending;
+      expect(controller().pendingAnalysis, isNull);
+      expect(repo.savedPronunciation, isEmpty);
+      expect(progress.recorded, isEmpty);
+    });
+  });
+
+  test('có câu mới được phân tích thì danh sách điểm cần ôn tải lại', () async {
+    container.listen(grammarReviewProvider, (_, _) {});
+    expect(await container.read(grammarReviewProvider.future), isEmpty);
+    await controller().start(1);
+    repo.reviewItems = [reviewItem()];
+    final sending = controller().send('我学生。');
+    await repo.completeTurn(correct: false);
+    await sending;
+    expect((await container.read(grammarReviewProvider.future)).single.key, 'gp-shi');
+    expect(repo.reviewCalls, 2);
+  });
+
+  test('phiên ôn riêng gửi đúng điểm ngữ pháp, Thử lại vẫn giữ điểm đó', () async {
+    repo.startError = Exception('offline');
+    await controller().start(1, focusGrammarPoint: 'gp-shi');
+    repo
+      ..startError = null
+      ..startResult = conversation(focus: {'id': 'gp-shi', 'pattern': 'A 是 B'});
+    await controller().retryStart();
+    expect(repo.startedFocus, ['gp-shi']);
+    expect(state().focus!.pattern, 'A 是 B');
   });
 }

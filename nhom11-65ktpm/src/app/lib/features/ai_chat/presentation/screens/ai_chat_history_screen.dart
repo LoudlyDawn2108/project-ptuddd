@@ -5,12 +5,13 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/network/api_client.dart';
-import '../../../../core/theme/app_colors.dart';
 import '../../../../core/widgets/glass.dart';
 import '../../../lessons/presentation/lesson_providers.dart';
 import '../../data/ai_chat_repository.dart';
 import '../../data/models/ai_chat_models.dart';
+import '../widgets/centered_message.dart';
 import '../widgets/chat_bubbles.dart' show scoreColor;
+import '../widgets/grammar_review_card.dart';
 
 final aiConversationsProvider = FutureProvider.autoDispose<List<AiConversation>>(
   (ref) async {
@@ -56,7 +57,7 @@ class AiChatHistoryScreen extends ConsumerWidget {
         loading: () => const Center(child: CupertinoActivityIndicator(radius: 14)),
         error: (error, _) {
           final needsLogin = error is ApiException && error.statusCode == 401;
-          return _Message(
+          return CenteredMessage(
             icon: needsLogin ? Icons.lock_outline_rounded : Icons.cloud_off_outlined,
             text: needsLogin
                 ? 'Đăng nhập để xem lịch sử trò chuyện.'
@@ -69,7 +70,7 @@ class AiChatHistoryScreen extends ConsumerWidget {
           );
         },
         data: (items) => items.isEmpty
-            ? const _Message(
+            ? const CenteredMessage(
                 icon: Icons.forum_outlined,
                 text: 'Bạn chưa trò chuyện với trợ lý AI lần nào. Học xong một bài rồi thử nhé!',
               )
@@ -78,10 +79,13 @@ class AiChatHistoryScreen extends ConsumerWidget {
                   final pad = MediaQuery.paddingOf(context);
                   return ListView.separated(
                     padding: EdgeInsets.fromLTRB(16, pad.top + 12, 16, pad.bottom + 24),
-                    itemCount: items.length,
-                    separatorBuilder: (_, _) => const SizedBox(height: 10),
+                    itemCount: items.length + 1,
+                    separatorBuilder: (_, i) => SizedBox(height: i == 0 ? 0 : 10),
                     itemBuilder: (context, i) {
-                      final conv = items[i];
+                      if (i == 0) {
+                        return const GrammarReviewCard(padding: EdgeInsets.only(bottom: 10));
+                      }
+                      final conv = items[i - 1];
                       final title = titles[conv.lessonId] ?? 'Trò chuyện tự do';
                       return _ConversationTile(
                         conversation: conv,
@@ -148,35 +152,4 @@ class _ConversationTile extends StatelessWidget {
 String _dateLabel(DateTime d) {
   String two(int n) => n.toString().padLeft(2, '0');
   return '${two(d.day)}/${two(d.month)} ${two(d.hour)}:${two(d.minute)}';
-}
-
-class _Message extends StatelessWidget {
-  final IconData icon;
-  final String text;
-  final String? actionLabel;
-  final VoidCallback? onAction;
-
-  const _Message({required this.icon, required this.text, this.actionLabel, this.onAction});
-
-  @override
-  Widget build(BuildContext context) => Center(
-        child: Padding(
-          padding: const EdgeInsets.all(28),
-          child: GlassCard(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                CookieIcon(icon: icon, color: AppColors.primary, size: 72),
-                const SizedBox(height: 14),
-                Text(text, textAlign: TextAlign.center),
-                if (actionLabel != null) ...[
-                  const SizedBox(height: 16),
-                  GlassButton(label: actionLabel!, prominent: true, onPressed: onAction),
-                ],
-              ],
-            ),
-          ),
-        ),
-      );
 }
