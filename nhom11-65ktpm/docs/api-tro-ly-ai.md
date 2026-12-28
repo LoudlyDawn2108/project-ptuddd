@@ -17,7 +17,7 @@ Server làm trung gian gọi AI. Nhóm dùng **NVIDIA Nemotron** qua API tương
 
 ## Luồng sử dụng trên app
 
-1. `POST /api/ai/conversations` `{"lesson_id": 1}` → `201` phiên mới, `messages[0]` là câu mở đầu của AI (`content` Hán tự, `pinyin`, `translation_vi`, `suggested_replies`).
+1. `POST /api/ai/conversations` `{"lesson_id": 1}` → `201` phiên mới, `messages[0]` là câu mở đầu của AI (`content` Hán tự, `pinyin`, `translation_vi`, `suggested_replies`). Thêm `"focus_grammar_point": "gp-shi"` để mở phiên chỉ ôn riêng một điểm ngữ pháp hay sai (xem [Gợi ý ôn](#gợi-ý-ôn-ngữ-pháp-hay-sai)); phiên trả về có `focus: {id, pattern}`.
 2. `POST /api/ai/conversations/{id}/messages` `{"content": "我是学生。", "input_method": "text" | "voice"}` → luồng **Server-Sent Events**:
 
    | event | data | App làm gì |
@@ -32,10 +32,44 @@ Server làm trung gian gọi AI. Nhóm dùng **NVIDIA Nemotron** qua API tương
 
    `grammar` / `grammar_error` chạy song song nên có thể tới **trước hoặc sau** `done`; luồng chỉ đóng sau khi có kết quả. App rời màn giữa chừng thì server vẫn phân tích nốt và lưu lại.
 
-3. `POST /api/ai/conversations/{id}/finish` → tổng kết: `summary.overall_score`, `turns`, `correct_sentences`, `error_counts`, `top_errors`, `grammar_points_to_review` (mẫu câu của bài, vd. `A 是 B`), `comment_vi`.
+3. `POST /api/ai/conversations/{id}/finish` → tổng kết: `summary.overall_score`, `turns`, `correct_sentences`, `error_counts`, `top_errors`, `grammar_points_to_review` (mẫu câu của bài, vd. `A 是 B`), `comment_vi`, và phần phát âm: `pronunciation_score` (`null` nếu không có câu nói nào được chấm), `spoken_turns`, `weak_syllables`.
 4. `GET /api/ai/conversations?lesson_id=` (lịch sử), `GET /api/ai/conversations/{id}` (xem lại kèm phân tích từng câu), `GET /api/ai/usage` (lượt còn lại hôm nay).
 
 Mã lỗi: `404` bài học/phiên không tồn tại hoặc không phải của bạn · `409` phiên đã kết thúc hoặc đủ lượt · `422` câu trống/quá dài · `429` hết lượt hôm nay · `502` AI lỗi khi mở đầu phiên · `503` server chưa cấu hình AI.
+
+## Chấm phát âm câu nói
+
+Người học trả lời bằng giọng nói thì app chấm như màn Luyện phát âm (`pronunciationScorerProvider`: online nếu server có khóa Azure, không thì chấm trên máy), rồi lưu vào tin nhắn:
+
+`PUT /api/ai/conversations/{id}/messages/{message_id}/pronunciation` — body là `PronunciationResult` (mục 4 của [hợp đồng dữ liệu](hop-dong-du-lieu.md)). Tin nhắn trả về ở các API khác có thêm trường `pronunciation` (`null` nếu chưa chấm). Mỗi câu được chấm ghi một sự kiện `pronunciation_scored`.
+
+| Người học làm gì | App gửi câu nào | Chấm phát âm |
+|:--|:--|:--|
+| Chọn câu mẫu, bấm micro, đọc đúng hoặc trệch vài âm (学生 → 学上) | Câu mẫu | So với câu mẫu, chỉ ra âm và thanh sai |
+| Nói tự do rồi sửa chữ máy nghe nhầm | Câu đã sửa | So câu đã sửa với chữ máy nghe được |
+| Nói tự do, máy nghe đúng cả câu | Câu đã nói | Online: chấm từ âm thanh. Trên máy: chỉ báo "Máy nghe rõ cả câu", **không cho điểm**, vì so chữ với chính nó thì luôn được 100 |
+
+App chỉ ghi âm khi server chấm được online; chấm trên máy chỉ cần chữ nhận dạng được. File ghi âm bị xóa ngay sau khi chấm.
+
+## Gợi ý ôn ngữ pháp hay sai
+
+`GET /api/ai/grammar-review` gom lỗi của 60 câu trả lời gần nhất, mọi phiên, tối đa 5 mục, hay sai nhất trước:
+
+```json
+{
+  "answers_analyzed": 12,
+  "items": [{"key": "gp-shi", "kind": "grammar_point", "title": "A 是 B", "error_count": 2,
+             "explanation_vi": "Câu khẳng định với 是 (là).", "examples": ["我是学生。"],
+             "lesson_id": 1, "lesson_title": "Chào hỏi cơ bản",
+             "mistakes": [{"sentence": "我学生。", "corrected_sentence": "我是学生。",
+                           "span": "我学生", "correction": "我是学生", "explanation_vi": "..."}]}]
+}
+```
+
+- `kind = grammar_point`: gắn được với điểm ngữ pháp của bài, dùng `key` làm `focus_grammar_point`. Tự rời danh sách khi dùng đúng lại 2 câu liên tiếp.
+- `kind = error_type`: lỗi không gắn với điểm nào (`key = "type:word_order"`...), ôn lại cả bài. Rời danh sách sau 5 câu liên tiếp không mắc lại.
+
+App hiện ở thẻ "Ngữ pháp hay sai cần ôn" (Trang chủ, tổng kết, lịch sử trò chuyện) và màn `/ai-chat/grammar-review`.
 
 ## Khuôn phân tích ngữ pháp (`grammar`)
 
@@ -60,7 +94,7 @@ Mã lỗi: `404` bài học/phiên không tồn tại hoặc không phải của
 
 ## Ngữ cảnh bài học
 
-AI dùng `lessons.title/topic/description`, `lessons.ai_scenario` (`aiRole`, `learnerRole`, `situation`, `openingLine`), `lessons.grammar_points` (`id`, `pattern`, `explanationVi`, `examples`) và từ vựng của bài hiện tại cùng các bài trước trong cùng khóa. Khi nạp dữ liệu bài học (#18) nên điền đủ hai trường `ai_scenario` và `grammar_points` để AI đóng vai đúng chủ đề.
+AI dùng `lessons.title/topic/description`, `lessons.ai_scenario` (`aiRole`, `learnerRole`, `situation`, `openingLine`), `lessons.grammar_points` (`id`, `pattern`, `explanationVi`, `examples`) và từ vựng của bài hiện tại cùng mọi bài đã học trước đó, gồm cả khóa trước (học HSK 2 thì AI dùng được từ và ngữ pháp của HSK 1). Khi nạp dữ liệu bài học (#18) nên điền đủ hai trường `ai_scenario` và `grammar_points` để AI đóng vai đúng chủ đề.
 
 ## Đánh giá chất lượng phân tích
 
