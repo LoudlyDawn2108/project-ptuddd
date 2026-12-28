@@ -1,0 +1,87 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1500" height="1448" viewBox="0 0 1500 1448"><defs><marker id="a" markerWidth="14" markerHeight="14" refX="11" refY="6" orient="auto"><path d="M1 1L11 6L1 11" fill="none" stroke="#000" stroke-width="1.6"/></marker></defs><rect width="100%" height="100%" fill="#fff"/><rect x="290" y="14" width="945" height="1420" fill="none" stroke="#000" stroke-width="2.5"/>
+<text x="762" y="46" font-family="Liberation Serif" font-size="26" font-weight="bold" text-anchor="middle">Hệ thống ChaiLish</text>
+<path d="M144 711L342 110" stroke="#000" stroke-width="1.8" fill="none"/>
+<path d="M144 711L342 214" stroke="#000" stroke-width="1.8" fill="none"/>
+<path d="M144 711L342 318" stroke="#000" stroke-width="1.8" fill="none"/>
+<path d="M144 711L342 422" stroke="#000" stroke-width="1.8" fill="none"/>
+<path d="M144 711L342 526" stroke="#000" stroke-width="1.8" fill="none"/>
+<path d="M144 711L342 630" stroke="#000" stroke-width="1.8" fill="none"/>
+<path d="M144 711L342 734" stroke="#000" stroke-width="1.8" fill="none"/>
+<path d="M144 711L342 838" stroke="#000" stroke-width="1.8" fill="none"/>
+<path d="M144 711L342 942" stroke="#000" stroke-width="1.8" fill="none"/>
+<path d="M144 711L342 1046" stroke="#000" stroke-width="1.8" fill="none"/>
+<path d="M144 711L342 1150" stroke="#000" stroke-width="1.8" fill="none"/>
+<path d="M144 711L342 1254" stroke="#000" stroke-width="1.8" fill="none"/>
+<path d="M144 711L342 1358" stroke="#000" stroke-width="1.8" fill="none"/>
+<path d="M678.5343678554211 405.17594463575125L851.4656321445789 386.82405536424875" stroke="#000" stroke-width="1.8" fill="none" stroke-dasharray="8 6" marker-end="url(#a)"/>
+<rect x="713.0" y="381.0" width="104" height="24" fill="#fff"/>
+<text x="765.0" y="400.0" font-family="Liberation Serif" font-size="19" text-anchor="middle" font-weight="normal" font-style="italic">«include»</text>
+<path d="M872.6760379578818 482.4587493642083L657.3239620421182 445.5412506357917" stroke="#000" stroke-width="1.8" fill="none" stroke-dasharray="8 6" marker-end="url(#a)"/>
+<rect x="713.0" y="449.0" width="104" height="24" fill="#fff"/>
+<text x="765.0" y="468.0" font-family="Liberation Serif" font-size="19" text-anchor="middle" font-weight="normal" font-style="italic">«extend»</text>
+<path d="M694.6645672810962 637.1291660114733L835.3354327189038 642.8708339885267" stroke="#000" stroke-width="1.8" fill="none" stroke-dasharray="8 6" marker-end="url(#a)"/>
+<rect x="713.0" y="625.0" width="104" height="24" fill="#fff"/>
+<text x="765.0" y="644.0" font-family="Liberation Serif" font-size="19" text-anchor="middle" font-weight="normal" font-style="italic">«include»</text>
+<path d="M690.7475506450971 744.4539316721488L839.2524493549029 753.5460683278512" stroke="#000" stroke-width="1.8" fill="none" stroke-dasharray="8 6" marker-end="url(#a)"/>
+<rect x="713.0" y="734.0" width="104" height="24" fill="#fff"/>
+<text x="765.0" y="753.0" font-family="Liberation Serif" font-size="19" text-anchor="middle" font-weight="normal" font-style="italic">«include»</text>
+<path d="M697.148257188946 938.3847294451235L832.851742811054 935.6152705548765" stroke="#000" stroke-width="1.8" fill="none" stroke-dasharray="8 6" marker-end="url(#a)"/>
+<rect x="713.0" y="922.0" width="104" height="24" fill="#fff"/>
+<text x="765.0" y="941.0" font-family="Liberation Serif" font-size="19" text-anchor="middle" font-weight="normal" font-style="italic">«include»</text>
+<path d="M897.0185089468331 1037.4087655294027L632.9814910531669 970.5912344705973" stroke="#000" stroke-width="1.8" fill="none" stroke-dasharray="8 6" marker-end="url(#a)"/>
+<rect x="713.0" y="989.0" width="104" height="24" fill="#fff"/>
+<text x="765.0" y="1008.0" font-family="Liberation Serif" font-size="19" text-anchor="middle" font-weight="normal" font-style="italic">«extend»</text>
+<path d="M657.3239620421182 133.5412506357917L872.6760379578818 170.4587493642083" stroke="#000" stroke-width="1.8" fill="none" stroke-dasharray="8 6" marker-end="url(#a)"/>
+<rect x="713.0" y="137.0" width="104" height="24" fill="#fff"/>
+<text x="765.0" y="156.0" font-family="Liberation Serif" font-size="19" text-anchor="middle" font-weight="normal" font-style="italic">«include»</text>
+<path d="M1188 650L1349 566" stroke="#000" stroke-width="1.8" fill="none"/>
+<path d="M1188 932L1349 932" stroke="#000" stroke-width="1.8" fill="none"/>
+<ellipse cx="520" cy="110" rx="178" ry="37" fill="#fff" stroke="#000" stroke-width="2"/>
+<text x="520" y="105" font-family="Liberation Serif" font-size="21" text-anchor="middle" font-weight="normal" font-style="normal">Đăng ký, đăng nhập,</text>
+<text x="520" y="129" font-family="Liberation Serif" font-size="21" text-anchor="middle" font-weight="normal" font-style="normal">quên mật khẩu</text>
+<ellipse cx="520" cy="214" rx="178" ry="37" fill="#fff" stroke="#000" stroke-width="2"/>
+<text x="520" y="221" font-family="Liberation Serif" font-size="21" text-anchor="middle" font-weight="normal" font-style="normal">Quản lý hồ sơ, cài đặt</text>
+<ellipse cx="520" cy="318" rx="178" ry="37" fill="#fff" stroke="#000" stroke-width="2"/>
+<text x="520" y="325" font-family="Liberation Serif" font-size="21" text-anchor="middle" font-weight="normal" font-style="normal">Làm bài kiểm tra đầu vào</text>
+<ellipse cx="520" cy="422" rx="178" ry="37" fill="#fff" stroke="#000" stroke-width="2"/>
+<text x="520" y="429" font-family="Liberation Serif" font-size="21" text-anchor="middle" font-weight="normal" font-style="normal">Học theo lộ trình</text>
+<ellipse cx="520" cy="526" rx="178" ry="37" fill="#fff" stroke="#000" stroke-width="2"/>
+<text x="520" y="533" font-family="Liberation Serif" font-size="21" text-anchor="middle" font-weight="normal" font-style="normal">Học bài và từ vựng</text>
+<ellipse cx="520" cy="630" rx="178" ry="37" fill="#fff" stroke="#000" stroke-width="2"/>
+<text x="520" y="637" font-family="Liberation Serif" font-size="21" text-anchor="middle" font-weight="normal" font-style="normal">Luyện phát âm</text>
+<ellipse cx="520" cy="734" rx="178" ry="37" fill="#fff" stroke="#000" stroke-width="2"/>
+<text x="520" y="741" font-family="Liberation Serif" font-size="21" text-anchor="middle" font-weight="normal" font-style="normal">Luyện viết Hán tự</text>
+<ellipse cx="520" cy="838" rx="178" ry="37" fill="#fff" stroke="#000" stroke-width="2"/>
+<text x="520" y="845" font-family="Liberation Serif" font-size="21" text-anchor="middle" font-weight="normal" font-style="normal">Ôn flashcard</text>
+<ellipse cx="520" cy="942" rx="178" ry="37" fill="#fff" stroke="#000" stroke-width="2"/>
+<text x="520" y="949" font-family="Liberation Serif" font-size="21" text-anchor="middle" font-weight="normal" font-style="normal">Trò chuyện ôn bài cùng AI</text>
+<ellipse cx="520" cy="1046" rx="178" ry="37" fill="#fff" stroke="#000" stroke-width="2"/>
+<text x="520" y="1053" font-family="Liberation Serif" font-size="21" text-anchor="middle" font-weight="normal" font-style="normal">Ôn điểm ngữ pháp hay sai</text>
+<ellipse cx="520" cy="1150" rx="178" ry="37" fill="#fff" stroke="#000" stroke-width="2"/>
+<text x="520" y="1157" font-family="Liberation Serif" font-size="21" text-anchor="middle" font-weight="normal" font-style="normal">Xem thống kê, huy hiệu</text>
+<ellipse cx="520" cy="1254" rx="178" ry="37" fill="#fff" stroke="#000" stroke-width="2"/>
+<text x="520" y="1261" font-family="Liberation Serif" font-size="21" text-anchor="middle" font-weight="normal" font-style="normal">Xem bảng xếp hạng</text>
+<ellipse cx="520" cy="1358" rx="178" ry="37" fill="#fff" stroke="#000" stroke-width="2"/>
+<text x="520" y="1365" font-family="Liberation Serif" font-size="21" text-anchor="middle" font-weight="normal" font-style="normal">Nhận nhắc học hằng ngày</text>
+<ellipse cx="1010" cy="370" rx="178" ry="37" fill="#fff" stroke="#000" stroke-width="2"/>
+<text x="1010" y="377" font-family="Liberation Serif" font-size="21" text-anchor="middle" font-weight="normal" font-style="normal">Mở khóa bài, chặng</text>
+<ellipse cx="1010" cy="506" rx="178" ry="37" fill="#fff" stroke="#000" stroke-width="2"/>
+<text x="1010" y="513" font-family="Liberation Serif" font-size="21" text-anchor="middle" font-weight="normal" font-style="normal">Làm bài kiểm tra cuối chặng</text>
+<ellipse cx="1010" cy="650" rx="178" ry="37" fill="#fff" stroke="#000" stroke-width="2"/>
+<text x="1010" y="657" font-family="Liberation Serif" font-size="21" text-anchor="middle" font-weight="normal" font-style="normal">Chấm phát âm</text>
+<ellipse cx="1010" cy="764" rx="178" ry="37" fill="#fff" stroke="#000" stroke-width="2"/>
+<text x="1010" y="771" font-family="Liberation Serif" font-size="21" text-anchor="middle" font-weight="normal" font-style="normal">Kiểm tra từng nét</text>
+<ellipse cx="1010" cy="932" rx="178" ry="37" fill="#fff" stroke="#000" stroke-width="2"/>
+<text x="1010" y="939" font-family="Liberation Serif" font-size="21" text-anchor="middle" font-weight="normal" font-style="normal">Phân tích ngữ pháp</text>
+<ellipse cx="1010" cy="1066" rx="178" ry="37" fill="#fff" stroke="#000" stroke-width="2"/>
+<text x="1010" y="1073" font-family="Liberation Serif" font-size="21" text-anchor="middle" font-weight="normal" font-style="normal">Xem tổng kết phiên</text>
+<ellipse cx="1010" cy="194" rx="178" ry="37" fill="#fff" stroke="#000" stroke-width="2"/>
+<text x="1010" y="201" font-family="Liberation Serif" font-size="21" text-anchor="middle" font-weight="normal" font-style="normal">Đồng bộ dữ liệu</text>
+<g stroke="#000" stroke-width="2.5" fill="none"><circle cx="110" cy="677" r="17" fill="#fff"/><path d="M110 694V743M82 711H138M110 743L87 779M110 743L133 779"/></g>
+<text x="110" y="807" font-family="Liberation Serif" font-size="23" text-anchor="middle" font-weight="bold" font-style="normal">Người học</text>
+<g stroke="#000" stroke-width="2.5" fill="none"><circle cx="1385" cy="498" r="17" fill="#fff"/><path d="M1385 515V564M1357 532H1413M1385 564L1362 600M1385 564L1408 600"/></g>
+<text x="1385" y="628" font-family="Liberation Serif" font-size="23" text-anchor="middle" font-weight="bold" font-style="normal">Dịch vụ giọng nói</text>
+<text x="1385" y="654" font-family="Liberation Serif" font-size="23" text-anchor="middle" font-weight="bold" font-style="normal">(Android / Azure)</text>
+<g stroke="#000" stroke-width="2.5" fill="none"><circle cx="1385" cy="874" r="17" fill="#fff"/><path d="M1385 891V940M1357 908H1413M1385 940L1362 976M1385 940L1408 976"/></g>
+<text x="1385" y="1004" font-family="Liberation Serif" font-size="23" text-anchor="middle" font-weight="bold" font-style="normal">Mô hình ngôn ngữ</text>
+<text x="1385" y="1030" font-family="Liberation Serif" font-size="23" text-anchor="middle" font-weight="bold" font-style="normal">(Nemotron)</text></svg>
