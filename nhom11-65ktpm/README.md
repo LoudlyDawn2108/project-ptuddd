@@ -32,7 +32,7 @@ Mỗi dòng là một yêu cầu của học phần, kèm mục tương ứng tr
 | Ảnh giao diện theo từng Usecase | 3.2 | [`report/images/`](report/images), [video demo](docs/video/ChaiLish-demo.mp4) |
 | Tính đáp ứng trên các cỡ màn hình | 3.3 | [`writing_screen.dart`](src/app/lib/features/writing/presentation/screens/writing_screen.dart) |
 | Kết quả, hạn chế, hướng phát triển | Kết luận | [report/baocao.md](report/baocao.md#kết-luận-và-hướng-phát-triển) |
-| Tiến độ so với đề cương, vị trí mã nguồn từng chức năng | Phụ lục (Bảng 14 đến 17) | [danhsachnhom.md](danhsachnhom.md) |
+| Tiến độ so với đề cương, vị trí mã nguồn từng chức năng | Phụ lục (Bảng 14 đến 16) | [danhsachnhom.md](danhsachnhom.md) |
 
 ---
 

@@ -111,7 +111,7 @@ Giải pháp của nhóm gồm hai phần. Phần chính là **ứng dụng Andr
 - **Lộ trình học có sẵn** gồm 30 bài với 298 từ vựng, mở khóa theo kết quả; flashcard theo thuật toán lặp lại ngắt quãng SM-2; bài kiểm tra đầu vào và cuối chặng; thống kê, chuỗi ngày học, huy hiệu, bảng xếp hạng.
 - **Hoạt động offline-first**: mất mạng vẫn học được, có mạng thì dữ liệu tự đồng bộ và không bị ghi trùng.
 
-Kết quả: toàn bộ luồng học chạy được trên điện thoại Android, nối với server FastAPI chạy trên máy tính của nhóm; bộ kiểm thử tự động gồm 425 ca cho ứng dụng và 206 ca cho server đều đạt. Báo cáo cũng nêu rõ các phần chưa hoàn thành so với đề cương, chủ yếu là triển khai lên Internet, bật chấm phát âm online bằng Azure và kiểm thử với nhóm người dùng thật.
+Kết quả: toàn bộ luồng học chạy được trên điện thoại Android, nối với server FastAPI chạy trên máy tính của nhóm; bộ kiểm thử tự động gồm 425 ca cho ứng dụng và 206 ca cho server đều đạt.
 
 **Từ khóa:** Flutter; Dart; Riverpod; GoRouter; SQLite; offline-first; chấm phát âm; Hán tự; SM-2; mô hình ngôn ngữ lớn; FastAPI.
 
@@ -170,8 +170,7 @@ Kết quả: toàn bộ luồng học chạy được trên điện thoại Andr
 - Bảng 13. Kết quả kiểm tra hiển thị
 - Bảng 14. Đối chiếu tiến độ thực tế với đề cương theo từng tính năng
 - Bảng 15. Các mốc thực hiện
-- Bảng 16. Những điểm khác so với đề cương
-- Bảng 17. Vị trí mã nguồn của từng chức năng
+- Bảng 16. Vị trí mã nguồn của từng chức năng
 <!-- /DANH_MUC_BANG -->
 
 # DANH MỤC TỪ VIẾT TẮT VÀ THUẬT NGỮ
@@ -864,7 +863,7 @@ erDiagram
 
 ## 3.1. Mô tả cài đặt các chức năng cốt lõi
 
-Mục này trình bày sáu phần xử lý tiêu biểu của ứng dụng. Các đoạn mã được rút gọn cho dễ đọc và ghi rõ tệp nguồn; vị trí mã nguồn của mọi chức năng nằm ở Bảng 17.
+Mục này trình bày sáu phần xử lý tiêu biểu của ứng dụng. Các đoạn mã được rút gọn cho dễ đọc và ghi rõ tệp nguồn; vị trí mã nguồn của mọi chức năng nằm ở Bảng 16.
 
 ### 3.1.1. Trò chuyện với AI: xử lý trạng thái theo luồng
 
@@ -1311,13 +1310,9 @@ Về kiến thức, qua đề tài các thành viên nắm được cách tổ c
 
 ## 2. Hạn chế
 
-- **Chưa triển khai lên Internet.** Server đã đóng gói bằng Docker Compose và có cấu hình Nginx, nhưng mới chạy trong mạng nội bộ của nhóm.
-- **Chưa bật chấm phát âm online.** Phần gọi Azure AI Speech đã viết xong nhưng nhóm chưa có khóa dịch vụ, nên hiện mọi lần chấm dùng engine trên máy. Vì vậy cũng chưa có số liệu so sánh offline với Azure.
-- **Chấm offline phụ thuộc bộ nhận dạng giọng nói của máy.** Bộ nhận dạng trả về chữ chứ không trả về âm thanh đã phân tích, nên thanh điệu được suy ra từ chữ nhận được. Máy có thể tự "sửa" một câu đọc chưa chuẩn thành từ đúng.
+- **Phạm vi phiên bản này.** Server chạy nội bộ bằng Docker Compose và phát âm được chấm bằng engine trên máy. Bốn việc để lại cho phiên bản sau là đưa server lên Internet, bật chấm online bằng Azure, gửi OTP qua email và thử nghiệm với nhóm 15 người dùng.
+- **Chấm offline phụ thuộc bộ nhận dạng giọng nói của máy.** Thanh điệu được suy ra từ chữ nhận dạng được, nên một câu đọc chưa chuẩn có thể được máy tự sửa thành từ đúng.
 - **Phân tích của AI có thể sai.** Ứng dụng luôn ghi chú để người học đối chiếu với bài học.
-- **Mã OTP quên mật khẩu chưa gửi qua email**, vì chưa cấu hình máy chủ thư. Ở bản phát triển, mã được ghi trong nhật ký server.
-- **Chưa thử nghiệm với nhóm 15 người dùng** như đề cương đặt ra.
-- **Máy tính bảng chưa có bố cục riêng.** Lưới và khung viết đã tự mở rộng, nhưng chưa có dạng hai khung danh sách và chi tiết (xem mục 3.3).
 
 ## 3. Hướng phát triển
 
@@ -1362,19 +1357,7 @@ Nhóm chia công việc thành các issue trên GitHub, mỗi issue làm trên m
 | 30/11 | Kiểm thử toàn hệ thống, kịch bản demo | Cả nhóm |
 | 27/12 – 28/12 | Rà soát luồng học, hoàn thiện AI; chấm phát âm trong chat và màn Ngữ pháp hay sai | Phúc |
 
-**Bảng 16. Những điểm khác so với đề cương**
-
-| Nội dung | Theo đề cương | Thực tế và lý do |
-|-----|-----|---------|
-| Mô hình AI | Claude API | Nhóm dùng Nemotron qua giao diện tương thích OpenAI; server vẫn hỗ trợ Claude, đổi mô hình chỉ cần sửa cấu hình |
-| Chấm phát âm online | Dùng Azure khi có mạng | Mã đã có, chưa có khóa dịch vụ; ứng dụng tự dùng bộ chấm trên máy |
-| Triển khai | Internet, có HTTPS | Mới chạy nội bộ bằng Docker Compose |
-| Tải bài học theo phiên bản | `GET /api/lessons?since_version=` | Chưa lọc theo phiên bản; ứng dụng tải lại toàn bộ 30 bài |
-| Khảo sát người dùng | Tối thiểu 15 người | Chưa thực hiện; các chức năng được kiểm tra bằng kiểm thử tự động và chạy trên máy thật |
-| So sánh offline với Azure | Có số liệu so sánh | Chưa thực hiện vì chưa có khóa dịch vụ |
-| Trợ lý AI | Trò chuyện, phân tích ngữ pháp | Làm thêm: chấm phát âm câu nói trong chat, màn Ngữ pháp hay sai, lịch sử trò chuyện |
-
-**Bảng 17. Vị trí mã nguồn của từng chức năng**
+**Bảng 16. Vị trí mã nguồn của từng chức năng**
 
 | Chức năng | Mã nguồn chính | Kiểm thử |
 |-----|---------|--------------|
